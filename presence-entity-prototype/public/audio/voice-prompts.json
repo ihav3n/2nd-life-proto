@@ -1,0 +1,24 @@
+{
+  "provider": "OpenAI",
+  "model": "gpt-4o-mini-tts",
+  "voice": "marin",
+  "generatedWith": "https://www.openai.fm/",
+  "date": "2026-12-07",
+  "samples": [
+    {
+      "id": "voice-kind",
+      "input": "I'm really glad you're here. Spending time with you makes my day better. You helped me today, and I want you to know how much I appreciate it. There's no rush. We can just stay here together for a while. Thank you for being such a good friend.",
+      "instructions": "Speak in natural conversational English. Warm, sincere and reassuring, with a gentle smile in the voice. Use a relaxed but flowing pace and subtle pauses. No exaggerated acting, whispering, singing or announcer delivery."
+    },
+    {
+      "id": "voice-hurt",
+      "input": "I'm sorry, but I won't be able to meet you today. The plans have changed, and we may not see each other for a while. I know you were looking forward to this. I was too. Saying goodbye is hard. For now, we'll have to spend some time apart.",
+      "instructions": "Speak natural conversational English. Gentle, regretful and sincerely sad, with a moderate flowing pace and small natural pauses. No theatrical crying, whispering, singing or exaggerated acting."
+    },
+    {
+      "id": "voice-angry",
+      "input": "You did it your way again without even asking me. We agreed on something completely different. My opinion matters too, and I'm tired of being ignored. I shouldn't have to repeat myself every time. This isn't fair, and I'm really upset about it.",
+      "instructions": "Speak natural conversational English. Firm, frustrated and disappointed, with clear emphasis and a flowing conversational pace. Sound genuinely annoyed but stay controlled. No shouting, insults, theatrical acting, whispering or singing."
+    }
+  ]
+}

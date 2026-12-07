@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "type": "color-drop",
+  "presetId": "drop-default",
+  "colorPreset": "original",
+  "baseColor": "#8f16d1",
+  "palette": [
+    "#8f16d1",
+    "#ef3f9f",
+    "#ff9c62",
+    "#23c6eb"
+  ],
+  "settings": {
+    "blobScale": 2.35,
+    "duration": 24,
+    "flow": 0.72,
+    "turbulence": 0.74,
+    "wobble": 4.4,
+    "contrast": 1.42,
+    "chroma": 1.62,
+    "iridescence": 1.08,
+    "rim": 0.42,
+    "glow": 0.22,
+    "inner": 0.34,
+    "specular": 0.28,
+    "refraction": 0.28,
+    "aberration": 0.48,
+    "grain": 0.08,
+    "softness": 0.06,
+    "shading": 0.14,
+    "shift": 0.08,
+    "lightX": -0.6,
+    "lightY": -0.22
+  },
+  "transition": {
+    "mode": "liquid",
+    "duration": 0.7,
+    "strength": 1
+  },
+  "lighting": {
+    "style": "circular",
+    "intensity": 2,
+    "size": 0.8,
+    "dispersion": 1,
+    "rotation": 0
+  },
+  "personality": {
+    "temperament": "playful",
+    "mood": 0,
+    "strength": 1,
+    "tapResponse": true,
+    "audioResponse": true,
+    "audioSensitivity": 1,
+    "emotionColorStrength": 1,
+    "emotionShapeStrength": 1,
+    "emotionHalfLife": 14,
+    "emotionResponseSpeed": 1
+  },
+  "rotation": {
+    "enabled": true,
+    "axis": "y",
+    "speed": 4
+  }
+}

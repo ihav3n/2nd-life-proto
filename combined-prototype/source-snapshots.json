@@ -1,0 +1,162 @@
+[
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/index.html",
+    "sha256": "d95125422b48bc96da4a6dc1e918d9f60578517893121ed5e98e6a99d7738c10"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/styles.css",
+    "sha256": "d8fdeb7f6808bc8b0e06b89da0249d3d1c8bc722cf1b8882317a21baf00f7357"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/app.js",
+    "sha256": "2d50b54dfde4b43ceaed1911ddb67baf8775f9004d503866976a9aae35e5aa2b"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/scenario.js",
+    "sha256": "fc7a70dae038cea3fcdf3b1425ac4e98eae0fa3ab146b4f7194a40c6698696bb"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/typing.js",
+    "sha256": "d3156a9344872321fb949c65feb362e77a87466b8bf5d109d7c33d4d689c760d"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/conversation-prototype/assets/keyboard.png",
+    "sha256": "c9a67eb86b00c75b1ed73eb40bd49a423965970a1af257266dd54a7c0a43b2f2"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/Orb.tsx",
+    "sha256": "6ef5270f13648f55c612900b383df08d1323c6b726a66729fe898ec741126a5d"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/color-transition.js",
+    "sha256": "2858bbc8e215563bdbd3485eed83368b5cd83b1efd28e6209cd9985d504ec0d8"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/light-effects.js",
+    "sha256": "0ede49f81890cb5f549e5954e418ae3ee3b9829349aaf2f947c7262f30ec2e4f"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/entity-reactions.js",
+    "sha256": "55b59d1bcd7938feb1452e4292e3ab8dbdca8f3905f2fae2d5c3f6e12b3e8897"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/plasma-volume.js",
+    "sha256": "480bb53f65e87dc3cc35cd9fe68ab05a48f10e8f66fb233be8808e24332cd268"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/cloud-rotation.js",
+    "sha256": "051c6d464e1017bf37862211e5b3a42f37b7b3ddb43703c9a57431acd09ae3f5"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/emotion-appearance.js",
+    "sha256": "fa674d4103a288cc47da92a7daa63639fc7d2ba11dcaf445ed9cee2d5705f6fe"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/plasma-matter.js",
+    "sha256": "5f4475a55ecb9e7c0f4da63ff7baede0ed1eeff1dfdff5ea39b158d7c035b4cf"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/personality.js",
+    "sha256": "2916f9473373c347aad193b7da88acc5b183dc7eab63fe8e181b7cac848ab911"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/audio-interpretation.js",
+    "sha256": "e1fc6e666ea52dcbade8b28d0e3d3813d20e7abb4b9a110e64ec800cafbd8606"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/emotional-expression.js",
+    "sha256": "56527313a353bee9964f1fc598a8a84a50e5051cb5b5cb49d43795259e6726d6"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/emotion-map.js",
+    "sha256": "b68f21b819f6806a85ffc1aca766e051c7914d955dab90afa791bf00d2d69b38"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/palette-utils.js",
+    "sha256": "a56805d8966a3e9d18778662e2ebcf4adea47872d700255649fd0864c961c73e"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/src/sample-audio.js",
+    "sha256": "345edc41b0efb8cb2b87d17266a29caebc3ef965f2336273bf0e4bbf434118c1"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/presets/color-drop-2.json",
+    "sha256": "f6bc6ba6d7eb5d914060b766e6f49f724cbe7a9d018312858b6b96542160c503"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/audio-interpretation.test.js",
+    "sha256": "0d1a1b5d579b108bc885ca317b72cc0e1bffb278553cb436329e76ebff00bff6"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/cloud-rotation.test.js",
+    "sha256": "c68ba03e45257190a65cbdb56d69ddcfa4977a7cd7b7615c96140119fb71d6f3"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/color-transition.test.js",
+    "sha256": "2dda8d7d69090a50a6cbef71acac67aaa9f5cc48ad588c69b7c159ce1d6f9117"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/emotion-appearance.test.js",
+    "sha256": "4c3947b6706e6d698dadb9bce1345f388c03add04864388062cd833ecb75c690"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/emotional-expression.test.js",
+    "sha256": "df1eeb113c2f00eb2f1d349e649c035095033475efedfb556c700ceef6a0f332"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/entity-reactions.test.js",
+    "sha256": "021700dfb5763e52923afec290d26d8c9523ab1ce4b3739292cc6dc5ce2baea3"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/light-effects.test.js",
+    "sha256": "b20aceaf9fd366509d9e36b6bd5ed1614a78dd5cd95ae827db1c404478625331"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/personality.test.js",
+    "sha256": "5be0e61e1b6b08038222cca486e74dc68c006ebce5373db5004f28f0f71da31a"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/tests/plasma-matter.test.js",
+    "sha256": "2cee360573da80d08ecc968e62f3d0c181ab17994e491a98f5d36b5e07a28a00"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/CREDITS.txt",
+    "sha256": "7f963c73c8a067a0e0ca8feff4286ec079013b803bf46eca958dca24f9f7655c"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/fur-elise.ogg",
+    "sha256": "7724e05497b3e94faef89ae74973dd946c8bcc93cc28bfa4d064641506a4f843"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/ode-to-joy-finale.ogg",
+    "sha256": "7f9d16d9054d5d01dc28bf9949bed85542a77b6f7b4fbccf24d9eb9755efaddf"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-angry.en.txt",
+    "sha256": "d76d89c4d65db82db4954200401bfd231286e286968e78b572017e1a4e0decdd"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-angry.mp3",
+    "sha256": "026af58fa9fb1e9ec103df89b266d8fe3167fdb0fa1e015a41a03a3e6fdc1ccc"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-hurt.en.txt",
+    "sha256": "4f4e196e389de6c84345595c91d31c90a4ea7e2dc0aae0955dabf2067c04faa4"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-hurt.mp3",
+    "sha256": "06b63885ad981a488c6f0dcb96b7957c01e3f682636658d1a51cd1b1f2d3d9cd"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-kind.en.txt",
+    "sha256": "17f144a22e0d90e2a1dd6008115d3d67b4c260a984a3e55327f958fafdf1dbd3"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-kind.mp3",
+    "sha256": "006777f95fc40e48eca4253aab17e0b159851c3c8e6e9f68c51c617c9f5adbc2"
+  },
+  {
+    "source": "/Users/venti/Desktop/2nd life proto/presence-entity-prototype/public/audio/voice-prompts.json",
+    "sha256": "39249642e94d6c78aba206c4e754d3cd0e50b8c85e479cf23e0dac7c9d5284e1"
+  }
+]

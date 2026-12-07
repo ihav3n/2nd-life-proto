@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Прототип тренировки сложного разговора. Новый год с девушкой и разговор с мамой." />
+    <title>Разговор с мамой</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M9 10h14v9H14l-5 4z' fill='white'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="call" id="call" data-phase="speaking">
+      <header class="call-header">
+        <button class="icon-button" id="pause-button" type="button" aria-label="Приостановить разговор">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+        </button>
+        <div class="identity">
+          <h1>Мама</h1>
+          <p id="turn-status" role="status" aria-live="polite">Говорит</p>
+        </div>
+        <button class="text-button hint-button" id="hint-button" type="button">Подсказка</button>
+      </header>
+
+      <main class="conversation" id="conversation" aria-label="Разговор с мамой">
+        <div id="presence" class="presence" aria-hidden="true"></div>
+        <div class="utterance" id="utterance">
+          <p id="mother-line" aria-live="polite" aria-atomic="true"></p>
+        </div>
+        <form class="reply" id="reply-form" hidden>
+          <label class="sr-only" for="reply-text">Ваша реплика</label>
+          <div class="reply-input" id="reply-input">
+            <textarea id="reply-text" name="reply" readonly inputmode="none" autocomplete="off" spellcheck="false" rows="1" aria-describedby="turn-status"></textarea>
+            <span class="caret" aria-hidden="true"></span>
+          </div>
+        </form>
+        <div class="sent-clip" id="sent-clip" hidden><p class="sent-line" id="sent-line"></p></div>
+      </main>
+
+      <footer class="call-footer">
+        <button class="primary-button" id="send-button" type="submit" form="reply-form" disabled hidden>Ответить</button>
+        <button class="primary-button" id="review-button" type="button" hidden>К разбору</button>
+      </footer>
+      <div class="keyboard-dock" id="keyboard-dock" aria-hidden="true" inert>
+        <button class="keyboard-button" id="keyboard-button" type="button" aria-label="Напечатать заготовленный ответ" disabled>
+          <img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" />
+        </button>
+      </div>
+    </div>
+
+    <section class="review" id="review" hidden aria-labelledby="review-title">
+      <p class="eyebrow">Разговор завершён</p>
+      <div class="review-content">
+        <h1 id="review-title" tabindex="-1">Вы сохранили<br />своё решение</h1>
+        <p>Новый год вы встретите с девушкой. С мамой вы договорились увидеться первого января.</p>
+        <p>Она всё ещё расстроена, но вы смогли услышать её и обозначить свои планы.</p>
+        <div class="review-insight">
+          <h2>Что помогло</h2>
+          <p>Вы признали резкость своих слов, вернулись к конкретной ситуации и предложили встречу, на которую сами готовы.</p>
+        </div>
+      </div>
+      <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
+    </section>
+
+    <dialog class="hint-dialog" id="hint-dialog" aria-labelledby="hint-heading" aria-describedby="helper-intro">
+      <div class="dialog-layout">
+        <header class="dialog-header">
+          <button class="icon-button" id="close-hint-button" type="button" aria-label="Закрыть подсказку">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <div class="helper-identity"><p>Помощник</p><span>Вне роли · разговор на паузе</span></div>
+          <span class="header-spacer" aria-hidden="true"></span>
+        </header>
+        <div class="hint-content">
+          <div class="helper-introduction">
+            <h1 id="hint-heading">Разбор разговора</h1>
+            <p id="helper-intro">Вы вышли из роли. Я помогу разобрать уже сказанное и найти направление для следующей реплики.</p>
+          </div>
+          <section class="conversation-review" aria-labelledby="history-heading">
+            <h2 id="history-heading">Ход разговора</h2>
+            <p class="history-empty" id="history-empty" hidden>Разговор только начинается. Здесь появятся ваши реплики и отметки к ним.</p>
+            <ol class="history-list" id="history-list"></ol>
+          </section>
+          <section class="hint-direction" aria-labelledby="direction-heading">
+            <p class="section-label">Куда двигаться дальше</p>
+            <h2 id="direction-heading"></h2>
+            <p class="hint-intro" id="hint-intro"></p>
+            <ul id="hint-directions"></ul>
+            <p class="hint-note" id="hint-note"></p>
+          </section>
+        </div>
+        <footer class="dialog-footer">
+          <button class="primary-button" id="continue-button" type="button">Вернуться к разговору</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
+      <div class="pause-content">
+        <h1 id="pause-title">Разговор на паузе</h1>
+        <button class="primary-button" id="resume-button" type="button">Продолжить</button>
+        <button class="text-button" id="reset-button" type="button">Начать заново</button>
+      </div>
+    </dialog>
+    <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>
+  </body>
+</html>

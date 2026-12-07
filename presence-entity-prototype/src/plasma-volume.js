@@ -1,0 +1,118 @@
+// A single connected participating medium. Color layers affect its optical
+// properties; they cannot detach into independently moving pieces.
+export const plasmaVolumeGLSL=`
+uniform vec3 uCloudRotation;
+uniform mat3 uCloudView;
+
+vec3 plasmaDecode(vec3 rgb){
+  return mix(rgb/12.92,pow((rgb+.055)/1.055,vec3(2.4)),step(vec3(.04045),rgb));
+}
+vec3 plasmaEncode(vec3 rgb){
+  rgb=max(rgb,0.0);
+  return mix(rgb*12.92,1.055*pow(rgb,vec3(1.0/2.4))-.055,step(vec3(.0031308),rgb));
+}
+vec3 plasmaToneMap(vec3 radiance){
+  radiance=max(radiance,0.0)*1.5;
+  float peak=max(radiance.r,max(radiance.g,radiance.b));
+  return radiance/(1.0+peak);
+}
+
+// x: extinction density, y: dense heart, zw: broad folded optical layers.
+// The outer contour depends only on direction. Along every ray from the
+// center it has one boundary, and positive carrier density joins all folds.
+vec4 plasmaMedium(vec3 p,float phase,float complexity,float softness){
+  vec3 support=p;
+  p=emotionalVolumePosition(p);
+  softness=clamp(softness+uFeelingEdge.y*feelingFormGain(),0.0,1.0);
+  vec3 shape=p*vec3(1.12,.97,1.18);
+  float radius=length(shape);
+  vec3 direction=shape/max(radius,.0001);
+  float contour=.94+.075*sin(dot(direction,vec3(2.3,3.1,-1.4))+phase*.45)
+    +.05*sin(dot(direction,vec3(-3.7,1.2,2.5))-phase*.3)+emotionalVolumeContour(direction);
+  float radial=radius/contour;
+  float radial2=radial*radial;
+  float envelope=exp(-mix(3.0,1.9,softness)*radial2*radial2);
+  envelope*=1.0-smoothstep(1.08,1.16,length(support));
+  if(envelope<=0.0)return vec4(0.0);
+
+  // Warping belongs to the interior. Two thick, curved folds cross the
+  // heart at different depths, rather than forming three colored lobes.
+  float curl=.38*sin(p.y*2.4+phase*.6);
+  vec2 folded=mat2(cos(curl),-sin(curl),sin(curl),cos(curl))*p.xz;
+  vec3 q=vec3(folded.x,p.y,folded.y);
+  float foldA=dot(q,vec3(-.8,1.6,1.3))
+    +.48*sin(q.x*3.1+phase)+.28*sin(q.z*3.8-phase*.5);
+  float foldB=dot(q,vec3(1.5,-.7,1.15))
+    +.4*sin(q.y*3.4-phase*.7)-.27*cos(q.x*3.0+phase*.4)-.2;
+  float layerA=exp(-foldA*foldA/(.38*.38));
+  float layerB=exp(-foldB*foldB/(.46*.46));
+  float heart=exp(-pow(radial*1.65,2.2));
+  float carrier=.32+heart*3.4;
+  float folds=layerA*.8+layerB*.65;
+  float density=envelope*(carrier+folds)*mix(.8,1.25,complexity);
+  return vec4(density,heart,layerA,layerB);
+}
+
+// Coordinate stretch and its inverse determinant conserve integrated matter.
+vec4 plasmaMatter(vec3 p,float phase,float complexity,float softness){
+  vec4 medium=plasmaMedium(p/uMatter.xyz,phase,complexity,softness);
+  medium.x*=uMatter.w;
+  return medium;
+}
+
+vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float complexity,vec4 lighting,vec3 lightDirection,float softness){
+  if(dot(xy,xy)>1.65)return vec4(0.0);
+  vec3 angles=uCloudRotation+vec3(0.0,.12*sin(phase),0.0);
+  vec3 cs=cos(angles),sn=sin(angles);
+  mat3 rx=mat3(1,0,0,0,cs.x,-sn.x,0,sn.x,cs.x);
+  mat3 ry=mat3(cs.y,0,-sn.y,0,1,0,sn.y,0,cs.y);
+  mat3 rz=mat3(cs.z,-sn.z,0,sn.z,cs.z,0,0,0,1);
+  mat3 orientation=rx*ry*rz*uCloudView;
+  vec3 light=orientation*normalize(lightDirection);
+  float convection=phase+uBehavior.x*.32;
+  float colorPhase=phase+uBehavior.x*.95;
+  float expression=clamp((uEmotion.y*.12+uEmotion.z*.24-uEmotion.x*.1)*uEmotionColor,-.2,.5);
+  vec3 heartColor=mix(pigment,deep,.28);
+  vec3 warmLayer=mix(pigment,hot,.85);
+  vec3 coolLayer=mix(pigment,deep,.85);
+  vec3 transmission=vec3(1.0),radiance=vec3(0.0);
+  const float stepLength=2.56/32.0;
+  float rayLength=length(vec3(xy/3.5,1.0))*stepLength;
+  for(int i=0;i<32;i++){
+    float z=1.28-(float(i)+.5)*stepLength;
+    // A modest perspective camera makes foreground folds cross the deeper
+    // material with parallax, rather than rotating a flat palette map.
+    vec3 position=orientation*vec3(xy*(1.0-z/3.5),z);
+    vec4 medium=plasmaMatter(position,convection,complexity,softness);
+    if(medium.x<.0001)continue;
+
+    // Sample the SAME density toward the light. The dense heart shadows
+    // layers behind it; there is no sphere normal or painted highlight.
+    float lightDepth=plasmaMatter(position+light*.18,convection,complexity,softness).x*.32
+      +plasmaMatter(position+light*.55,convection,complexity,softness).x*.48;
+    float illumination=exp(-lightDepth*(.65+lighting.y*.45));
+    float circulation=.5+.5*sin(colorPhase+position.y*1.6-position.z*1.3);
+    float layerA=medium.z*(.8+circulation*(.35+expression));
+    float layerB=medium.w*(1.15-circulation*.3);
+    // Emission and opacity have separate component weights. The dense
+    // center absorbs strongly but emits softly; foreground plasma sheets
+    // glow through the thinner carrier and hide deeper sheets naturally.
+    float coreDensity=medium.y*3.4;
+    float sheetA=layerA*.8,sheetB=layerB*.65;
+    float total=.32+coreDensity+sheetA+sheetB;
+    vec3 tint=(pigment*.32+heartColor*coreDensity+warmLayer*sheetA+coolLayer*sheetB)/total;
+    // A luminous carrier and softly emitting center bind the layers into
+    // one body; broad tints supply depth without visible separate sheets.
+    vec3 emission=(pigment*.55+heartColor*coreDensity*.22
+      +warmLayer*sheetA*(1.8+lighting.z*.6)+coolLayer*sheetB*1.3)/total;
+    vec3 source=emission*(.65+illumination*(.2+lighting.x*.2));
+    source+=hot*illumination*sheetA*lighting.w*.12/total;
+    vec3 absorption=vec3(1.05)+(1.0-normalize(tint+.04))*.55;
+    vec3 absorbed=1.0-exp(-medium.x*rayLength*absorption*1.8);
+    radiance+=transmission*absorbed*source;
+    transmission*=1.0-absorbed;
+  }
+  float opacity=1.0-dot(transmission,vec3(1.0/3.0));
+  return vec4(radiance*2.7,opacity);
+}
+`;
