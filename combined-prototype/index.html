@@ -17,6 +17,7 @@
   </head>
   <body>
     <div class="call" id="call" data-phase="speaking">
+      <div id="ai-response-beam-root" aria-hidden="true"></div>
       <header class="call-header">
         <button class="icon-button" id="pause-button" type="button" aria-label="Приостановить разговор">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
@@ -25,7 +26,9 @@
           <h1>Мама</h1>
           <p id="turn-status" role="status" aria-live="polite">Говорит</p>
         </div>
-        <button class="text-button hint-button" id="hint-button" type="button">Подсказка</button>
+        <button class="icon-button hint-button" id="hint-button" type="button" aria-label="Подсказка">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18h6m-5 3h4m1-3c0-1.5.6-2.4 1.5-3.3A6 6 0 1 0 7.5 14.7C8.4 15.6 9 16.5 9 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v1.5M4.9 4.9 6 6M2 12h1.5m17 0H22M18 6l1.1-1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
       </header>
 
       <main class="conversation" id="conversation" aria-label="Разговор с мамой">
@@ -44,7 +47,7 @@
       </main>
 
       <footer class="call-footer">
-        <button class="primary-button" id="send-button" type="submit" form="reply-form" disabled hidden>Ответить</button>
+        <button class="primary-button" id="send-button" type="submit" form="reply-form" hidden>Ответить</button>
         <button class="primary-button" id="review-button" type="button" hidden>К разбору</button>
       </footer>
       <div class="keyboard-dock" id="keyboard-dock" aria-hidden="true" inert>

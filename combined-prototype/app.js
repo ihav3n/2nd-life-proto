@@ -92,7 +92,6 @@ function render() {
   elements.call.dataset.replyState = replyState;
   elements.form.hidden = phase !== 'user';
   elements.send.hidden = phase !== 'user';
-  elements.send.disabled = replyState !== 'ready';
   elements.sentClip.hidden = phase !== 'responding';
   elements.reviewButton.hidden = phase !== 'complete';
   elements.hintButton.hidden = phase === 'complete';
@@ -275,7 +274,6 @@ elements.keyboardButton.addEventListener('click', () => {
       replyState = 'ready';
       elements.call.dataset.replyState = replyState;
       elements.input.setAttribute('aria-busy', 'false');
-      elements.send.disabled = false;
     } else schedule(reveal, cadence[position]);
   };
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -458,7 +456,6 @@ elements.hint.addEventListener('close', () => {
   publishState();
   sizeReply();
 });
-
 $('pause-button').addEventListener('click', () => {
   pauseClock();
   elements.pause.showModal();
@@ -474,6 +471,7 @@ function restart() {
   clearClock();
   clearTimeout(hintCloseTimer);
   cancelAnimationFrame(hintOpenFrame);
+  frozenSceneAnimations = [];
   elements.call.dataset.assistance = 'false';
   if (elements.pause.open) elements.pause.close();
   if (elements.hint.open) elements.hint.close();
@@ -486,6 +484,7 @@ function restart() {
   elements.call.hidden = false;
   window.scrollTo(0, 0);
   beginTurn();
+  requestAnimationFrame(layoutConversation);
 }
 $('reset-button').addEventListener('click', restart);
 $('restart-button').addEventListener('click', restart);
