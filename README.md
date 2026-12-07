@@ -4,6 +4,37 @@
 
 Репозиторий содержит объединённую версию и два исходных прототипа, из которых она собрана.
 
+## Совместная работа
+
+Общая версия проекта хранится в [ihav3n/2nd-life-proto](https://github.com/ihav3n/2nd-life-proto). Основной прототип для совместных изменений — `combined-prototype/`; два других каталога остаются отдельными песочницами.
+
+Для первого запуска на другом компьютере:
+
+```sh
+git clone https://github.com/ihav3n/2nd-life-proto.git
+cd 2nd-life-proto/combined-prototype
+npm install
+npm run dev
+```
+
+Перед новой задачей обновите `main` и создайте отдельную ветку, например:
+
+```sh
+git switch main
+git pull --ff-only
+git switch -c design/update-dialogue
+```
+
+После проверки отправьте ветку и откройте pull request на GitHub:
+
+```sh
+git add <изменённые-файлы>
+git commit -m "Update dialogue layout"
+git push -u origin design/update-dialogue
+```
+
+Объединяйте изменения в `main` через pull request, чтобы видеть правки друг друга. Перед переключением веток сохраняйте текущую работу отдельным коммитом. Зависимости `node_modules`, файлы `.env` и результаты сборки `dist` в Git не добавляются.
+
 ## Структура репозитория
 
 ```text
