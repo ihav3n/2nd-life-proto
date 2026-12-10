@@ -1,5 +1,6 @@
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from './scenario.js';
 import { createTypingCadence } from './typing.js';
+import { mountHome } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const elements = {
@@ -13,7 +14,7 @@ const elements = {
 };
 
 let index = 0;
-let phase = 'speaking';
+let phase = 'idle';
 let actorEmotion = 'Neutral';
 let dialogueSession = 0;
 let history = [];
@@ -21,13 +22,14 @@ let clock = null;
 let clockTask = null;
 let remaining = 0;
 let due = 0;
-let paused = false;
+let paused = true;
 let replyDraft = '';
 let replyState = 'empty';
 let frozenSceneAnimations = [];
 let hintCloseTimer = null;
 let hintClosing = false;
 let hintOpenFrame = null;
+let homeController = null;
 
 function clearClock() {
   clearTimeout(clock);
@@ -452,7 +454,8 @@ elements.hint.addEventListener('close', () => {
   hintClosing = false;
   elements.hint.classList.remove('is-active');
   elements.call.dataset.assistance = 'false';
-  resumeScene();
+  if (phase === 'idle') frozenSceneAnimations = [];
+  else resumeScene();
   publishState();
   sizeReply();
 });
@@ -463,9 +466,27 @@ $('pause-button').addEventListener('click', () => {
 });
 $('resume-button').addEventListener('click', () => elements.pause.close());
 elements.pause.addEventListener('close', () => {
-  resumeClock();
+  if (phase !== 'idle') resumeClock();
   publishState();
 });
+
+function showHome() {
+  clearClock();
+  clearTimeout(hintCloseTimer);
+  cancelAnimationFrame(hintOpenFrame);
+  if (elements.pause.open) elements.pause.close();
+  if (elements.hint.open) elements.hint.close();
+  frozenSceneAnimations = [];
+  paused = true;
+  phase = 'idle';
+  elements.call.dataset.paused = 'true';
+  elements.call.dataset.assistance = 'false';
+  elements.call.hidden = true;
+  elements.review.hidden = true;
+  homeController?.show();
+  $('case-carousel').focus({ preventScroll: true });
+  publishState();
+}
 
 function restart() {
   clearClock();
@@ -480,14 +501,18 @@ function restart() {
   actorEmotion = 'Neutral';
   dialogueSession += 1;
   history = [];
+  homeController.hide();
   elements.review.hidden = true;
   elements.call.hidden = false;
   window.scrollTo(0, 0);
   beginTurn();
   requestAnimationFrame(layoutConversation);
 }
+
 $('reset-button').addEventListener('click', restart);
 $('restart-button').addEventListener('click', restart);
+$('back-to-home-button').addEventListener('click', showHome);
+$('pause-home-button').addEventListener('click', showHome);
 
 elements.reviewButton.addEventListener('click', () => {
   elements.call.hidden = true;
@@ -509,5 +534,7 @@ new ResizeObserver(sizeReply).observe(elements.inputWrapper);
 new ResizeObserver(layoutConversation).observe(elements.keyboard);
 elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
 document.fonts.addEventListener('loadingdone', layoutConversation);
-beginTurn();
+homeController = mountHome({ onStartCase: restart });
+homeController.show();
+publishState();
 document.fonts.ready.then(layoutConversation);
