@@ -4,10 +4,13 @@ import { mountHome } from './home.js';
 import { mountOnboarding } from './onboarding.js';
 
 const $ = (id) => document.getElementById(id);
-try {
-  localStorage.removeItem('uptou-first-practice-pending');
-  localStorage.removeItem('uptou-first-practice-complete');
-} catch { /* Onboarding can start when storage is unavailable. */ }
+const homePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'home';
+if (!homePreview) {
+  try {
+    localStorage.removeItem('uptou-first-practice-pending');
+    localStorage.removeItem('uptou-first-practice-complete');
+  } catch { /* Onboarding can start when storage is unavailable. */ }
+}
 const elements = {
   onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), mother: $('mother-line'),
   form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
@@ -557,7 +560,15 @@ homeController = mountHome({ onStartCase: restart });
 const onboardingController = mountOnboarding({
   onStartPractice: startFirstPractice,
 });
-onboardingController.show();
-homeController.hide();
+if (homePreview) {
+  onboardingController.hide();
+  elements.onboarding.hidden = true;
+  elements.call.hidden = true;
+  elements.review.hidden = true;
+  homeController.show();
+} else {
+  onboardingController.show();
+  homeController.hide();
+}
 publishState();
 document.fonts.ready.then(layoutConversation);
