@@ -12,12 +12,23 @@
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/integration.css" />
     <link rel="stylesheet" href="/home.css" />
+    <link rel="stylesheet" href="/onboarding.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
     <script type="module" src="/src/main.jsx"></script>
   </head>
   <body>
+    <section class="onboarding" id="onboarding" data-view="focus" aria-label="Знакомство с Uptou" hidden>
+      <main class="onboarding-stage">
+        <div class="onboarding-track" id="onboarding-track" role="region" aria-label="Карточки знакомства" aria-live="polite" tabindex="0"></div>
+      </main>
+
+      <footer class="onboarding-footer">
+        <button class="primary-button onboarding-next" id="onboarding-next" type="button">Дальше</button>
+      </footer>
+    </section>
+
     <div class="home-screen" id="home-screen" hidden>
       <header class="home-header">
         <h1 class="home-title">Сложные разговоры</h1>

@@ -1,10 +1,15 @@
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from './scenario.js';
 import { createTypingCadence } from './typing.js';
 import { mountHome } from './home.js';
+import { mountOnboarding } from './onboarding.js';
 
 const $ = (id) => document.getElementById(id);
+try {
+  localStorage.removeItem('uptou-first-practice-pending');
+  localStorage.removeItem('uptou-first-practice-complete');
+} catch { /* Onboarding can start when storage is unavailable. */ }
 const elements = {
-  call: $('call'), status: $('turn-status'), mother: $('mother-line'),
+  onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), mother: $('mother-line'),
   form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
   caret: document.querySelector('.caret'), send: $('send-button'),
   sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
@@ -30,6 +35,8 @@ let hintCloseTimer = null;
 let hintClosing = false;
 let hintOpenFrame = null;
 let homeController = null;
+let firstPracticePending = false;
+let firstPracticeStarted = false;
 
 function clearClock() {
   clearTimeout(clock);
@@ -99,6 +106,7 @@ function render() {
   elements.hintButton.hidden = phase === 'complete';
   elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
   elements.hintButton.classList.toggle('is-relevant', index >= 4 && index <= 5 && phase === 'user');
+  $('pause-home-button').hidden = firstPracticePending;
   elements.keyboard.inert = phase !== 'user';
   elements.keyboard.setAttribute('aria-hidden', String(phase !== 'user'));
   elements.keyboardButton.disabled = phase !== 'user' || replyState !== 'empty';
@@ -206,6 +214,9 @@ function streamMotherLine(turn) {
     const readingPause = Math.min(1400, 400 + turn.mother.split(/\s+/).length * 25);
     schedule(() => {
       phase = turn.reply === null ? 'complete' : 'user';
+      if (phase === 'complete' && firstPracticePending) {
+        firstPracticePending = false;
+      }
       render();
     }, readingPause);
   };
@@ -471,6 +482,7 @@ elements.pause.addEventListener('close', () => {
 });
 
 function showHome() {
+  if (firstPracticePending) return;
   clearClock();
   clearTimeout(hintCloseTimer);
   cancelAnimationFrame(hintOpenFrame);
@@ -509,6 +521,13 @@ function restart() {
   requestAnimationFrame(layoutConversation);
 }
 
+function startFirstPractice() {
+  if (firstPracticeStarted) return;
+  firstPracticePending = true;
+  firstPracticeStarted = true;
+  restart();
+  $('pause-button').focus({ preventScroll: true });
+}
 $('reset-button').addEventListener('click', restart);
 $('restart-button').addEventListener('click', restart);
 $('back-to-home-button').addEventListener('click', showHome);
@@ -535,6 +554,10 @@ new ResizeObserver(layoutConversation).observe(elements.keyboard);
 elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
 document.fonts.addEventListener('loadingdone', layoutConversation);
 homeController = mountHome({ onStartCase: restart });
-homeController.show();
+const onboardingController = mountOnboarding({
+  onStartPractice: startFirstPractice,
+});
+onboardingController.show();
+homeController.hide();
 publishState();
 document.fonts.ready.then(layoutConversation);
