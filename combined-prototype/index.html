@@ -8,15 +8,55 @@
     <meta name="description" content="Прототип тренировки сложного разговора. Новый год с девушкой и разговор с мамой." />
     <title>Диалог · Color Drop</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M9 10h14v9H14l-5 4z' fill='white'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/fonts/OverusedGrotesk-VF.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/integration.css" />
+    <link rel="stylesheet" href="/home.css" />
+    <link rel="stylesheet" href="/onboarding.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
     <script type="module" src="/src/main.jsx"></script>
   </head>
   <body>
-    <div class="call" id="call" data-phase="speaking">
+    <section class="onboarding" id="onboarding" data-view="focus" aria-label="Знакомство с Uptou" hidden>
+      <main class="onboarding-stage">
+        <div class="onboarding-track" id="onboarding-track" role="region" aria-label="Карточки знакомства" aria-live="polite" tabindex="0"></div>
+      </main>
+
+      <footer class="onboarding-footer">
+        <button class="primary-button onboarding-next" id="onboarding-next" type="button">Дальше</button>
+      </footer>
+    </section>
+
+    <div class="home-screen" id="home-screen" hidden>
+      <header class="home-header">
+        <h1 class="home-title">Сложные разговоры</h1>
+        <nav class="home-categories" aria-label="Направление кейсов">
+          <button class="home-category is-active" type="button" data-case-category="relationships" aria-pressed="true">Отношения</button>
+          <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Бизнес</button>
+        </nav>
+      </header>
+
+      <main class="home-main">
+        <div class="case-carousel" id="case-carousel" role="region" aria-label="Кейсы. Свайпайте, чтобы посмотреть другие" tabindex="0"></div>
+      </main>
+
+      <footer class="home-footer">
+        <div class="home-navigation">
+          <button class="case-nav-button" id="case-previous" type="button" aria-label="Предыдущий кейс">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
+          </button>
+          <div class="case-pagination" id="case-pagination" role="status" aria-live="polite" aria-label="Карточка 1 из 3"></div>
+          <button class="case-nav-button" id="case-next" type="button" aria-label="Следующий кейс">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
+          </button>
+        </div>
+        <button class="primary-button home-start" id="home-start" type="button">Начать разговор</button>
+      </footer>
+    </div>
+
+    <div class="call" id="call" data-phase="idle" data-paused="true" hidden>
       <div id="ai-response-beam-root" aria-hidden="true"></div>
       <header class="call-header">
         <button class="icon-button" id="pause-button" type="button" aria-label="Приостановить разговор">
@@ -68,7 +108,10 @@
           <p>Вы признали резкость своих слов, вернулись к конкретной ситуации и предложили встречу, на которую сами готовы.</p>
         </div>
       </div>
-      <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
+      <div class="review-actions">
+        <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
+        <button class="text-button" id="back-to-home-button" type="button">К кейсам</button>
+      </div>
     </section>
 
     <dialog class="hint-dialog" id="hint-dialog" aria-labelledby="hint-heading" aria-describedby="helper-intro">
@@ -109,6 +152,7 @@
         <h1 id="pause-title">Разговор на паузе</h1>
         <button class="primary-button" id="resume-button" type="button">Продолжить</button>
         <button class="text-button" id="reset-button" type="button">Начать заново</button>
+        <button class="text-button" id="pause-home-button" type="button">К кейсам</button>
       </div>
     </dialog>
     <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>

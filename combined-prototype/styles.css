@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Overused Grotesk";
+  src: url("/fonts/OverusedGrotesk-VF.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --background: #000;
@@ -6,6 +14,7 @@
   --line: #292929;
   --inset: clamp(24px, 5vw, 48px);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+  --heading-font: "Overused Grotesk", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
   --speaker-font: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --speaker-size: clamp(1.125rem, 2.4vw, 1.375rem);
   --reply-size: clamp(1.375rem, 2.8vw, 1.75rem);
@@ -30,6 +39,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: rgb(255 255 255 / 12%); t
 button:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 button:disabled { cursor: default; }
 [hidden] { display: none !important; }
+h1, h2 { font-family: var(--heading-font); }
 h1, h2, p { margin: 0; }
 ::selection { background: #e5e5e5; color: #000; }
 
@@ -58,6 +68,12 @@ h1, h2, p { margin: 0; }
   transition: transform var(--assistance-duration) var(--dialogue-ease), filter var(--assistance-duration) ease-out, opacity var(--assistance-duration) ease-out;
 }
 .call[data-assistance="true"] { transform: scale(.94); filter: blur(5px); opacity: .48; pointer-events: none; }
+.call[data-onboarding-entry="true"] .call-header,
+.call[data-onboarding-entry="true"] .utterance { opacity: 0; }
+.call[data-onboarding-entry="true"] { position: fixed; inset: 0; z-index: 0; }
+.call[data-onboarding-entry="true"] .presence {
+  opacity: 0;
+}
 
 .call-header, .dialog-header {
   display: grid;
@@ -219,6 +235,7 @@ h1, h2, p { margin: 0; }
   width: 100%;
   min-height: 58px;
   padding: 15px 24px;
+  font-family: var(--speaker-font);
   border: 0;
   border-radius: 999px;
   color: #000;
