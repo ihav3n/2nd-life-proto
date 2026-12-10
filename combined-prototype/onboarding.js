@@ -1,10 +1,11 @@
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from './card-carousel.js';
 import { clearArtworkMosaic, drawArtworkMosaic, revealArtworkMosaic } from './card-artwork.js';
+import { playPracticeFlight } from './practice-flight.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export function mountOnboarding({ onStartPractice }) {
+export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   const screen = document.getElementById('onboarding');
   const stage = screen.querySelector('.onboarding-stage');
   const track = document.getElementById('onboarding-track');
@@ -181,29 +182,83 @@ export function mountOnboarding({ onStartPractice }) {
       return;
     }
     launching = true;
-    hide();
-    onStartPractice();
+    carousel.cancel();
+    stage.inert = true;
+    nextButton.disabled = true;
+    nextButton.setAttribute('aria-busy', 'true');
+
+    const launchAnimations = [];
+    let flight;
+    let launchTimer = 0;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(launchTimer);
+      screen.hidden = true;
+      flight?.cleanup();
+      launchAnimations.forEach((animation) => animation.cancel());
+      artworkStates.forEach(clearArtworkMosaic);
+      onStartPractice();
+    };
+
+    try {
+      if (!onPreparePractice() || typeof track.animate !== 'function') {
+        finish();
+        return;
+      }
+    } catch {
+      finish();
+      return;
+    }
+    screen.classList.add('is-transitioning');
+    const reduced = reduceMotion.matches;
+    const easing = getComputedStyle(document.documentElement).getPropertyValue('--dialogue-ease').trim() || 'cubic-bezier(.22, .85, .25, 1)';
+    const call = document.getElementById('call');
+    const presence = document.getElementById('presence');
+    const header = call?.querySelector('.call-header');
+    const animate = (element, keyframes, options) => {
+      if (!element?.animate) return;
+      launchAnimations.push(element.animate(keyframes, { fill: 'both', ...options }));
+    };
+
+    try {
+      const fade = [{ opacity: 0 }, { opacity: 1 }];
+      if (!reduced) flight = playPracticeFlight(presence, finish);
+      const duration = flight?.duration ?? 150;
+      animate(screen, [...fade].reverse(), { duration: 150, easing });
+      animate(header, fade, { duration: 150, delay: duration - 150, easing });
+      if (!flight) {
+        animate(presence, fade, { duration, easing });
+        Promise.all(launchAnimations.map((animation) => animation.finished)).then(finish, finish);
+      }
+      launchTimer = window.setTimeout(finish, duration + 100);
+    } catch {
+      finish();
+    }
   });
 
   window.addEventListener('resize', () => carousel.repaint());
   screen.dataset.view = view;
   render();
 
-  function hide() {
-    clearTimeout(entryTimer);
-    entryTimer = 0;
-    carousel.cancel();
-    screen.classList.remove('is-entering');
-    screen.hidden = true;
-    artworkStates.forEach(clearArtworkMosaic);
-  }
-
   return {
-    hide,
+    hide() {
+      clearTimeout(entryTimer);
+      entryTimer = 0;
+      carousel.cancel();
+      screen.classList.remove('is-entering');
+      screen.hidden = true;
+      artworkStates.forEach(clearArtworkMosaic);
+    },
     show() {
       clearTimeout(entryTimer);
       screen.classList.remove('is-entering');
+      screen.classList.remove('is-transitioning');
       launching = false;
+      stage.inert = false;
+      nextButton.disabled = false;
+      nextButton.removeAttribute('aria-busy');
       if (!reduceMotion.matches) screen.classList.add('is-entering');
       screen.hidden = false;
       carousel.reset(0);

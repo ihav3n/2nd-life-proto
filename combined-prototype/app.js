@@ -519,9 +519,30 @@ function restart() {
   homeController.hide();
   elements.review.hidden = true;
   elements.call.hidden = false;
+  elements.call.inert = false;
+  elements.call.removeAttribute('aria-hidden');
+  elements.call.removeAttribute('data-onboarding-entry');
   window.scrollTo(0, 0);
   beginTurn();
   requestAnimationFrame(layoutConversation);
+}
+
+function prepareFirstPractice() {
+  if (firstPracticeStarted) return false;
+  firstPracticePending = true;
+  clearClock();
+  paused = true;
+  phase = 'idle';
+  elements.call.dataset.paused = 'true';
+  elements.call.dataset.assistance = 'false';
+  elements.call.dataset.onboardingEntry = 'true';
+  elements.call.hidden = false;
+  elements.call.inert = true;
+  elements.call.setAttribute('aria-hidden', 'true');
+  elements.review.hidden = true;
+  layoutConversation();
+  publishState();
+  return true;
 }
 
 function startFirstPractice() {
@@ -558,6 +579,7 @@ elements.keyboard.querySelector('img').addEventListener('load', layoutConversati
 document.fonts.addEventListener('loadingdone', layoutConversation);
 homeController = mountHome({ onStartCase: restart });
 const onboardingController = mountOnboarding({
+  onPreparePractice: prepareFirstPractice,
   onStartPractice: startFirstPractice,
 });
 if (homePreview) {

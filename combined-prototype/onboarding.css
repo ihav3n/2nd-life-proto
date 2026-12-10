@@ -202,6 +202,25 @@
   to { opacity: 1; translate: 0 0; }
 }
 
+.onboarding.is-transitioning {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.onboarding.is-transitioning .onboarding-card.is-current::after { animation: none; opacity: 0; }
+
+.practice-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: blur(5px);
+  pointer-events: none;
+}
+
 .onboarding-footer {
   position: relative;
   z-index: 2;
@@ -230,7 +249,8 @@
   }
   .onboarding.is-entering .onboarding-card.is-current { scale: 1; }
   .onboarding.is-entering .onboarding-footer { translate: 0 0; }
-  .onboarding-card {
+  .onboarding-card,
+  .onboarding.is-transitioning .onboarding-card.is-current {
     transition: opacity 160ms ease-out !important;
     transform: translate3d(-50%, calc(-50% + var(--card-y, 0px)), 0) !important;
   }
