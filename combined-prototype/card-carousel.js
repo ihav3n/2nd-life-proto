@@ -18,6 +18,7 @@ export function createCardCarousel({
   onInput,
   getTappedIndex,
   getWidth,
+  glideDuration = 0,
   wheel = false,
   lockAxis = false,
 }) {
@@ -30,6 +31,7 @@ export function createCardCarousel({
   let phase = 0;
   let speed = 0;
   let raf = 0;
+  let glideTarget = null;
   let moving = false;
   let pointerId = null;
   let pointerStartX = 0;
@@ -54,9 +56,10 @@ export function createCardCarousel({
   };
   const paintCurrent = () => paint(index, phase);
 
-  function stopSpring() {
+  function stopMotion() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    glideTarget = null;
   }
 
   function finishAt(targetIndex) {
@@ -66,14 +69,48 @@ export function createCardCarousel({
     phase = 0;
     speed = 0;
     raf = 0;
+    glideTarget = null;
     if (changed) onChange?.(index);
     paintCurrent();
     setMoving(false);
   }
 
+  function glideTo(targetIndex, target, initialSpeed) {
+    const from = phase;
+    const delta = target - from;
+    const distance = Math.abs(delta);
+    if (distance < .001) {
+      finishAt(targetIndex);
+      return;
+    }
+
+    const duration = Math.max(330, glideDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const velocityFactor = delta * 1000 / duration;
+    const momentum = clamp(initialSpeed / velocityFactor, 0, .95);
+    const start = performance.now();
+    glideTarget = targetIndex;
+
+    const frame = (now) => {
+      const t = clamp((now - start) / duration, 0, 1);
+      if (t === 1) {
+        finishAt(targetIndex);
+        return;
+      }
+      const rest = 1 - t;
+      const ease = t ** 3 * (t * (6 * t - 15) + 10);
+      // Carry some release velocity without letting a flick skip the middle of the move.
+      phase = from + delta * (ease + momentum * t * rest ** 4);
+      speed = velocityFactor * (30 * t ** 2 * rest ** 2 + momentum * rest ** 3 * (1 - 5 * t));
+      paintCurrent();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  }
+
   function animateTo(targetPhase, initialSpeed = 0, deliberate = false) {
-    stopSpring();
     const targetIndex = clamp(index + targetPhase, 0, Math.max(0, count() - 1));
+    if (glideTarget === targetIndex && !reducedMotion.matches) return;
+    stopMotion();
     const target = targetIndex - index;
     if (reducedMotion.matches || Math.abs(target - phase) < 0.001 && Math.abs(initialSpeed) < 0.02) {
       finishAt(targetIndex);
@@ -81,6 +118,10 @@ export function createCardCarousel({
     }
 
     setMoving(true);
+    if (glideDuration > 0) {
+      glideTo(targetIndex, target, initialSpeed);
+      return;
+    }
     let value = phase;
     let velocity = initialSpeed;
     let previousTime = 0;
@@ -116,7 +157,7 @@ export function createCardCarousel({
   }
 
   function reset(nextIndex = 0) {
-    stopSpring();
+    stopMotion();
     endPointer(true, null, true);
     clearTimeout(wheelTimer);
     wheelTimer = 0;
@@ -133,7 +174,7 @@ export function createCardCarousel({
   }
 
   function cancel() {
-    stopSpring();
+    stopMotion();
     endPointer(true, null, true);
     clearTimeout(wheelTimer);
     wheelTimer = 0;
@@ -157,7 +198,7 @@ export function createCardCarousel({
     pointerMoved = false;
     axisRejected = false;
     pointerTapIndex = getTappedIndex?.(event);
-    stopSpring();
+    stopMotion();
     onInput?.();
     setMoving(true);
     try { stage.setPointerCapture(event.pointerId); }
