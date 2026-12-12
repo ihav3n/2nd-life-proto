@@ -2,8 +2,16 @@ import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from './card-carousel.js';
 import { clearArtworkMosaic, drawArtworkMosaic, revealArtworkMosaic } from './card-artwork.js';
 import { playPracticeFlight } from './practice-flight.js';
+import { createOnboardingScene } from './onboarding-camera.js';
+import { mountOnboardingSpace } from './onboarding-space.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const smoothRange = (start, end, value) => {
+  const t = clamp((value - start) / (end - start), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const overviewHold = 720;
+const approachDuration = 1480;
 
 export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   const screen = document.getElementById('onboarding');
@@ -12,23 +20,20 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   const nextButton = document.getElementById('onboarding-next');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const perspectiveDepth = Number.parseFloat(getComputedStyle(stage).perspective) || 1000;
+  const space = mountOnboardingSpace(screen, stage, reduceMotion);
   let activeIndex = 0;
-  let view = 'focus';
+  let overview = 0;
   let entryTimer = 0;
+  let entryFrame = 0;
   let launching = false;
-  let lastArtworkIndex = null;
+  let finishLaunch;
+  let paintedFrame;
+  const revealedArtwork = new Set();
   let carousel;
+  let scene;
+  let originToTrack = 0;
+  let originToCenter = 0;
   const artworkStates = [];
-  const cardArcAngle = (2 * Math.PI) / ONBOARDING_CARDS.length;
-
-  function orbitFor(width) {
-    return Math.max(190, Math.min(width * 0.52, 250));
-  }
-
-  function nearestArcOffset(offset) {
-    const count = cards.length;
-    return ((offset + count / 2) % count + count) % count - count / 2;
-  }
 
   const cards = ONBOARDING_CARDS.map(({ title, description }, index) => {
     const card = document.createElement('article');
@@ -62,7 +67,7 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
     const artworkReady = () => {
       art.classList.remove('is-loading');
       if (screen.hidden || reduceMotion.matches) return;
-      if (activeIndex === index) revealArtwork(index);
+      if (overview === 0 && activeIndex === index) revealArtwork(index);
       else drawArtworkMosaic(artworkState);
     };
     image.addEventListener('load', artworkReady, { once: true });
@@ -75,53 +80,70 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   });
   track.replaceChildren(...cards);
 
-  function paintFocus(width, height, selectedIndex = activeIndex, phase = 0) {
-    const radius = orbitFor(width);
-    const cameraPosition = selectedIndex + phase;
-    const screenTop = screen.getBoundingClientRect().top;
-    const buttonTop = nextButton.getBoundingClientRect().top;
-    const targetCenterY = (screenTop + buttonTop) / 2;
+  function measureScene() {
+    const width = track.clientWidth;
+    if (!width) return;
+    const screenRect = screen.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const perspectiveOriginY = stageRect.top + stage.clientHeight * 0.46;
-    const frontProjection = perspectiveDepth / (perspectiveDepth - radius);
-    const projectedTargetCenterY = perspectiveOriginY + (targetCenterY - perspectiveOriginY) / frontProjection;
-    const trackCenterY = track.getBoundingClientRect().top + track.clientHeight / 2;
-    const verticalCenterOffset = projectedTargetCenterY - trackCenterY;
-    cards.forEach((card, index) => {
-      const relative = nearestArcOffset(index - cameraPosition);
-      const distance = Math.abs(relative);
-      const angle = relative * cardArcAngle;
-      const x = radius * Math.sin(angle);
-      const y = verticalCenterOffset;
-      const z = radius * Math.cos(angle);
-      const opacity = clamp(1 - Math.max(0, distance - 0.6) * 1.12, 0, 1);
-      const copyOpacity = clamp(1 - distance * 2.4, 0, 1);
-      const scale = 0.78 + ((Math.cos(angle) + 1) / 2) * 0.12;
-      const blur = Math.min(distance, 2) * 1.5;
-      const artBlur = Math.min(distance, 2) * 3;
-      const artOpacity = 0.32 + 0.6 * clamp(1 - distance, 0, 1);
-
-      card.style.setProperty('--card-x', `${x}px`);
-      card.style.setProperty('--card-y', `${y}px`);
-      card.style.setProperty('--card-z', `${z}px`);
-      card.style.setProperty('--card-yaw', `${-angle * 180 / Math.PI}deg`);
-      card.style.setProperty('--card-roll', `${-angle * 0.6}deg`);
-      card.style.setProperty('--card-scale', String(scale));
-      card.style.setProperty('--card-opacity', String(opacity));
-      card.style.setProperty('--card-copy-opacity', String(copyOpacity));
-      card.style.setProperty('--card-blur', `${blur}px`);
-      card.style.setProperty('--card-art-blur', `${artBlur}px`);
-      card.style.setProperty('--card-art-opacity', String(artOpacity));
-      card.classList.toggle('is-current', index === selectedIndex && Math.abs(phase) < 0.5);
-      card.classList.toggle('is-nearby', distance < 1.6);
-      card.setAttribute('aria-hidden', String(index !== selectedIndex));
+    const cardWidth = cards[0].offsetWidth;
+    scene = createOnboardingScene({
+      count: cards.length,
+      viewportWidth: width,
+      cardWidth,
+      cardHeight: cards[0].offsetHeight,
+      perspective: perspectiveDepth,
+      overviewCenterY: screenRect.top + screenRect.height / 2 - perspectiveOriginY,
     });
+    const buttonTop = nextButton.getBoundingClientRect().top;
+    const targetCenterY = (screenRect.top + buttonTop) / 2;
+    const trackCenterY = track.getBoundingClientRect().top + track.clientHeight / 2;
+    originToTrack = perspectiveOriginY - trackCenterY;
+    originToCenter = targetCenterY - perspectiveOriginY;
+    space.resize({ width, height: screenRect.height, originY: perspectiveOriginY - screenRect.top, perspective: perspectiveDepth });
   }
 
-  function paint(index = activeIndex, phase = 0) {
-    const width = Math.max(280, track.clientWidth || window.innerWidth);
-    const height = Math.max(420, track.clientHeight || window.innerHeight * 0.72);
-    paintFocus(width, height, index, phase);
+  function paint(selectedIndex = activeIndex, phase = 0) {
+    if (!scene || launching) return;
+    const position = selectedIndex + phase;
+    const camera = scene.camera(position, overview);
+    const { sharedSpace } = camera;
+    const verticalShift = (1 - overview) * originToCenter * camera.depth / perspectiveDepth;
+    const target = scene.project(clamp(Math.round(position), 0, cards.length - 1), camera);
+    paintedFrame = { position, camera, verticalShift, targetDepth: target.depth };
+    track.style.setProperty('--card-surface-opacity', String(.2 + sharedSpace * .24));
+    space.paint(camera, sharedSpace, verticalShift, target.depth);
+    paintCards(camera, selectedIndex, position, verticalShift);
+  }
+
+  function paintCards(camera, selectedIndex, position, verticalShift, departure = 0) {
+    const cameraY = originToTrack + verticalShift;
+    const departureFade = 1 - smoothRange(.39, .74, departure);
+    const copyFade = 1 - smoothRange(.02, .27, departure);
+    cards.forEach((card, index) => {
+      const { x, y, z, yaw, depth } = scene.project(index, camera);
+      const distance = Math.abs(index - position);
+      const proximity = 1 - smoothRange(.04, .94, distance);
+      const side = 1 - overview;
+      const visibility = 1 - smoothRange(.55, 1.66, distance);
+      const nearClip = clamp((depth / perspectiveDepth - .3) / .25, 0, 1);
+      const neighborFade = index === selectedIndex ? 1 : 1 - smoothRange(.025, .17, departure);
+      const opacity = (overview * .94 + side * visibility) * nearClip * departureFade * neighborFade;
+      const blur = smoothRange(0, 1.7, distance) * 2 * side;
+
+      card.style.setProperty('--card-x', `${x}px`);
+      card.style.setProperty('--card-y', `${cameraY + y}px`);
+      card.style.setProperty('--card-z', `${z}px`);
+      card.style.setProperty('--card-yaw', `${yaw}deg`);
+      card.style.setProperty('--card-opacity', String(opacity));
+      card.style.setProperty('--card-copy-opacity', String((overview * .76 + side * proximity) * copyFade));
+      card.style.setProperty('--card-blur', `${blur}px`);
+      card.style.setProperty('--card-art-blur', `${blur * 2}px`);
+      card.style.setProperty('--card-art-opacity', String(.4 + .52 * (overview + side * proximity)));
+      card.classList.toggle('is-current', index === selectedIndex && Math.abs(position - selectedIndex) < 0.5);
+      card.classList.toggle('is-nearby', overview > 0 || distance < 1.55);
+      card.setAttribute('aria-hidden', String(index !== selectedIndex));
+    });
   }
 
   function prepareArtworkMosaics() {
@@ -133,7 +155,9 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
 
   function revealArtwork(index) {
     const state = artworkStates[index];
-    if (state && !reduceMotion.matches) revealArtworkMosaic(state);
+    if (reduceMotion.matches || revealedArtwork.has(index) || !state?.image.complete || !state.image.naturalWidth) return;
+    revealedArtwork.add(index);
+    revealArtworkMosaic(state);
   }
 
   function render() {
@@ -144,21 +168,40 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       else card.removeAttribute('aria-labelledby');
     });
     carousel?.repaint();
-    if (!screen.hidden && lastArtworkIndex !== activeIndex) {
-      lastArtworkIndex = activeIndex;
-      revealArtwork(activeIndex);
-    }
+    if (!screen.hidden && overview === 0) revealArtwork(activeIndex);
   }
 
-  function focusImmediately() {
+  function stopEntry() {
     clearTimeout(entryTimer);
     entryTimer = 0;
-    screen.classList.remove('is-entering');
+    cancelAnimationFrame(entryFrame);
+    entryFrame = 0;
+  }
+
+  function beginApproach() {
+    if (screen.hidden || overview === 0 || entryFrame) return;
+    stopEntry();
+    screen.dataset.view = 'approach';
+    const started = performance.now();
+    const frame = (now) => {
+      const t = reduceMotion.matches ? 1 : clamp((now - started) / approachDuration, 0, 1);
+      overview = 1 - t ** 3 * (t * (6 * t - 15) + 10);
+      if (t < 1) {
+        carousel.repaint();
+        entryFrame = requestAnimationFrame(frame);
+      } else {
+        entryFrame = 0;
+        screen.dataset.view = 'focus';
+        render();
+      }
+    };
+    entryFrame = requestAnimationFrame(frame);
   }
 
   carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
+    glideDuration: 1680,
     getCount: () => cards.length,
     paint,
     onChange: (index) => {
@@ -166,8 +209,9 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       render();
     },
     onMovingChange: (moving) => track.classList.toggle('is-dragging', moving),
-    onInput: focusImmediately,
+    onInput: beginApproach,
     getTappedIndex: (event) => {
+      if (overview > 0) return undefined;
       const card = event.target.closest('.onboarding-card');
       return card ? Number(card.dataset.index) : undefined;
     },
@@ -176,12 +220,17 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
 
   nextButton.addEventListener('click', (event) => {
     if (launching) return;
+    if (overview > 0) {
+      beginApproach();
+      return;
+    }
     if (event.detail > 0 && document.activeElement === nextButton) nextButton.blur();
     if (activeIndex < cards.length - 1) {
       carousel.moveBy(1, { deliberate: true });
       return;
     }
     launching = true;
+    const initial = paintedFrame;
     carousel.cancel();
     stage.inert = true;
     nextButton.disabled = true;
@@ -195,12 +244,17 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       if (finished) return;
       finished = true;
       clearTimeout(launchTimer);
+      finishLaunch = undefined;
       screen.hidden = true;
+      screen.classList.remove('is-transitioning');
+      screen.style.removeProperty('--departure-space-opacity');
+      screen.style.removeProperty('--departure-ui-opacity');
       flight?.cleanup();
       launchAnimations.forEach((animation) => animation.cancel());
       artworkStates.forEach(clearArtworkMosaic);
       onStartPractice();
     };
+    finishLaunch = finish;
 
     try {
       if (!onPreparePractice() || typeof track.animate !== 'function') {
@@ -224,11 +278,26 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
 
     try {
       const fade = [{ opacity: 0 }, { opacity: 1 }];
-      if (!reduced) flight = playPracticeFlight(presence, finish);
+      if (!reduced && initial) {
+        const bounds = stage.getBoundingClientRect();
+        flight = playPracticeFlight({
+          presence,
+          origin: { x: bounds.left + bounds.width / 2, y: bounds.top + stage.clientHeight * .46 },
+          perspective: perspectiveDepth,
+          initial,
+          onFrame(camera, { progress, shift, light, visibility, targetDepth }) {
+            paintCards(camera, activeIndex, initial.position, shift, progress);
+            space.paint(camera, light, shift, targetDepth);
+            screen.style.setProperty('--departure-space-opacity', String(visibility));
+            screen.style.setProperty('--departure-ui-opacity', String(1 - smoothRange(0, .15, progress)));
+          },
+          onLand: finish,
+        });
+      }
       const duration = flight?.duration ?? 150;
-      animate(screen, [...fade].reverse(), { duration: 150, easing });
       animate(header, fade, { duration: 150, delay: duration - 150, easing });
       if (!flight) {
+        animate(screen, [...fade].reverse(), { duration, easing });
         animate(presence, fade, { duration, easing });
         Promise.all(launchAnimations.map((animation) => animation.finished)).then(finish, finish);
       }
@@ -238,40 +307,44 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
     }
   });
 
-  window.addEventListener('resize', () => carousel.repaint());
-  screen.dataset.view = view;
+  window.addEventListener('resize', () => {
+    if (screen.hidden) return;
+    if (finishLaunch) {
+      finishLaunch();
+      return;
+    }
+    measureScene();
+    carousel.repaint();
+  });
   render();
 
   return {
     hide() {
-      clearTimeout(entryTimer);
-      entryTimer = 0;
+      if (finishLaunch) {
+        finishLaunch();
+        return;
+      }
+      stopEntry();
       carousel.cancel();
-      screen.classList.remove('is-entering');
       screen.hidden = true;
       artworkStates.forEach(clearArtworkMosaic);
     },
     show() {
-      clearTimeout(entryTimer);
-      screen.classList.remove('is-entering');
+      stopEntry();
       screen.classList.remove('is-transitioning');
       launching = false;
       stage.inert = false;
       nextButton.disabled = false;
       nextButton.removeAttribute('aria-busy');
-      if (!reduceMotion.matches) screen.classList.add('is-entering');
+      overview = reduceMotion.matches ? 0 : 1;
+      screen.dataset.view = overview === 1 ? 'overview' : 'focus';
       screen.hidden = false;
-      carousel.reset(0);
-      lastArtworkIndex = null;
+      revealedArtwork.clear();
+      measureScene();
       prepareArtworkMosaics();
-      view = 'focus';
-      screen.dataset.view = view;
+      carousel.reset(0);
       render();
-      if (reduceMotion.matches) return;
-      entryTimer = window.setTimeout(() => {
-        screen.classList.remove('is-entering');
-        entryTimer = 0;
-      }, 980);
+      if (overview === 1) entryTimer = window.setTimeout(beginApproach, overviewHold);
     },
   };
 }

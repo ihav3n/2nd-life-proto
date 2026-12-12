@@ -19,4 +19,9 @@ export const ONBOARDING_CARDS = [
     description: 'Пробуй разные подходы — самостоятельно или с подсказкой.',
     artwork: '/onboarding/practice.webp',
   },
+  {
+    title: 'Первый разговор',
+    description: 'Ты хочешь встретить Новый год с девушкой. Попробуй сказать об этом маме.',
+    artwork: '/cases/mom-new-year.webp',
+  },
 ];
