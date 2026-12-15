@@ -30,6 +30,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
   const start = document.getElementById('reflection-start');
   const transcript = document.getElementById('reflection-transcript');
   const messages = document.getElementById('reflection-messages');
+  const draft = document.getElementById('reflection-draft');
   const actions = document.getElementById('reflection-actions');
   const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
   const composer = document.getElementById('reflection-composer');
@@ -48,9 +49,22 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
   document.getElementById('reflection-welcome-copy').append(greeting.cloneNode(true));
   messages.append(greeting);
 
-  function scrollToLatest() {
-    transcript.scrollTop = transcript.scrollHeight;
+  function alignLatest(pin = true) {
+    if (state !== 'chat') return;
+    const latest = draft.hidden ? messages.lastElementChild : draft;
+    const spaceAfterMessage = transcript.offsetTop + transcript.clientHeight -
+      (screen.clientHeight + latest.offsetHeight) / 2;
+    transcript.style.setProperty('--reflection-history-inset', `${Math.max(12, spaceAfterMessage)}px`);
+    if (pin) transcript.scrollTop = transcript.scrollHeight;
   }
+
+  const layoutObserver = new ResizeObserver(() => {
+    const atLatest = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 16;
+    alignLatest(atLatest);
+  });
+  layoutObserver.observe(transcript);
+  layoutObserver.observe(messages);
+  layoutObserver.observe(draft);
 
   function paint() {
     screen.dataset.state = state;
@@ -71,7 +85,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
     onDive(true, () => {
       state = 'chat';
       paint();
-      scrollToLatest();
+      alignLatest();
       composer.querySelector('.talk-reply').focus({ preventScroll: true });
     });
   }
@@ -96,7 +110,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
     const incoming = entries.at(-1)?.querySelector('.talk-line');
     if (incoming) playTypedLine(incoming, incoming.textContent, { role: 'speaker', maxDuration: 1250 });
     paint();
-    scrollToLatest();
+    alignLatest();
   }
 
   function sendMessage(text, reply) {
@@ -107,7 +121,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
   const demoReply = mountDemoReply({
     screen,
     composer,
-    draft: document.getElementById('reflection-draft'),
+    draft,
     getExample: () => example()[0],
     onSubmit(text) {
       sendMessage(text, example()[1]);
@@ -116,7 +130,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
     },
     onLayout() {
       paint();
-      scrollToLatest();
+      alignLatest();
     },
   });
 

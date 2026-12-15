@@ -12,7 +12,7 @@
 }
 .reflection-entity {
   top: var(--mode-art-center);
-  width: var(--mode-art-width);
+  width: min(91%, 335px, 40dvh);
   opacity: .84;
 }
 .reflection-interior {
@@ -27,7 +27,7 @@
 }
 .reflection-welcome-copy {
   position: absolute;
-  top: max(calc(var(--scene-top) + 47px), 18%);
+  top: 57%;
   left: 50%;
   width: min(100% - var(--scene-gutter) * 2, 35ch);
   transform: translate(-50%, -50%);
@@ -38,13 +38,17 @@
 }
 .reflection-start {
   position: absolute;
-  top: 61%;
+  top: 69%;
   left: 50%;
   transform: translateX(-50%);
 }
 .reflection-screen:focus { outline: none; }
 .reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {
   animation: reflection-arrival 240ms var(--dialogue-ease) both;
+}
+.reflection-screen:is([data-state='chat'], [data-state='leaving']) {
+  --quiet: #d3e6ee;
+  --secondary: #d6e8f0;
 }
 .reflection-screen[data-state='leaving'] :is(.reflection-transcript, .reflection-footer) {
   opacity: clamp(0, (var(--reflection-depth, 1) - .56) / .44, 1);
@@ -55,7 +59,7 @@
 }
 
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
-.reflection-transcript .talk-exchange { padding-block-end: clamp(28px, 5dvh, 45px); }
+.reflection-transcript .talk-exchange { padding-block-end: var(--reflection-history-inset, 12px); }
 .reflection-transcript:focus-visible { outline-offset: -2px; }
 .reflection-message { width: 100%; }
 .reflection-message:not(:last-child) .talk-line { color: var(--secondary); }
@@ -78,3 +82,8 @@
   text-transform: uppercase;
 }
 .reflection-actions button:focus-visible { outline-offset: 0; }
+
+@media (max-height: 680px) {
+  .reflection-welcome-copy { top: 58%; }
+  .reflection-start { top: 72%; }
+}

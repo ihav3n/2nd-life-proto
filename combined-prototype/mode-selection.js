@@ -11,7 +11,7 @@ export const modes = [
   },
   {
     id: 'reflection', title: 'Рефлексия', action: 'Рефлексия', description: '',
-    colors: ['#397da6', '#76b5d7', '#d2eef2', '#316580'],
+    colors: ['#4a9cc8', '#8ccbea', '#eef9ff', '#579abc'],
   },
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
