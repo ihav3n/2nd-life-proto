@@ -38,6 +38,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
   const heading = document.getElementById('practice-heading');
   const hint = document.getElementById('practice-hint');
   const categories = document.getElementById('practice-categories');
+  const caseCarousel = document.getElementById('case-carousel');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const art = document.createElement('div');
   art.className = 'mode-art';
@@ -50,7 +51,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
   function scrollFraction() {
     return clamp(scroll.scrollTop / Math.max(1, shelf.offsetTop - stage.offsetTop), 0, 1);
   }
-  function paintHeading() {
+  function paintPractice() {
     const scrollPosition = scrollFraction();
     const progress = scrollPosition * scrollPosition * (3 - 2 * scrollPosition);
     const offset = modeIndex('practice') - position;
@@ -61,12 +62,17 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     if (!showCategories && categories.contains(document.activeElement)) scroll.focus({ preventScroll: true });
     categories.inert = !showCategories;
     hint.setAttribute('aria-hidden', String(showCategories));
+    const reveal = clamp((scrollPosition - .44) / .48, 0, 1);
+    const entry = reducedMotion.matches ? Number(showCategories) : reveal * reveal * (3 - 2 * reveal);
+    caseCarousel.style.setProperty('--case-entry', String(entry));
+    if (entry < .16 && caseCarousel.contains(document.activeElement)) scroll.focus({ preventScroll: true });
+    caseCarousel.inert = entry < .16;
   }
   function paint(index, phase) {
     if (screen.hidden) return;
     position = reducedMotion.matches ? index : index + phase;
     paintModeArtwork(paintArtwork, position);
-    paintHeading();
+    paintPractice();
     paintTabs(position);
     onPosition(position);
   }
@@ -143,7 +149,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
       if (screen.hidden) return;
-      paintHeading();
+      paintPractice();
       onScroll(position);
     });
   }, { passive: true });

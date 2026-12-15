@@ -121,7 +121,8 @@
 .talk-composer { text-align: center; }
 .talk-reply {
   min-width: 94px;
-  padding-inline: 14px;
+  min-height: 52px;
+  padding: 12px 14px;
   font-size: 12px;
   letter-spacing: .065em;
   color: var(--text);
@@ -138,20 +139,16 @@
 }
 .talk-keyboard-toolbar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 5px;
-  padding-inline: var(--scene-gutter);
-  margin-bottom: 5px;
+  gap: 6px;
+  padding: 10px var(--scene-gutter) 14px;
 }
-.talk-cancel { justify-self: start; padding-inline: 4px; font-size: 11px; }
+.talk-cancel { justify-self: center; padding-inline: 12px; font-size: 11px; }
 .talk-send {
-  min-width: 104px;
-  min-height: 44px;
+  width: 100%;
+  min-height: 54px;
   display: grid;
   place-items: center;
-  justify-self: end;
-  padding-inline: 14px;
+  padding: 12px 14px;
   border: 0;
   border-radius: 999px;
   color: #141412;
@@ -186,3 +183,9 @@
 .talk-keyboard:active:not([aria-disabled]) img { opacity: .8; }
 .talk-keyboard[aria-disabled='true'] { cursor: default; }
 .talk-composer button:focus-visible { outline-offset: -2px; }
+
+@media (max-height: 680px) {
+  .talk-keyboard-toolbar { gap: 0; padding-block: 8px; }
+  .talk-send { min-height: 48px; }
+  .talk-keyboard { height: min(55vw, 242px, 35dvh); }
+}
