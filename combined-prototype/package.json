@@ -10,7 +10,6 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "border-beam": "^1.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

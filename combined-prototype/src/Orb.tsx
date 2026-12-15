@@ -4,6 +4,7 @@ import { createColorTransition, defaultTransition, transitionGLSL } from './colo
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
+import { portraitFieldGLSL } from './portrait-field.js';
 import { defaultRotation, createCloudRotationUniforms, createCloudView } from './cloud-rotation.js';
 
 /**
@@ -44,6 +45,15 @@ export interface OrbProps {
   className?: string;
   /** Two to four stops. Two read as a material, four as iridescent. */
   colors?: string[];
+  /** Four OkLab stops controlled by a live carousel pose. */
+  paletteLab?: Float32Array;
+  portrait?: { amount: number; scores: Float32Array; hasData: boolean };
+  camera?: { depth: number };
+  appearance?: { current?: {
+    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow'>>;
+    lighting: typeof defaultLighting;
+    rotation: typeof defaultRotation;
+  } };
   /** Lightness contrast around the midpoint. */
   contrast?: number;
   /** Seconds for one full, seamless loop. */
@@ -169,6 +179,7 @@ out vec4 fragColor;
 ${transitionGLSL}
 ${reactionsGLSL}
 ${plasmaVolumeGLSL}
+${portraitFieldGLSL}
 
 const float TAU = 6.28318530718;
 const float RAD = 0.62;         // leave room for the more fluid, asymmetric silhouette
@@ -276,8 +287,11 @@ vec3 emotionalLinear(vec3 lab){return emotionalLinearLayer(lab,smoothstep(.56,.7
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
+  vec2 chartPlane = uv;
+  if (uPortrait >= .999) { fragColor = portraitField(chartPlane); return; }
   uv = reactToInput(uv);
   uv = colorMorph(uv);
+  if (uPortrait > .001) uv = portraitWarp(uv);
   // Bound the inverse warp even at maximum deformation. Reserve space for
   // both the largest possible lobe and its halo throughout the whole loop.
   float strength = 0.07 * max(uWobble, 0.0);
@@ -352,6 +366,25 @@ void main() {
 
   outCol = clamp(outCol, 0.0, 1.0);
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
+  float daylight = smoothstep(.57, .90, uDive);
+  if (daylight > .001) {
+    // Inside the drop, transmitted daylight lights the medium from behind.
+    // The ray-marched folds still set where the light concentrates.
+    vec3 sky = mix(vec3(1.0), linearToSrgb(oklabToLinear(uLab[1])), .68);
+    vec3 pearl = vec3(1.0, .989, .958);
+    float radiance = dot(outCol * alpha, vec3(.2126, .7152, .0722));
+    float scattered = smoothstep(.07, .76, radiance);
+    vec2 fromCenter = (chartPlane - vec2(.02, .10)) * vec2(1.48, 1.0);
+    float reach = length(fromCenter);
+    float bearing = atan(fromCenter.y, fromCenter.x + .00001);
+    float lobe = .64 + .24 * cos(bearing * 3.0 - uPhase) + .12 * cos(bearing * 5.0 + uPhase * 2.0);
+    float outwardLight = exp(-reach * reach * 3.1) * (.58 + .42 * lobe);
+    float vignette = smoothstep(.43, .96, reach);
+    vec3 interior = mix(sky, pearl, clamp(.11 + .66 * scattered + .25 * outwardLight, 0.0, 1.0));
+    interior = mix(interior, sky * vec3(.92, .98, 1.0), vignette * .33);
+    fragColor = mix(fragColor, vec4(interior, 1.0), daylight);
+  }
+  if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;
 
 /**
@@ -381,8 +414,12 @@ const cssToOklab = (input: string): [number, number, number] => {
   ctx.fillRect(0, 0, 1, 1);
   const [r8, g8, b8] = ctx.getImageData(0, 0, 1, 1).data;
 
+  return rgbToOklab([r8, g8, b8]);
+};
+
+export const rgbToOklab = (channels: number[]): [number, number, number] => {
   // biome-ignore-start lint/style/useNumericSeparators: published colour-space constants, kept digit-for-digit against the reference
-  const [r, g, b] = [r8, g8, b8].map((channel) => {
+  const [r, g, b] = channels.map((channel) => {
     const u = channel / RGB_MAX;
     return u <= SRGB_KNEE ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4;
   });
@@ -415,7 +452,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, appearance, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -435,6 +472,16 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   rotationRef.current = rotation;
   const lightingRef = useRef(lighting);
   lightingRef.current = lighting;
+  const portraitRef = useRef(portrait);
+  portraitRef.current = portrait;
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+  const appearanceRef = useRef(appearance);
+  appearanceRef.current = appearance;
+  const paletteLabRef = useRef(paletteLab);
+  paletteLabRef.current = paletteLab;
+  const reactionsRef = useRef(reactions);
+  reactionsRef.current = reactions;
   const clockRef = useRef(clock);
   clockRef.current = clock;
 
@@ -475,7 +522,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL2RenderingContext.useProgram is not a React hook.
     gl.useProgram(program);
     const lens = createLensPass(gl, program);
-    const pushReactions = createReactionUniforms(gl, program, reactions);
+    const pushReactions = createReactionUniforms(gl, program);
     const pushRotation = createCloudRotationUniforms(gl, program);
     // Recoverable: a failed first attempt must not disable the orb forever.
     setSupported(true);
@@ -504,18 +551,26 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       shading: at("uShading"),
       shift: at("uShift"),
       soft: at("uSoft"),
+      wobble: at("uWobble"),
       spec: at("uSpec"),
       turb: at("uTurb"),
       colorMotion: at('uColorMotion'),
+      portrait: at('uPortrait'),
+      dive: at('uDive'),
+      portraitScores: at('uPortraitScores[0]'),
+      hasPortrait: at('uHasPortrait'),
     };
 
     const colorTransition = createColorTransition();
     let uploadedColors: string[] | null = null;
+    const noColorMotion = new Float32Array(4);
+    let uploadedAppearance: NonNullable<OrbProps['appearance']>['current'];
 
     const pushConfig = () => {
-      const c = config.current;
+      uploadedAppearance = appearanceRef.current?.current;
+      const c = uploadedAppearance ? { ...config.current, ...uploadedAppearance.settings } : config.current;
       const stops = c.colors.slice(0, MAX_STOPS);
-      if (uploadedColors !== c.colors) {
+      if (!paletteLabRef.current && uploadedColors !== c.colors) {
         uploadedColors = c.colors;
         const palette = Array.from({ length: MAX_STOPS }, (_, i) => {
           const [l, a, b] = cssToOklab(stops[Math.min(i, stops.length - 1)]);
@@ -531,7 +586,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         colorTransition.setTarget(palette, clockRef.current?.() ?? performance.now(), transitionRef.current,
           window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
-      gl.uniform1f(u.count, Math.max(2, Math.min(stops.length, MAX_STOPS)));
+      gl.uniform1f(u.count, paletteLabRef.current ? MAX_STOPS : Math.max(2, Math.min(stops.length, MAX_STOPS)));
       // The prop reads as blob size, so invert it into cell frequency.
       gl.uniform1f(u.scaleN, 1.45 / Math.max(c.blobScale, 0.05));
       gl.uniform1f(u.flow, c.flow);
@@ -549,7 +604,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.aberr, c.aberration);
       gl.uniform1f(u.grain, c.grain);
       gl.uniform1f(u.soft, c.softness);
-      gl.uniform1f(at("uWobble"), c.wobble);
+      gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);
     };
@@ -572,18 +627,33 @@ export default function Orb({ className, size = 240, transition = defaultTransit
 
     const draw = () => {
       const time = clockRef.current?.() ?? performance.now();
-      lens.begin(lightingRef.current, renderWidth, renderHeight);
-      pushReactions(time, reduce.matches);
-      pushRotation(time, rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
-      if (reduce.matches) colorTransition.finish();
-      const frame = colorTransition.sample(time);
-      const lab = frame.palette.flatMap(([l, c, h]: number[]) => [l, c * Math.cos(h), c * Math.sin(h)]);
-      gl.uniform3fv(u.lab, new Float32Array(lab));
-      gl.uniform4fv(u.colorMotion, frame.motion);
+      const live = appearanceRef.current?.current;
+      const light = live?.lighting ?? lightingRef.current;
+      lens.begin(light, renderWidth, renderHeight);
+      if (live !== uploadedAppearance) pushConfig();
+      pushReactions(time, reduce.matches, reactionsRef.current);
+      pushRotation(time, live?.rotation ?? rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
+      if (paletteLabRef.current) {
+        gl.uniform3fv(u.lab, paletteLabRef.current);
+        gl.uniform4fv(u.colorMotion, noColorMotion);
+      } else {
+        if (reduce.matches) colorTransition.finish();
+        const frame = colorTransition.sample(time);
+        const lab = frame.palette.flatMap(([l, c, h]: number[]) => [l, c * Math.cos(h), c * Math.sin(h)]);
+        gl.uniform3fv(u.lab, new Float32Array(lab));
+        gl.uniform4fv(u.colorMotion, frame.motion);
+      }
+      const map = portraitRef.current;
+      gl.uniform1f(u.dive, cameraRef.current?.depth ?? 0);
+      gl.uniform1f(u.portrait, map?.amount ?? 0);
+      if (map && map.amount > 0) {
+        gl.uniform1fv(u.portraitScores, map.scores);
+        gl.uniform1f(u.hasPortrait, Number(map.hasData));
+      }
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      lens.end(lightingRef.current);
+      lens.end(light);
     };
 
     let phase = 0;
@@ -606,7 +676,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       if (pending < FRAME_CAP_MS - dt * 0.5) {
         return;
       }
-      phase = reduce.matches ? 0 : (phase + pending / 1000 / config.current.duration) % 1;
+      const duration = appearanceRef.current?.current?.settings.duration ?? config.current.duration;
+      phase = reduce.matches ? 0 : (phase + pending / 1000 / duration) % 1;
       pending = 0;
       gl.uniform1f(u.phase, phase * TAU);
       draw();

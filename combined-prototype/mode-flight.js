@@ -1,141 +1,170 @@
-export function revealSpaceElements(elements, { delay = 0, duration = 320, stagger = 55 } = {}) {
+import { cameraEasing, motionTime } from './preview-tuning.js';
+
+export function revealSpaceElements(elements, { delay = 0, duration = 320, stagger = 55, distance = 8 } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
   return [...elements].filter((element) => element?.getClientRects().length).map((element, index) => (
     element.animate([
-      { opacity: 0, translate: '0 8px' },
+      { opacity: 0, translate: `0 ${distance}px` },
       { opacity: getComputedStyle(element).opacity, translate: 'none' },
     ], { delay: delay + index * stagger, duration, easing: 'cubic-bezier(.22,.85,.25,1)', fill: 'backwards' })
   ));
 }
 
-function smoothRange(start, end, value) {
-  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
-  return t * t * (3 - 2 * t);
-}
+export function createArtworkStage(layer, material) {
+  const bridge = document.createElement('span');
+  bridge.className = 'mode-portrait-bridge';
+  layer.append(bridge);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let motion;
+  let anchor;
+  let showingOrb = false;
+  material.hidden = true;
 
-export function playModeFlight({ shell, art, target, enteringPractice, onLand, onCancel }) {
-  if (!art?.animate) return null;
-  const bounds = art.getBoundingClientRect();
-  if (!bounds.width) return null;
-
-  const styles = getComputedStyle(shell);
-  const stage = art.closest('.mode-slides');
-  const perspective = Number.parseFloat(getComputedStyle(stage).perspective);
-  const easing = styles.getPropertyValue('--dialogue-ease').trim();
-  const travelEase = styles.getPropertyValue('--space-flight-ease').trim();
-  const original = getComputedStyle(art).transform;
-  const shellBounds = shell.getBoundingClientRect();
-  const originY = shellBounds.top + shellBounds.height * .44;
-  const centerY = bounds.top + bounds.height / 2;
-  const duration = enteringPractice ? 1650 : 1140;
-  const animations = [];
-
-  function animate(element, frames, timing) {
-    const animation = element.animate(frames, { fill: 'both', ...timing });
-    animations.push(animation);
-    return animation;
+  function capture(artwork) {
+    const from = artwork || (!material.hidden ? material : null);
+    if (!from) return null;
+    const rect = from.getBoundingClientRect();
+    return rect.width ? { rect, opacity: Number(getComputedStyle(from).opacity) } : null;
   }
-  function pose(offset, { y = 0, z = 0, yaw = 0, roll = 0, sx = 1, sy = sx, blur = 0 } = {}) {
-    return {
-      offset,
-      transform: `translate3d(0, ${y}px, ${z}px) ${original} rotateY(${yaw}deg) rotate(${roll}deg) scale(${sx}, ${sy})`,
-      filter: `blur(${blur}px)`,
-      easing: travelEase,
+
+  function pose(rect) {
+    const frame = layer.getBoundingClientRect();
+    const baseWidth = material.offsetWidth;
+    const x = rect.left - frame.left + (rect.width - baseWidth) / 2;
+    const y = rect.top - frame.top + (rect.height - baseWidth) / 2;
+    return `translate3d(${x}px, ${y}px, 0) scale(${rect.width / baseWidth})`;
+  }
+
+  function stop() {
+    motion?.();
+    motion = undefined;
+  }
+
+  function anchorOpacity() {
+    return Number(getComputedStyle(anchor).opacity) * Number(anchor.style.getPropertyValue('--mode-preview') || 1);
+  }
+
+  function sync(animate = false) {
+    if (!showingOrb || motion || !anchor?.offsetWidth) return;
+    const rect = anchor.getBoundingClientRect();
+    const transform = pose(rect);
+    const opacity = String(anchorOpacity());
+    if (animate && (transform !== material.style.transform || opacity !== material.style.opacity)) {
+      show(anchor, { duration: motionTime('modes', 280) });
+    } else {
+      material.style.transform = transform;
+      material.style.opacity = opacity;
+    }
+  }
+
+  new ResizeObserver(() => sync()).observe(layer);
+
+  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
+    const starting = from ?? capture();
+    stop();
+    anchor = nextAnchor;
+    showingOrb = Boolean(anchor && !destinationArt);
+    const rect = anchor?.getBoundingClientRect();
+    const destinationOpacity = showingOrb ? anchorOpacity() : 0;
+    material.style.opacity = String(destinationOpacity);
+    if (!rect?.width) {
+      if (starting?.opacity && animate && !reducedMotion.matches) {
+        const fade = material.animate([{ opacity: starting.opacity }, { opacity: 0 }], { duration: 180 });
+        const cancel = () => fade.cancel();
+        motion = cancel;
+        fade.finished.then(() => {
+          if (motion !== cancel) return;
+          material.hidden = true;
+          motion = undefined;
+        }, () => {});
+      } else {
+        material.hidden = true;
+      }
+      return;
+    }
+
+    material.hidden = false;
+    const finalPose = pose(rect);
+    material.style.transform = finalPose;
+    if (!animate || reducedMotion.matches || !starting && destinationArt) {
+      material.hidden = !showingOrb;
+      return;
+    }
+
+    const easing = cameraEasing(immersion ? 'cubic-bezier(.16,.76,.32,1)'
+      : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim());
+    const initialPose = starting ? pose(starting.rect) : finalPose + ' scale(.88)';
+    const targetOpacity = destinationArt ? 1 : destinationOpacity;
+    const frames = [{ transform: initialPose }, { transform: finalPose }];
+    const move = material.animate(frames, { duration, easing, fill: 'both' });
+    const sceneFade = destinationArt || sourceArtwork ? null : material.animate([
+      { opacity: starting?.opacity ?? 0 }, { opacity: targetOpacity },
+    ], { duration, easing, fill: 'both' });
+    const animations = sceneFade ? [move, sceneFade] : [move];
+
+    let restoreSource;
+    if (sourceArtwork) {
+      const holder = sourceArtwork.parentElement;
+      bridge.append(sourceArtwork);
+      const blend = { duration, easing, fill: 'both' };
+      animations.push(
+        bridge.animate(frames, blend),
+        bridge.animate([{ opacity: 1 }, { opacity: 0 }], blend),
+        material.animate([{ opacity: 0 }, { opacity: targetOpacity }], blend),
+      );
+      restoreSource = () => holder?.append(sourceArtwork);
+    }
+    if (destinationArt) {
+      const delay = duration * .36;
+      const blend = { delay, duration: duration - delay, easing, fill: 'both' };
+      animations.push(
+        material.animate([{ opacity: starting?.opacity ?? 1 }, { opacity: 0 }], blend),
+        destinationArt.animate([{ opacity: 0 }, { opacity: 1 }], blend),
+      );
+    }
+
+    const cancel = () => {
+      animations.forEach((animation) => animation.cancel());
+      restoreSource?.();
     };
+    motion = cancel;
+    move.finished.then(() => {
+      if (motion !== cancel) return;
+      motion = undefined;
+      cancel();
+      material.hidden = !showingOrb;
+      sync();
+    }, () => {});
   }
 
-  let layer;
-  let frames;
-  if (enteringPractice) {
-    const glow = target.querySelector('.practice-glow');
-    const landing = glow.getBoundingClientRect();
-    const lift = landing.top + landing.height / 2 - centerY;
-    const relativeY = centerY - originY;
-    const sx = landing.width / bounds.width;
-    const sy = landing.height / bounds.height;
-    frames = Array.from({ length: 25 }, (_, sample) => {
-      const t = sample / 24;
-      const rise = smoothRange(.12, 1, t);
-      const handoff = smoothRange(.76, .97, t);
-      const depth = Math.sin(Math.PI * t) ** 2;
-      const z = .46 * perspective * depth;
-      // Keep the climb continuous in screen space as the perspective widens.
-      const y = (relativeY + lift * rise) * (1 - z / perspective) - relativeY;
-      return {
-        ...pose(t, {
-          y, z, yaw: -8 * depth, roll: 4 * depth, blur: 3 * depth,
-          sx: 1 + (sx - 1) * rise, sy: 1 + (sy - 1) * rise,
-        }),
-        easing: 'linear',
-        opacity: 1 - handoff,
-      };
-    });
-    animate(glow, frames.map(({ offset, opacity }) => ({ offset, opacity: 1 - opacity })), { duration });
-  } else {
-    const field = target.querySelector('.reflection-field');
-    if (!field) return null;
-    layer = field.cloneNode(true);
-    layer.classList.add('mode-flight-field');
-    shell.append(layer);
-    const focalShift = originY - centerY;
-    frames = [
-      pose(0),
-      pose(.24, { z: -.055 * perspective, yaw: 7, roll: -4 }),
-      pose(.57, { y: focalShift * .7, z: .49 * perspective, yaw: 3, roll: 1, blur: 1 }),
-      pose(.83, { y: focalShift, z: .76 * perspective, roll: 5, blur: 5 }),
-      pose(1, { y: focalShift, z: .81 * perspective, roll: 9, blur: 8 }),
-    ];
-    animate(layer, [
-      { opacity: 0, transform: 'scale(1.13)' },
-      { offset: .51, opacity: 0, easing: travelEase },
-      { offset: .74, opacity: .42, easing },
-      { opacity: 1, transform: 'none' },
-    ], { duration });
+  function follow(rect, opacity = 1) {
+    if (!rect?.width) return;
+    stop();
+    anchor = null;
+    showingOrb = true;
+    material.hidden = false;
+    material.style.transform = pose(rect);
+    material.style.opacity = String(opacity);
   }
 
-  shell.inert = true;
-  const flight = animate(art, frames, { duration });
-  for (const element of shell.querySelectorAll('.mode-copy, .mode-enter, .mode-slide[aria-hidden=true] .mode-art')) {
-    animate(element, [
-      { opacity: getComputedStyle(element).opacity },
-      { opacity: 0 },
-    ], { duration: 320, easing });
+  function moveArtwork(artwork, from, to) {
+    const target = to.getBoundingClientRect();
+    if (reducedMotion.matches || !from?.rect.width || !target.width) return;
+    const rect = from.rect;
+    const x = rect.left + rect.width / 2 - (target.left + target.width / 2);
+    const y = rect.top + rect.height / 2 - (target.top + target.height / 2);
+    const scale = rect.width / target.width;
+    const move = artwork.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${scale})` },
+      { transform: 'none' },
+    ], { duration: 610, easing: getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim() });
+    const cancel = () => move.cancel();
+    motion = cancel;
+    move.finished.then(() => { if (motion === cancel) motion = undefined; }, () => {});
   }
-  const tabs = shell.querySelector('.space-tabs');
-  if (enteringPractice) animate(tabs, [
-    { opacity: 1 },
-    { offset: .24, opacity: 0 },
-    { offset: .75, opacity: 0, easing },
-    { opacity: 1 },
-  ], { duration });
-  else animate(tabs, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing });
-
-  const selectors = enteringPractice ? ['.home-categories', '.case-carousel']
-    : ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-composer'];
-  selectors.forEach((selector, index) => {
-    const element = target.querySelector(selector);
-    const arrival = (enteringPractice ? .72 : .68) + index * .05;
-    animate(element, [
-      { opacity: 0, translate: enteringPractice ? '0 16px' : '0 7px' },
-      { opacity: 1, translate: 'none' },
-    ], { delay: duration * arrival, duration: duration * (1 - arrival), easing });
-  });
-
-  function cleanup() {
-    animations.forEach((animation) => animation.cancel());
-    layer?.remove();
-    shell.inert = false;
-  }
-
-  flight.finished.then(() => {
-    cleanup();
-    onLand();
-  }, () => {});
 
   return {
-    cancel() {
-      cleanup();
-      onCancel();
-    },
+    capture, show, sync, follow, moveArtwork,
+    isOrbVisible: () => !material.hidden && Number(getComputedStyle(material).opacity) > .05,
   };
 }

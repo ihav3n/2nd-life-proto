@@ -20,9 +20,11 @@ export function createDialoguePresence(personality, wallClock = () => performanc
   let logicalTime = 0;
   let previousWallTime = wallClock();
   let cachedFrame = null;
+  let previewEmotion = '';
   let frames = 0;
   const listeners = new Set();
   const frameListeners = new Set();
+  const configureEmotion = () => reactions.configure({ ...personality, emotionPreview: previewEmotion || state.emotionId });
 
   const now = () => {
     const wall = wallClock();
@@ -50,8 +52,15 @@ export function createDialoguePresence(personality, wallClock = () => performanc
         generation: state.generation + Number(restarted),
         session,
       };
-      reactions.configure({ ...personality, emotionPreview: state.emotionId });
+      configureEmotion();
       listeners.forEach(listener => listener());
+    },
+    setPreviewEmotion(id) {
+      const next = emotionIds.has(id) ? id : '';
+      if (next === previewEmotion) return;
+      previewEmotion = next;
+      cachedFrame = null;
+      configureEmotion();
     },
     sample(time = now()) {
       if (state.paused && cachedFrame) return cachedFrame;

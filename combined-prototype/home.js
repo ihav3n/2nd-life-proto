@@ -1,61 +1,67 @@
-import { createCardCarousel } from './card-carousel.js';
+import { createCardCarousel, wrapCarouselOffset } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
-import { CASE_CATEGORIES } from './home-data.js';
-import { mountModeEntity } from './src/ModeEntity.jsx';
+import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
+import { fadeAway } from './visual-fade.js';
+import { motionTime } from './preview-tuning.js';
 
-function makeCard(item, index, count, start) {
+function makeCard(item, start, introLimited) {
+  const locked = introLimited && item.id !== INTRO_CASE_ID;
   const card = document.createElement('article');
   card.className = 'case-card';
   card.classList.add('case-card--' + item.motif);
-  const page = document.createElement('p');
-  page.className = 'case-counter';
-  page.textContent = `${index + 1} / ${count}`;
+  card.toggleAttribute('data-locked', locked);
   const motif = makeCaseMotif(item.motif);
   motif.classList.add('case-motif');
   const copy = document.createElement('div');
   copy.className = 'case-copy';
   const title = document.createElement('h2');
-  title.textContent = item.title;
+  title.textContent = item.title.replace('\n', ' ');
   const description = document.createElement('p');
-  description.textContent = item.description;
+  description.textContent = locked ? 'Завершите первый разговор, чтобы открыть этот кейс.' : item.description;
   copy.append(title, description);
   const button = document.createElement('button');
   button.className = 'primary-button case-start';
   button.type = 'button';
-  button.textContent = 'Начать';
-  button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
+  button.textContent = locked ? 'К первому кейсу' : 'Начать';
+  if (!locked) button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
   button.addEventListener('click', (event) => { if (event.detail === 0) start(item); });
   const content = document.createElement('div');
   content.className = 'case-card-content';
   content.append(copy, button);
-  card.append(page, motif, content);
+  card.append(motif, content);
   return card;
 }
 
-export function mountHome({ onStartCase, practiceMode }) {
+export function mountHome({ onStartCase }) {
   const screen = document.getElementById('home-screen');
   const stage = document.getElementById('case-carousel');
   const pagination = document.getElementById('case-pagination');
-  const categoryButtons = [...screen.querySelectorAll('[data-case-category]')];
-  const glow = document.getElementById('practice-glow');
+  const categoryButtons = [...document.querySelectorAll('#practice-categories [data-case-category]')];
   let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
-  let entity;
   let cards = [];
   let spacing = 0;
   let cardWidth = 0;
   let categoryMotion;
+  let introLimited = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function start(item) {
-    if (!moving && item === category.cases[activeIndex]) onStartCase(item);
+    if (moving || item !== category.cases[activeIndex]) return;
+    if (introLimited && item.id !== INTRO_CASE_ID) {
+      const firstCategory = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === INTRO_CASE_ID));
+      const firstIndex = firstCategory.cases.findIndex(({ id }) => id === INTRO_CASE_ID);
+      renderCategory(firstCategory, firstIndex);
+      cards[firstIndex].querySelector('.case-start').focus({ preventScroll: true });
+    } else {
+      onStartCase(item);
+    }
   }
 
   function syncSelection() {
     const item = category.cases[activeIndex];
     pagination.textContent = `${activeIndex + 1} из ${category.cases.length}. ${item.title.replace('\n', ' ')}`;
-    stage.dataset.edge = activeIndex === 0 ? 'start' : activeIndex === cards.length - 1 ? 'end' : '';
     if (cards.some((card, index) => index !== activeIndex && card.contains(document.activeElement))) {
       stage.focus({ preventScroll: true });
     }
@@ -67,14 +73,13 @@ export function mountHome({ onStartCase, practiceMode }) {
 
   function resizeCards() {
     cardWidth = cards[0]?.offsetWidth ?? 0;
-    spacing = cardWidth + 18;
+    spacing = cardWidth + 8;
     carousel.repaint();
   }
 
   function paint(index, phase) {
-    stage.style.setProperty('--case-edge-opacity', Math.max(0, 1 - Math.abs(phase) * 3));
     cards.forEach((card, item) => {
-      const offset = item - index - phase;
+      const offset = wrapCarouselOffset(item - index - phase, cards.length);
       const distance = Math.abs(offset);
       const near = Math.min(distance, 1);
       const side = Math.sign(offset);
@@ -109,23 +114,26 @@ export function mountHome({ onStartCase, practiceMode }) {
     },
     wheel: true,
     lockAxis: true,
+    loop: true,
+    glideDuration: () => motionTime('cases', 570),
   });
 
   function renderCategory(next, index = 0, direction = 0) {
+    if (direction) fadeAway(stage, screen, 235);
     categoryMotion?.cancel();
     category = next;
     activeIndex = index;
     categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
-    cards = category.cases.map((item, order) => makeCard(item, order, category.cases.length, start));
+    cards = category.cases.map((item) => makeCard(item, start, introLimited));
     stage.replaceChildren(...cards);
     carousel.reset(index);
     resizeCards();
     syncSelection();
     if (direction && !reducedMotion.matches) {
       categoryMotion = stage.animate([
-        { opacity: .35, transform: `translateX(${direction * 18}px) scale(.985)` },
+        { opacity: 0, transform: `translateX(${direction * 8}px)` },
         { opacity: 1, transform: 'none' },
-      ], { duration: 360, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
+      ], { duration: motionTime('cases', 420), easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
     }
   }
 
@@ -137,22 +145,21 @@ export function mountHome({ onStartCase, practiceMode }) {
   renderCategory(category);
 
   return {
+    setIntroLimited(value) {
+      if (introLimited === value) return;
+      introLimited = value;
+      renderCategory(category, activeIndex);
+    },
     hide() {
       if (screen.hidden) return;
-      screen.hidden = true;
       categoryMotion?.cancel();
       carousel.cancel();
-      entity?.dispose();
-      entity = undefined;
     },
     show(focus, caseId) {
-      screen.hidden = false;
       if (caseId) {
         const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
         if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
       }
-      entity ??= mountModeEntity(glow, practiceMode);
-      entity.paint(false);
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });
     },

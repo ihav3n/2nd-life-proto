@@ -1,0 +1,259 @@
+import { clearTestProgress } from './preview-environment.js';
+import { mountStandTuning } from './desktop-tuning.js';
+import { standReplays } from './preview-tuning.js';
+import './desktop-preview.css';
+
+const devices = new Map([
+  ['17pro', { label: 'iPhone 17 Pro', width: 402, height: 874, safeTop: 62, cutout: 'island' }],
+  ['17promax', { label: 'iPhone 17 Pro Max', width: 440, height: 956, safeTop: 62, cutout: 'island' }],
+  ['16pro', { label: 'iPhone 16 Pro', width: 402, height: 874, safeTop: 62, cutout: 'island' }],
+  ['16promax', { label: 'iPhone 16 Pro Max', width: 440, height: 956, safeTop: 62, cutout: 'island' }],
+  ['12', { label: 'iPhone 12', width: 390, height: 844, safeTop: 47, cutout: 'notch' }],
+  ['11', { label: 'iPhone 11', width: 414, height: 896, safeTop: 44, cutout: 'notch' }],
+  ['11promax', { label: 'iPhone 11 Pro Max', width: 414, height: 896, safeTop: 44, cutout: 'notch' }],
+  ['se', { label: 'iPhone SE (1-е пок.)', width: 320, height: 568, safeTop: 20, cutout: 'home' }],
+]);
+const deviceAliases = new Map([['compact', 'se'], ['standard', '12'], ['large', '16promax']]);
+const scenes = [
+  ['flow', 'Обычный запуск'],
+  ['intro', 'Знакомство'],
+  ['quiz', 'Входной тест'],
+  ['home', 'Выбор режима'],
+  ['cases', 'Каталог кейсов'],
+  ['dialogue', 'Диалог в практике'],
+  ['reflection', 'Рефлексия'],
+  ['profile', 'Профиль'],
+  ['portrait', 'Пример портрета'],
+];
+const stagePadding = 14;
+
+export function mountDesktopPreview() {
+  const params = new URLSearchParams(location.search);
+  const initialDevice = params.get('device');
+  const initialScene = params.get('scene');
+  let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
+  let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
+  let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
+  if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) scene = 'home';
+  const requestedZoom = Number(params.get('zoom'));
+  let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
+  const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
+
+  document.title = 'э́мси · Стенд';
+  document.body.classList.add('preview-page');
+  const desk = document.createElement('main');
+  desk.className = 'preview-desk';
+  desk.innerHTML = `
+    <header class="preview-toolbar" aria-label="Настройки стенда">
+      <div class="preview-device-control">
+        <label class="sr-only" for="preview-device">Модель iPhone</label>
+        <select id="preview-device" aria-describedby="preview-dimensions">${Array.from(devices, ([id, entry]) =>
+          `<option value="${id}">${entry.label}</option>`).join('')}</select>
+        <output id="preview-dimensions" class="preview-dimensions"></output>
+      </div>
+      <label class="sr-only" for="preview-scene">Точка входа</label>
+      <select id="preview-scene">${scenes.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+      <label class="sr-only" for="preview-zoom">Масштаб</label>
+      <select id="preview-zoom">
+        <option value="fit">Авто</option>
+        ${zoomOptions.map(value => `<option value="${value}">${value}%</option>`).join('')}
+      </select>
+      <label class="sr-only" for="preview-tool">Режим стенда</label>
+      <select id="preview-tool">
+        <option value="view">Просмотр</option>
+        <option value="drop">Color Drop</option>
+        <option value="motion">Анимации</option>
+      </select>
+      <details class="preview-options">
+        <summary aria-label="Другие действия">···</summary>
+        <div class="preview-menu">
+          <button type="button" class="preview-reload">Перезапустить</button>
+          <button type="button" class="preview-fresh">Чистый запуск</button>
+          <button type="button" class="preview-copy">Скопировать ссылку</button>
+          <a class="preview-plain" href="?plain=1" target="_blank" rel="noopener">Открыть без рамки ↗</a>
+        </div>
+      </details>
+      <p class="preview-status" role="status"></p>
+    </header>
+    <section class="preview-scroll" aria-label="Просмотр прототипа">
+      <div class="preview-mat">
+        <div class="preview-device">
+          <div class="preview-frame">
+            <iframe class="preview-app" title="Интерактивный прототип э́мси"></iframe>
+            <div class="preview-phone-status" aria-hidden="true">
+              <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
+              <div class="preview-levels">
+                <img src="/preview/cellular.png" width="21" height="15" alt="">
+                <img src="/preview/wifi.png" width="20" height="15" alt="">
+                <img src="/preview/battery.png" width="30" height="14" alt="">
+              </div>
+            </div>
+            <img class="preview-island" src="/preview/dynamic-island.png" width="124" height="36" alt="" aria-hidden="true">
+            <div class="preview-notch" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside class="preview-tuning" aria-label="Инструменты стенда" hidden></aside>
+  `;
+  document.body.replaceChildren(desk);
+
+  const get = (selector) => desk.querySelector(selector);
+  const scroll = get('.preview-scroll');
+  const phone = get('.preview-device');
+  const frame = get('.preview-app');
+  const status = get('.preview-status');
+  const devicePicker = get('#preview-device');
+  const scenePicker = get('#preview-scene');
+  const zoomPicker = get('#preview-zoom');
+  const toolPicker = get('#preview-tool');
+  const fitOption = zoomPicker.options[0];
+  const options = get('.preview-options');
+
+  function updateUrl() {
+    const url = new URL(location.href);
+    url.searchParams.set('desk', '1');
+    url.searchParams.set('device', device);
+    if (scene === 'flow') url.searchParams.delete('scene');
+    else url.searchParams.set('scene', scene);
+    if (zoom === null) url.searchParams.delete('zoom');
+    else url.searchParams.set('zoom', String(zoom));
+    if (tool === 'view') url.searchParams.delete('tool');
+    else url.searchParams.set('tool', tool);
+    history.replaceState(null, '', url);
+  }
+
+  let replaySequence = 0;
+  function loadScene(replay) {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('frame', '1');
+    if (scene !== 'flow') url.searchParams.set('scene', scene);
+    if (typeof replay === 'string') {
+      url.searchParams.set('replay', replay);
+      url.searchParams.set('run', String(++replaySequence));
+    }
+    // Replace the child location so scene changes do not add browser history entries.
+    if (frame.hasAttribute('src') && frame.contentWindow) frame.contentWindow.location.replace(url.href);
+    else frame.src = url.href;
+  }
+
+  function syncFrameInsets() {
+    const root = frame.contentDocument?.documentElement;
+    if (!root) return;
+    const { safeTop, cutout } = devices.get(device);
+    root.style.setProperty('--preview-safe-top', `${safeTop}px`);
+    root.dataset.previewDevice = cutout;
+  }
+
+  const statusAppearance = new MutationObserver(syncFrameStatus);
+  function syncFrameStatus() {
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
+    tuning.syncScene(shell?.dataset.view);
+  }
+
+  function connectFrameStatus() {
+    syncFrameInsets();
+    statusAppearance.disconnect();
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+    syncFrameStatus();
+    tuning.inspect();
+  }
+
+  function layout() {
+    const { width, height, cutout } = devices.get(device);
+    const fit = Math.max(.22, Math.min(
+      (scroll.clientWidth - stagePadding * 2) / width,
+      (scroll.clientHeight - stagePadding * 2) / height,
+      1,
+    ));
+    const scale = zoom === null ? fit : zoom / 100;
+    phone.dataset.cutout = cutout;
+    phone.style.setProperty('--phone-width', `${width}px`);
+    phone.style.setProperty('--phone-height', `${height}px`);
+    phone.style.setProperty('--phone-scale', String(scale));
+    phone.style.width = `${width * scale}px`;
+    phone.style.height = `${height * scale}px`;
+    get('.preview-dimensions').value = `${width} × ${height}`;
+    fitOption.textContent = `Авто · ${Math.round(fit * 100)}%`;
+    syncFrameInsets();
+  }
+
+  function navigate(next, replay, force = false) {
+    if (scene === next && !replay && !force) return;
+    scene = next;
+    scenePicker.value = scene;
+    tuning.show(tool, scene);
+    loadScene(replay);
+    updateUrl();
+  }
+
+  const tuning = mountStandTuning(get('.preview-tuning'), frame, {
+    onScene: (next) => navigate(next, undefined, true),
+    onReplay(id) {
+      const replay = standReplays.find(item => item.id === id);
+      if (replay) navigate(replay.scene, replay.id);
+    },
+  });
+  desk.dataset.tool = tool;
+  toolPicker.value = tool;
+  tuning.show(tool, scene);
+  devicePicker.value = device;
+  scenePicker.value = scene;
+  zoomPicker.value = zoom === null ? 'fit' : String(zoom);
+  frame.addEventListener('load', connectFrameStatus);
+  layout();
+  loadScene();
+  new ResizeObserver(layout).observe(scroll);
+
+  devicePicker.addEventListener('change', () => {
+    device = devicePicker.value;
+    layout();
+    updateUrl();
+  });
+  scenePicker.addEventListener('change', () => navigate(scenePicker.value));
+  toolPicker.addEventListener('change', () => {
+    tool = toolPicker.value;
+    desk.dataset.tool = tool;
+    if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) navigate('home');
+    else {
+      tuning.show(tool, scene);
+      syncFrameStatus();
+    }
+    updateUrl();
+  });
+  zoomPicker.addEventListener('change', () => {
+    zoom = zoomPicker.value === 'fit' ? null : Number(zoomPicker.value);
+    layout();
+    updateUrl();
+  });
+  desk.addEventListener('pointerdown', (event) => {
+    if (!options.contains(event.target)) options.open = false;
+  });
+  options.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    options.open = false;
+    options.querySelector('summary').focus();
+  });
+  options.querySelector('.preview-menu').addEventListener('click', () => { options.open = false; });
+  get('.preview-reload').addEventListener('click', loadScene);
+  get('.preview-fresh').addEventListener('click', () => {
+    const cleared = clearTestProgress();
+    scene = 'intro';
+    scenePicker.value = scene;
+    tuning.show(tool, scene);
+    loadScene();
+    updateUrl();
+    status.textContent = cleared ? 'Тестовый прогресс сброшен' : 'Не удалось очистить данные вкладки';
+  });
+  get('.preview-copy').addEventListener('click', async () => {
+    updateUrl();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      status.textContent = 'Ссылка скопирована';
+    } catch {
+      status.textContent = 'Ссылка на стенд в адресной строке';
+    }
+  });
+}

@@ -43,3 +43,59 @@ export function createTypingCadence(characters, role = 'user', random = Math.ran
     return Math.round(Math.max(22, Math.min(650, delay)));
   });
 }
+
+export function prepareTypedLine(line, text) {
+  const characters = typeof Intl.Segmenter === 'function'
+    ? [...new Intl.Segmenter('ru', { granularity: 'grapheme' }).segment(text)].map(part => part.segment)
+    : Array.from(text);
+  const visual = document.createElement('span');
+  visual.setAttribute('aria-hidden', 'true');
+  // Invisible letters reserve the final line breaks so the centered text doesn't jump as it appears.
+  const letters = characters.map((character) => {
+    const letter = document.createElement('span');
+    letter.className = 'stream-character';
+    letter.textContent = character;
+    visual.append(letter);
+    return letter;
+  });
+  line.setAttribute('aria-busy', 'true');
+  line.replaceChildren(visual);
+  let position = 0;
+  return {
+    characters,
+    revealThrough(end) {
+      for (; position < end; position += 1) letters[position].classList.add('is-visible');
+    },
+    finish() {
+      line.textContent = text;
+      line.setAttribute('aria-busy', 'false');
+    },
+  };
+}
+
+export function playTypedLine(line, text, { role, maxDuration = Infinity, onFinish } = {}) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    line.textContent = text;
+    onFinish?.();
+    return;
+  }
+  const typed = prepareTypedLine(line, text);
+  let duration = 0;
+  const timings = createTypingCadence(typed.characters, role).map(delay => (duration += delay));
+  const speed = Math.max(1, duration / maxDuration);
+  const start = performance.now();
+  let frameId;
+  let position = 0;
+  function frame(now) {
+    const elapsed = (now - start) * speed;
+    while (position < timings.length && timings[position] <= elapsed) position += 1;
+    typed.revealThrough(position);
+    if (position < timings.length) frameId = requestAnimationFrame(frame);
+    else {
+      typed.finish();
+      onFinish?.();
+    }
+  }
+  frameId = requestAnimationFrame(frame);
+  return () => cancelAnimationFrame(frameId);
+}

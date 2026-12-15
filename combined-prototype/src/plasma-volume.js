@@ -3,6 +3,7 @@
 export const plasmaVolumeGLSL=`
 uniform vec3 uCloudRotation;
 uniform mat3 uCloudView;
+uniform float uDive;
 
 vec3 plasmaDecode(vec3 rgb){
   return mix(rgb/12.92,pow((rgb+.055)/1.055,vec3(2.4)),step(vec3(.04045),rgb));
@@ -61,7 +62,9 @@ vec4 plasmaMatter(vec3 p,float phase,float complexity,float softness){
 }
 
 vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float complexity,vec4 lighting,vec3 lightDirection,float softness){
-  if(dot(xy,xy)>1.65)return vec4(0.0);
+  float cameraZ=mix(3.5,.38,uDive);
+  float projection=cameraZ/3.5;
+  if(dot(xy,xy)*projection*projection>1.65)return vec4(0.0);
   vec3 angles=uCloudRotation+vec3(0.0,.12*sin(phase),0.0);
   vec3 cs=cos(angles),sn=sin(angles);
   mat3 rx=mat3(1,0,0,0,cs.x,-sn.x,0,sn.x,cs.x);
@@ -76,13 +79,20 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
   vec3 warmLayer=mix(pigment,hot,.85);
   vec3 coolLayer=mix(pigment,deep,.85);
   vec3 transmission=vec3(1.0),radiance=vec3(0.0);
-  const float stepLength=2.56/32.0;
-  float rayLength=length(vec3(xy/3.5,1.0))*stepLength;
+  // Once the camera crosses the boundary, only matter in front of it contributes.
+  float nearPlane=min(1.28,cameraZ);
+  float stepLength=(nearPlane+1.28)/32.0;
+  // Open the field of view inside to keep the near folds and deeper layers in frame.
+  float inside=smoothstep(.55,1.0,uDive);
+  float focalLength=mix(3.5,.72,inside);
+  vec2 slope=xy/focalLength+inside*vec2(.18,-.21);
+  vec2 cameraShift=uDive*vec2(.15+.11*sin(phase),-.18+.06*sin(phase+.8));
+  vec3 rayStep=vec3(slope,-1.0)*stepLength;
+  float rayLength=length(rayStep);
+  vec3 viewStep=orientation*rayStep;
+  vec3 firstSample=orientation*vec3(cameraShift+slope*(cameraZ-nearPlane),nearPlane)+.5*viewStep;
   for(int i=0;i<32;i++){
-    float z=1.28-(float(i)+.5)*stepLength;
-    // A modest perspective camera makes foreground folds cross the deeper
-    // material with parallax, rather than rotating a flat palette map.
-    vec3 position=orientation*vec3(xy*(1.0-z/3.5),z);
+    vec3 position=firstSample+float(i)*viewStep;
     vec4 medium=plasmaMatter(position,convection,complexity,softness);
     if(medium.x<.0001)continue;
 
@@ -107,8 +117,27 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
       +warmLayer*sheetA*(1.8+lighting.z*.6)+coolLayer*sheetB*1.3)/total;
     vec3 source=emission*(.65+illumination*(.2+lighting.x*.2));
     source+=hot*illumination*sheetA*lighting.w*.12/total;
+    float density=medium.x;
+    if(inside>.001){
+      // These illuminated folds occupy different depths in the medium. Near
+      // material occludes the farther light and shifts faster as the camera drifts.
+      float nearFold=position.z-(.16+.18*sin(position.x*3.9+position.y*2.4+phase*.56));
+      float arch=position.y-(.04+.21*sin(position.x*4.8+.65*sin(phase)));
+      float lateral=position.x-.27;
+      float nearLight=exp(-nearFold*nearFold/.009-arch*arch/.021-lateral*lateral/.09);
+      float farFold=position.z-(-.58+.18*sin(position.x*2.6-position.y*3.7-phase*.46));
+      vec2 pool=(position.xy-vec2(-.22,.16))*vec2(2.2,2.95);
+      float farLight=exp(-farFold*farFold/.035-dot(pool,pool));
+      vec3 pocket=(position-vec3(-.12,.32,-.44))*vec3(3.2,3.0,4.0);
+      float scattered=exp(-dot(pocket,pocket));
+      vec3 nearGlow=mix(coolLayer,hot,.50)*nearLight*4.2;
+      vec3 farGlow=mix(pigment,hot,.55)*(farLight*4.0+scattered*3.6);
+      vec3 ambient=mix(source,pigment,.18)*.46;
+      source=mix(source,ambient+nearGlow+farGlow,inside);
+      density*=mix(1.0,.17+nearLight*.48+farLight*.43+scattered*.31,inside);
+    }
     vec3 absorption=vec3(1.05)+(1.0-normalize(tint+.04))*.55;
-    vec3 absorbed=1.0-exp(-medium.x*rayLength*absorption*1.8);
+    vec3 absorbed=1.0-exp(-density*rayLength*absorption*1.8);
     radiance+=transmission*absorbed*source;
     transmission*=1.0-absorbed;
   }

@@ -1,3 +1,5 @@
+import { getProgressItem, setProgressItem } from './preview-environment.js';
+
 export const PROFILE_METRICS = ['u', 'eq', 'sg', 'tp', 'sm', 'au'];
 
 export const QUIZ_SCENES = [
@@ -61,9 +63,17 @@ const storageKey = 'uptou-profile-portrait';
 const attachmentOrder = ['secure', 'anxious', 'avoidant'];
 const partnerFor = { anxious: 'secure', avoidant: 'anxious', secure: 'avoidant' };
 
+function scoreBounds(key) {
+  return QUIZ_SCENES.reduce(([minimum, maximum], scene) => {
+    const values = scene.answers.map(([, , deltas]) => deltas[key] ?? 0);
+    return [minimum + Math.min(...values), maximum + Math.max(...values)];
+  }, [0, 0]);
+}
+const bounds = Object.fromEntries(PROFILE_METRICS.map((key) => [key, scoreBounds(key)]));
+
 export function scoreProfile(choices, pronouns) {
   if (choices.length !== QUIZ_SCENES.length) return null;
-  const metrics = Object.fromEntries(PROFILE_METRICS.map((key) => [key, 50]));
+  const metrics = Object.fromEntries(PROFILE_METRICS.map((key) => [key, 0]));
   const counts = { secure: 0, anxious: 0, avoidant: 0 };
   for (const [index, scene] of QUIZ_SCENES.entries()) {
     const choice = scene.answers[choices[index]];
@@ -72,7 +82,11 @@ export function scoreProfile(choices, pronouns) {
     counts[type] += 1;
     for (const [key, delta] of Object.entries(deltas)) metrics[key] += delta;
   }
-  for (const key of PROFILE_METRICS) metrics[key] = Math.max(10, Math.min(90, metrics[key]));
+  for (const key of PROFILE_METRICS) {
+    const [minimum, maximum] = bounds[key];
+    // Map each dimension against the range actually reachable in this quiz.
+    metrics[key] = maximum === minimum ? 50 : Math.round(10 + 80 * (metrics[key] - minimum) / (maximum - minimum));
+  }
   // Stable tie break for the prototype, starting with the secure response.
   const attachmentType = attachmentOrder.reduce((best, type) => counts[type] > counts[best] ? type : best);
   return { metrics, pronouns, attachmentType, partnerType: partnerFor[attachmentType] };
@@ -80,7 +94,7 @@ export function scoreProfile(choices, pronouns) {
 
 export function loadPortrait() {
   try {
-    const result = JSON.parse(localStorage.getItem(storageKey));
+    const result = JSON.parse(getProgressItem(storageKey));
     return PROFILE_METRICS.every((key) => {
       const value = result?.metrics?.[key];
       return Number.isInteger(value) && value >= 10 && value <= 90;
@@ -91,6 +105,6 @@ export function loadPortrait() {
 }
 
 export function savePortrait(portrait) {
-  try { localStorage.setItem(storageKey, JSON.stringify(portrait)); }
+  try { setProgressItem(storageKey, JSON.stringify(portrait)); }
   catch { /* The current session can show the result without storage. */ }
 }

@@ -1,23 +1,15 @@
-/* Keep the original material bright; separate it from copy through placement. */
 .call .presence {
   position: absolute;
-  inset: auto;
-  z-index: 0;
+  top: calc(39% + clamp(0px, (100dvh - 620px) * .16, 44px));
   left: 50%;
-  top: 64%;
-  width: min(112vw, 72dvh, 620px);
-  height: min(112vw, 72dvh, 620px);
+  width: min(94%, 370px, 54dvh);
+  aspect-ratio: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  opacity: 1;
-  transition: none;
+  opacity: .58;
 }
-.call .utterance { z-index: 1; top: var(--speaker-center, 140px); }
-.call[data-phase="user"] .utterance p { color: #b6b6bd; }
-.call .reply, .call .sent-clip { z-index: 2; }
-.dialogue-entity { display: block; width: 100%; height: 100%; }
-.dialogue-orb { display: block; width: 100% !important; height: 100% !important; pointer-events: none; }
-
-#ai-response-beam-root { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
-.ai-response-beam { position: absolute !important; inset: 0; display: block !important; width: 100%; height: 100%; pointer-events: none; }
-.ai-response-beam-surface { width: 100%; height: 100%; border: 1px solid transparent; border-radius: 0; background: transparent; }
+.call[data-composing] .presence {
+  top: 28%;
+  width: min(76%, 288px, 43dvh);
+  opacity: .38;
+}

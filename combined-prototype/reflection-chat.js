@@ -1,138 +1,133 @@
-const promptForBoundary = 'Кому вы в последний раз хотели сказать «нет», но всё же согласились?';
+import { mountDemoReply } from './demo-reply.js';
+import { makeTalkMessage, mountTalkStage } from './talk-stage.js';
+import { playTypedLine } from './typing.js';
 
-function makeMessage(speaker, text, isUser = false) {
-  const message = document.createElement('div');
-  message.className = 'reflection-message';
-  if (isUser) message.classList.add('reflection-message--user');
-  const label = document.createElement('p');
-  label.className = 'reflection-message-speaker';
-  label.textContent = speaker;
-  const copy = document.createElement('p');
-  copy.textContent = text;
-  message.append(label, copy);
+const guideName = 'э́мси';
+const examples = [
+  ['Мне трудно отказывать, даже когда у меня нет сил.', 'Кому вам было трудно отказать в последний раз?'],
+  ['На работе. Коллега попросил взять ещё одну срочную задачу.', 'Что вам тогда хотелось ему ответить?'],
+  ['Я могу помочь завтра. Сегодня у меня уже нет времени.', 'Как вам звучит этот ответ, если произнести его вслух?'],
+];
+const practiceExample = ['Хочу понять, почему мне было трудно сказать прямо.', 'В какой момент разговора вы это почувствовали?'];
+
+function guideMessage(text) {
+  const message = makeTalkMessage(guideName, text);
+  message.querySelector('.talk-author').classList.add('talk-author--brand');
   return message;
 }
 
-export function mountReflectionChat({ shell, onBack, onPractice, onAmbientChange, getLastCase }) {
+export function mountReflectionChat({ onDive, onConversationChange }) {
   const screen = document.getElementById('reflection-screen');
-  const header = document.getElementById('reflection-header');
-  const title = document.getElementById('reflection-title');
+  const welcome = document.getElementById('reflection-welcome');
+  const start = document.getElementById('reflection-start');
   const transcript = document.getElementById('reflection-transcript');
-  const actions = document.getElementById('reflection-actions');
-  const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
+  const draft = document.getElementById('reflection-draft');
   const composer = document.getElementById('reflection-composer');
-  const input = document.getElementById('reflection-input');
-  const send = document.getElementById('reflection-send');
-  const background = document.getElementById('reflection-background');
-  const viewport = window.visualViewport;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let started = false;
-  let ambient = false;
+  const footer = composer.closest('.reflection-footer');
+  const stage = mountTalkStage(screen, transcript);
+  let state = 'welcome';
+  let withdrawingChat = false;
+  let step = 0;
+  let reviewing = false;
 
-  const greeting = makeMessage('uptou', 'Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
+  const greeting = guideMessage('Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
   const question = document.createElement('p');
-  question.className = 'reflection-greeting-question';
+  question.className = 'talk-line reflection-greeting-question';
   question.textContent = 'С чего хочется начать?';
   greeting.append(question);
-  transcript.append(greeting);
-
-  function resizeForKeyboard() {
-    const typing = !screen.hidden && !ambient && document.activeElement === input;
-    const keyboard = typing && viewport && viewport.scale < 1.1 && window.innerHeight - viewport.height > 90;
-    shell.toggleAttribute('data-reflection-keyboard', Boolean(keyboard));
-    if (keyboard) shell.style.setProperty('--reflection-viewport-height', `${Math.round(viewport.height)}px`);
-    else shell.style.removeProperty('--reflection-viewport-height');
-  }
+  document.getElementById('reflection-welcome-copy').append(greeting.cloneNode(true));
+  let latest = greeting;
+  let recentReply;
 
   function paint() {
-    const typing = document.activeElement === input;
-    screen.dataset.state = ambient ? 'ambient' : typing ? 'typing' : started ? 'messages' : 'greeting';
-    screen.toggleAttribute('data-started', started);
-    header.inert = transcript.inert = composer.inert = actions.inert = ambient;
-    actions.hidden = started || typing;
-    send.disabled = !input.value.trim();
-    background.setAttribute('aria-label', ambient ? 'Вернуться к разговору' : 'Свернуть разговор');
-    resizeForKeyboard();
-    if (!ambient) transcript.scrollTop = transcript.scrollHeight;
+    screen.dataset.state = state;
+    welcome.hidden = state === 'chat';
+    welcome.inert = state !== 'welcome';
+    const showConversation = state === 'chat' || (state === 'leaving' && withdrawingChat);
+    transcript.hidden = footer.hidden = !showConversation;
+    transcript.inert = footer.inert = state !== 'chat';
+    onConversationChange(state === 'entering' || state === 'chat');
   }
 
-  function setAmbient(value, focus = false) {
-    ambient = value;
-    if (ambient) input.blur();
+  function enter(instant = false) {
+    if (state !== 'welcome') return;
+    state = 'entering';
     paint();
-    onAmbientChange(ambient);
-    if (focus) (ambient ? background : title).focus({ preventScroll: true });
+    screen.focus({ preventScroll: true });
+    onDive(true, () => {
+      state = 'chat';
+      paint();
+      stage.present(latest, recentReply, { animate: false });
+      composer.querySelector('.talk-reply').focus({ preventScroll: true });
+    }, instant);
   }
 
-  function sendMessage(text, reply) {
-    if (!started) {
-      greeting.remove();
-      started = true;
-    }
-    const outgoing = makeMessage('Вы', text, true);
-    const incoming = makeMessage('uptou', reply);
-    transcript.append(outgoing, incoming);
-    if (!reducedMotion.matches) {
-      const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
-      [outgoing, incoming].forEach((message, index) => message.animate([
-        { opacity: 0, transform: 'translateY(7px)' },
-        { opacity: 1, transform: 'none' },
-      ], { delay: index * 75, duration: 280, easing, fill: 'backwards' }));
-    }
-    input.value = '';
-    if (document.activeElement === input) input.blur();
-    if (document.activeElement === send) title.focus({ preventScroll: true });
+  function returnToWelcome() {
+    if (state === 'welcome' || state === 'leaving') return;
+    withdrawingChat = state === 'chat';
+    state = 'leaving';
+    demoReply.close();
     paint();
+    screen.focus({ preventScroll: true });
+    onDive(false, () => {
+      state = 'welcome';
+      paint();
+      start.focus({ preventScroll: true });
+    });
   }
 
-  document.getElementById('reflection-back').addEventListener('click', onBack);
-  background.addEventListener('click', (event) => setAmbient(!ambient, event.detail === 0));
-  input.addEventListener('input', paint);
-  input.addEventListener('focus', paint);
-  input.addEventListener('blur', paint);
-  viewport?.addEventListener('resize', resizeForKeyboard);
+  const example = () => reviewing ? practiceExample : examples[Math.min(step, examples.length - 1)];
+  const demoReply = mountDemoReply({
+    screen,
+    composer,
+    draft,
+    snapshot: stage.snapshot,
+    getExample: () => example()[0],
+    onSubmit(text, before) {
+      stage.remember(recentReply, latest);
+      recentReply = makeTalkMessage('Вы', text);
+      const reply = example()[1];
+      latest = guideMessage(reply);
+      playTypedLine(latest.querySelector('.talk-line'), reply, { role: 'speaker', maxDuration: 1250 });
+      stage.present(latest, recentReply, { before, fromDraft: draft });
+      if (reviewing) reviewing = false;
+      else step += 1;
+    },
+    onLayout(change, before) {
+      if (change === 'open') stage.present(draft, latest, { before });
+      else if (change === 'close') stage.present(latest, recentReply, { before });
+      else stage.align();
+    },
+  });
+
+  start.addEventListener('click', () => enter());
   screen.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    if (document.activeElement === input) input.blur();
-    else setAmbient(!ambient, true);
-  });
-  composer.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const draft = input.value.trim();
-    if (!draft || ambient) return;
-    const reply = /трудно\s+отказать/i.test(draft) ? promptForBoundary : 'Что в этом для вас сейчас самое важное?';
-    sendMessage(draft, reply);
-  });
-  actions.querySelector('[data-reflection-action="vent"]').addEventListener('click', () => {
-    greeting.remove();
-    started = true;
-    transcript.append(makeMessage('uptou', 'Я слушаю. Расскажите, что случилось.'));
-    input.focus({ preventScroll: true });
-    paint();
-  });
-  practiceAction.addEventListener('click', (event) => {
-    const lastCase = getLastCase();
-    if (!lastCase) {
-      onPractice();
-      return;
-    }
-    sendMessage(event.currentTarget.firstChild.textContent.trim(), `Последняя практика — «${lastCase.title}». К какому моменту разговора хочется вернуться?`);
-    title.focus({ preventScroll: true });
+    returnToWelcome();
   });
 
   return {
+    prepare() { enter(true); },
     show(focus) {
-      screen.hidden = false;
-      practiceAction.firstChild.textContent = getLastCase() ? 'Разобрать последнюю практику' : 'Перейти к практике';
-      setAmbient(false, focus);
+      state = 'welcome';
+      paint();
+      if (focus) screen.focus({ preventScroll: true });
     },
-    restore() { setAmbient(false, true); },
+    activateTab() {
+      if (state === 'welcome') start.focus({ preventScroll: true });
+      else returnToWelcome();
+    },
+    review(title) {
+      stage.remember(recentReply, latest);
+      recentReply = undefined;
+      latest = guideMessage(`Последняя практика — «${title}». К какому моменту разговора хочется вернуться?`);
+      reviewing = true;
+      enter();
+    },
     hide() {
-      if (screen.hidden) return;
-      screen.hidden = true;
-      input.blur();
-      resizeForKeyboard();
+      state = 'welcome';
+      demoReply.close(false, false);
     },
   };
 }

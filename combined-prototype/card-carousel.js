@@ -1,4 +1,9 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const wrap = (value, length) => ((value % length) + length) % length;
+
+export function wrapCarouselOffset(offset, length) {
+  return wrap(offset + length / 2, length) - length / 2;
+}
 
 const rubberband = (distance, dimension, constant = 0.55) => (
   (distance * dimension * constant) / (dimension + constant * Math.abs(distance))
@@ -15,8 +20,11 @@ export function createCardCarousel({
   getCount,
   paint,
   onChange,
+  onSettle,
   onMovingChange,
   onInput,
+  canStartPointer,
+  nativeTapSelector,
   getTappedIndex,
   onTap,
   onSwipeUp,
@@ -26,6 +34,8 @@ export function createCardCarousel({
   wheel = false,
   lockAxis = false,
   multiStep = false,
+  loop = false,
+  commitDistance,
 }) {
   if (!stage || typeof getCount !== 'function' || typeof paint !== 'function') {
     throw new TypeError('createCardCarousel requires stage, getCount, and paint.');
@@ -50,12 +60,16 @@ export function createCardCarousel({
   let verticalDrag = false;
   let pointerTapIndex;
   let pointerTapTarget;
+  let nativeTap = false;
   let wheelAccumulation = 0;
   let wheelLocked = false;
   let wheelTimer = 0;
 
   const count = () => Math.max(0, Number(getCount()) || 0);
   const bounded = (value) => clamp(value, 0, Math.max(0, count() - 1));
+  const isLooping = () => loop && count() > 1;
+  const selectedIndex = (value) => isLooping() ? wrap(value, count()) : bounded(value);
+  const travelTo = (offset) => isLooping() ? offset : bounded(index + offset) - index;
   const width = () => Math.max(1, Number(getWidth?.(pointerSurface)) || stage.clientWidth || 1);
   const setMoving = (value) => {
     if (moving === value) return;
@@ -71,7 +85,7 @@ export function createCardCarousel({
   }
 
   function finishAt(targetIndex) {
-    const nextIndex = bounded(targetIndex);
+    const nextIndex = selectedIndex(targetIndex);
     const changed = nextIndex !== index;
     index = nextIndex;
     phase = 0;
@@ -81,6 +95,7 @@ export function createCardCarousel({
     if (changed) onChange?.(index);
     paintCurrent();
     setMoving(false);
+    onSettle?.(nextIndex, changed);
   }
 
   function glideTo(targetIndex, target, initialSpeed, travelDuration) {
@@ -92,7 +107,7 @@ export function createCardCarousel({
       return;
     }
 
-    const duration = Math.max(330, travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const duration = Math.max(Math.min(330, travelDuration), travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
     const velocityFactor = delta * 1000 / duration;
     const momentum = clamp(initialSpeed / velocityFactor, 0, .95);
     const start = performance.now();
@@ -116,7 +131,7 @@ export function createCardCarousel({
   }
 
   function animateTo(targetPhase, initialSpeed = 0, deliberate = false, travelDuration = glideDuration) {
-    const target = bounded(index + targetPhase) - index;
+    const target = travelTo(targetPhase);
     const targetIndex = index + target;
     if (glideTarget === targetIndex && !reducedMotion.matches) return;
     stopMotion();
@@ -126,8 +141,9 @@ export function createCardCarousel({
     }
 
     setMoving(true);
-    if (travelDuration > 0) {
-      glideTo(targetIndex, target, initialSpeed, travelDuration);
+    const duration = typeof travelDuration === 'function' ? travelDuration() : travelDuration;
+    if (duration > 0) {
+      glideTo(targetIndex, target, initialSpeed, duration);
       return;
     }
     let value = phase;
@@ -156,19 +172,19 @@ export function createCardCarousel({
   }
 
   function moveBy(direction, { deliberate = false } = {}) {
-    const step = Math.sign(direction);
-    const nextIndex = bounded(index + step);
-    if (!step || count() < 2 || nextIndex === index) return;
+    const step = travelTo(Math.sign(direction));
+    if (!step || count() < 2) return;
     onInput?.();
     setMoving(true);
-    animateTo(nextIndex - index, 0, deliberate);
+    animateTo(step, 0, deliberate);
   }
 
   function moveTo(nextIndex, travelDuration) {
     if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
     if (nextIndex === index && Math.abs(phase) < .001) return;
     onInput?.();
-    animateTo(nextIndex - index, speed, false, travelDuration);
+    const offset = nextIndex - index;
+    animateTo(isLooping() ? wrapCarouselOffset(offset, count()) : offset, speed, false, travelDuration);
   }
 
   function reset(nextIndex = 0) {
@@ -178,7 +194,7 @@ export function createCardCarousel({
     wheelTimer = 0;
     wheelLocked = false;
     wheelAccumulation = 0;
-    const boundedIndex = bounded(Number(nextIndex) || 0);
+    const boundedIndex = selectedIndex(Number(nextIndex) || 0);
     const changed = boundedIndex !== index;
     index = boundedIndex;
     phase = 0;
@@ -203,7 +219,7 @@ export function createCardCarousel({
 
   function beginPointer(event) {
     if (pointerId !== null || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (count() < 2) return;
+    if (count() < 2 || canStartPointer?.(event) === false) return;
     pointerId = event.pointerId;
     pointerSurface = event.currentTarget;
     pointerStartX = pointerLastX = event.clientX;
@@ -215,10 +231,15 @@ export function createCardCarousel({
     verticalDrag = false;
     pointerTapIndex = getTappedIndex?.(event);
     pointerTapTarget = event.target;
+    nativeTap = Boolean(nativeTapSelector && event.target.closest(nativeTapSelector));
     stopMotion();
     onInput?.();
     setMoving(true);
-    try { pointerSurface.setPointerCapture(event.pointerId); }
+    if (!nativeTap) capturePointer(event.pointerId);
+  }
+
+  function capturePointer(id) {
+    try { pointerSurface.setPointerCapture(id); }
     catch { /* Pointer capture may be unavailable for synthetic events. */ }
   }
 
@@ -235,6 +256,7 @@ export function createCardCarousel({
       }
     }
     if (Math.abs(dx) <= DRAG_THRESHOLD && !pointerMoved) return;
+    if (!pointerMoved && nativeTap) capturePointer(event.pointerId);
     pointerMoved = true;
     event.preventDefault?.();
     const now = performance.now();
@@ -242,7 +264,8 @@ export function createCardCarousel({
     const minPhase = multiStep ? -index : Math.max(-1, -index);
     const lastOffset = count() - 1 - index;
     const maxPhase = multiStep ? lastOffset : Math.min(1, lastOffset);
-    if (rawPhase < minPhase) phase = minPhase + rubberband(rawPhase - minPhase, 1);
+    if (isLooping()) phase = rawPhase;
+    else if (rawPhase < minPhase) phase = minPhase + rubberband(rawPhase - minPhase, 1);
     else if (rawPhase > maxPhase) phase = maxPhase + rubberband(rawPhase - maxPhase, 1);
     else phase = rawPhase;
     releaseVelocity = -(event.clientX - pointerLastX) / Math.max(1, now - pointerLastTime) * 1000 / width();
@@ -262,6 +285,8 @@ export function createCardCarousel({
     pointerSurface = undefined;
     const tapTarget = pointerTapTarget;
     pointerTapTarget = undefined;
+    const useNativeTap = nativeTap;
+    nativeTap = false;
     if (surface.hasPointerCapture?.(endedPointerId)) {
       try { surface.releasePointerCapture(endedPointerId); }
       catch { /* Capture may already have been released by the browser. */ }
@@ -281,6 +306,12 @@ export function createCardCarousel({
       } else {
         animateTo(0, 0, false, duration);
       }
+      return;
+    }
+
+    if (!pointerMoved && useNativeTap) {
+      pointerTapIndex = undefined;
+      animateTo(0, 0, false, duration);
       return;
     }
 
@@ -308,9 +339,16 @@ export function createCardCarousel({
     }
     pointerTapIndex = undefined;
     const clampedVelocity = clamp(releaseVelocity, -2.5, 2.5);
-    const projected = reducedMotion.matches
-      ? pointerStartPhase - (endX - pointerStartX) / gestureWidth
-      : phase + clampedVelocity * 0.16;
+    const releasePosition = pointerStartPhase - (endX - pointerStartX) / gestureWidth;
+    if (commitDistance !== undefined) {
+      // A reverse gesture settles from its final position, even if the last movement was fast.
+      const distance = Math.abs(releasePosition);
+      const direction = distance >= commitDistance ? Math.sign(releasePosition) : 0;
+      const target = direction && multiStep ? Math.round(releasePosition) || direction : direction;
+      animateTo(target, 0, false, duration);
+      return;
+    }
+    const projected = reducedMotion.matches ? releasePosition : phase + clampedVelocity * 0.16;
     let direction = 0;
     const draggedFraction = Math.abs(endX - pointerStartX) / gestureWidth;
     if (draggedFraction > 0.22 || Math.abs(clampedVelocity) > 0.62) {
@@ -318,7 +356,7 @@ export function createCardCarousel({
     } else if (Math.abs(projected) >= 0.5) {
       direction = Math.sign(projected);
     }
-    const target = multiStep ? Math.round(projected) || direction : direction;
+    const target = multiStep || isLooping() ? Math.round(projected) || direction : direction;
     animateTo(target, target ? clampedVelocity : 0, false, duration);
   }
 
@@ -332,7 +370,7 @@ export function createCardCarousel({
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const direction = event.key === 'ArrowRight' ? 1 : -1;
-    if (bounded(index + direction) === index) return;
+    if (!travelTo(direction)) return;
     event.preventDefault();
     moveBy(direction);
   }
@@ -359,9 +397,18 @@ export function createCardCarousel({
     surface.addEventListener('pointermove', movePointer);
     surface.addEventListener('pointerup', handlePointerEnd);
     surface.addEventListener('pointercancel', (event) => handlePointerEnd(event, true));
-    surface.addEventListener('lostpointercapture', (event) => handlePointerEnd(event, true));
+    surface.addEventListener('lostpointercapture', (event) => {
+      if (event.target === surface) handlePointerEnd(event, true);
+    });
     if (wheel) surface.addEventListener('wheel', handleWheel, { passive: false });
   });
+  if (nativeTapSelector) {
+    const cancelOutside = (event) => {
+      if (nativeTap && pointerSurface && !pointerSurface.contains(event.target)) handlePointerEnd(event, true);
+    };
+    document.addEventListener('pointerup', cancelOutside);
+    document.addEventListener('pointercancel', cancelOutside);
+  }
   keyboardTarget?.addEventListener('keydown', handleKeyDown);
 
   return {
