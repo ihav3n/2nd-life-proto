@@ -46,7 +46,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
   const screen = document.getElementById('mode-selection');
   const stage = document.getElementById('mode-stage');
   const openTarget = document.getElementById('mode-open');
-  const enter = document.getElementById('mode-enter');
   const track = document.getElementById('mode-slides');
   const announcement = document.getElementById('mode-announcement');
   const slides = modes.map(makeSlide);
@@ -77,7 +76,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     screen.dataset.mode = id;
     announcement.textContent = `${title}. ${description}`;
     openTarget.setAttribute('aria-label', action);
-    enter.setAttribute('aria-label', action);
     slides.forEach(({ slide }, item) => slide.setAttribute('aria-hidden', String(item !== index)));
     onSelection(id);
   }
@@ -121,7 +119,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     onTap(target) {
       const tab = target.closest('[data-space]');
       if (tab) selectMode(tab.dataset.space);
-      else if (openTarget.contains(target) || enter.contains(target)) open();
+      else if (openTarget.contains(target)) open();
     },
     onSwipeUp(target) {
       if (!tabs.contains(target)) open();
@@ -132,7 +130,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
   });
 
   openTarget.addEventListener('click', (event) => { if (event.detail === 0) open(); });
-  enter.addEventListener('click', (event) => { if (event.detail === 0) open(); });
   return {
     selectMode,
     show(id, focus) {

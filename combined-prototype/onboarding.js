@@ -11,6 +11,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   const track = document.getElementById('onboarding-track');
   const nextButton = document.getElementById('onboarding-next');
   const skipButton = document.getElementById('onboarding-skip');
+  const progress = document.getElementById('onboarding-position');
   const quizScreen = document.getElementById('profile-quiz');
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
@@ -78,6 +79,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
 
   function select(index) {
     screen.dataset.step = String(index);
+    progress.textContent = `${index + 1} / ${cards.length}`;
     cards.forEach((card, order) => {
       card.classList.toggle('is-current', order === index);
       card.setAttribute('aria-hidden', String(order !== index));

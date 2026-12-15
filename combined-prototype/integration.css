@@ -1,21 +1,18 @@
-/* Keep the original material bright; separate it from copy through placement. */
 .call .presence {
   position: absolute;
-  inset: auto;
-  z-index: 0;
+  top: calc(39% + clamp(0px, (100dvh - 620px) * .16, 44px));
   left: 50%;
-  top: 46%;
-  width: min(112%, 66dvh);
+  width: min(94%, 370px, 54dvh);
   aspect-ratio: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  opacity: 1;
-  transition: none;
+  opacity: .8;
 }
-.call[data-phase="user"] .presence { top: calc(59% - var(--keyboard-height) * .56); }
-.call .utterance { z-index: 1; top: var(--speaker-center, 140px); }
-.call[data-phase="user"] .utterance p { color: #b6b6bd; }
-.call .reply, .call .sent-clip { z-index: 2; }
+.space-shell[data-conversation-keyboard] .call .presence {
+  top: 37%;
+  width: min(72%, 260px);
+  opacity: .38;
+}
 
 #ai-response-beam-root { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
 .ai-response-beam { position: absolute !important; inset: 0; display: block !important; width: 100%; height: 100%; pointer-events: none; }

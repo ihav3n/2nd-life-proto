@@ -1,0 +1,128 @@
+.space-shell[data-conversation-keyboard] { height: var(--conversation-height); }
+.space-shell[data-conversation-keyboard] :is(.space-tabs, .mode-device-indicator) { visibility: hidden; }
+
+.talk-screen {
+  --talk-bottom: max(34px, calc(env(safe-area-inset-bottom) + 10px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: var(--scene-top) var(--scene-gutter) var(--talk-bottom);
+  overflow: hidden;
+}
+.talk-header {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  min-height: 48px;
+  align-items: start;
+}
+.talk-identity { align-self: center; min-width: 0; text-align: center; }
+.talk-identity h1 { font: 400 17px/1.2 var(--font); text-wrap: balance; }
+.talk-identity h1:focus { outline: none; }
+.talk-identity p {
+  margin-top: 5px;
+  color: var(--quiet);
+  font: 400 10px/1.35 var(--speaker-font);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.talk-header .space-back:first-child { margin-left: -10px; }
+.talk-header .space-back:last-child { margin-right: -10px; }
+
+.talk-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.practice-exchange, .reflection-messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100%;
+  gap: clamp(24px, 4dvh, 36px);
+  padding-block: 18px 22px;
+}
+.talk-author {
+  margin: 0 0 7px;
+  color: var(--quiet);
+  font: 400 10px/1.45 var(--speaker-font);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.talk-line {
+  color: var(--text);
+  font: 400 clamp(18px, 4.8vw, 22px)/1.34 var(--font);
+  letter-spacing: -.012em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.practice-sent .talk-line { color: var(--secondary); }
+.talk-dock {
+  width: 100%;
+  min-width: 0;
+}
+.call-footer { min-height: 81px; display: grid; align-items: end; }
+.talk-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  gap: 5px;
+  min-height: 54px;
+  padding: 6px 6px 6px 15px;
+  border-radius: 20px;
+  background: var(--surface);
+  align-items: end;
+}
+.talk-composer:focus-within { box-shadow: inset 0 0 0 1px #505054; }
+.talk-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  max-height: min(112px, 26dvh);
+  padding: 9px 5px 8px 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--text);
+  font: 400 16px/1.35 var(--font);
+  resize: none;
+  field-sizing: content;
+  overscroll-behavior: contain;
+}
+.talk-composer textarea::placeholder { color: var(--quiet); opacity: 1; }
+.talk-send {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #141412;
+  background: var(--action-fill);
+  transition: background-color 140ms ease, transform 140ms var(--dialogue-ease);
+}
+.talk-send:disabled { background: #262628; color: #a5a4a8; }
+.talk-send:not(:disabled):active { transform: scale(.94); }
+.talk-send:focus-visible { outline-offset: 3px; }
+.talk-example {
+  min-height: 32px;
+  margin-bottom: 5px;
+  padding: 0 6px;
+  color: var(--secondary);
+  border: 0;
+  background: none;
+  font: 400 10px/1.4 var(--speaker-font);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.talk-example:disabled { visibility: hidden; }
+.talk-example:focus-visible { outline-offset: 0; }
+
+.space-shell[data-conversation-keyboard] .talk-screen { --talk-bottom: 10px; padding-top: 8px; }
+.space-shell[data-conversation-keyboard] :is(.practice-exchange, .reflection-messages) {
+  padding-block: 8px 12px;
+}
+.space-shell[data-conversation-keyboard] .talk-header { min-height: 44px; }

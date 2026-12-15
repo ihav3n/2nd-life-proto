@@ -6,6 +6,7 @@ import { loadOnboardingProgress, saveOnboardingProgress } from './onboarding-dat
 import { INTRO_CASE_ID } from './home-data.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
+import { mountConversationViewport } from './conversation-viewport.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
@@ -13,12 +14,11 @@ const preview = import.meta.env.DEV && new URLSearchParams(window.location.searc
 const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
 const elements = {
   call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
-  form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
-  caret: document.querySelector('.caret'), send: $('send-button'),
+  form: $('reply-form'), input: $('reply-text'), practiceComposer: $('practice-composer'),
+  example: $('reply-example'), send: $('send-button'),
   sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
   hint: $('hint-dialog'), hintButton: $('hint-button'),
   pause: $('pause-dialog'), conversation: $('conversation'),
-  keyboard: $('keyboard-dock'), keyboardButton: $('keyboard-button'),
 };
 
 let index = 0;
@@ -32,7 +32,6 @@ let remaining = 0;
 let due = 0;
 let paused = true;
 let replyDraft = '';
-let replyState = 'empty';
 let frozenSceneAnimations = [];
 let hintCloseTimer = null;
 let hintClosing = false;
@@ -113,23 +112,13 @@ function publishState() {
 function render() {
   elements.call.dataset.phase = phase;
   elements.call.dataset.paused = String(paused);
-  elements.call.dataset.replyState = replyState;
-  elements.form.hidden = phase !== 'user';
-  elements.send.hidden = phase !== 'user';
+  elements.practiceComposer.hidden = phase !== 'user';
+  updateDraft();
   elements.sentClip.hidden = phase !== 'responding';
   elements.reviewButton.hidden = phase !== 'complete';
   elements.hintButton.hidden = phase === 'complete';
   elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
   elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
-  const canReply = phase === 'user';
-  elements.keyboard.inert = !canReply;
-  elements.keyboard.setAttribute('aria-hidden', String(!canReply));
-  elements.keyboardButton.disabled = !canReply || replyState !== 'empty';
-  elements.input.setAttribute('aria-busy', String(replyState === 'typing'));
-
-  if (phase === 'user') {
-    elements.input.value = replyDraft;
-  }
   if (phase === 'responding') elements.sent.textContent = replyDraft;
   requestAnimationFrame(layoutConversation);
   publishState();
@@ -137,85 +126,15 @@ function render() {
 
 function layoutConversation() {
   if (elements.call.hidden) return;
-  const stageHeight = elements.conversation.clientHeight;
-  const motherHeight = elements.mother.offsetHeight;
-  const keyboardHeight = elements.keyboard.offsetHeight;
-  const replyBottom = keyboardHeight + 94;
-  // Reserve the same clear text area before and after the keyboard appears.
-  // The entity stays on its own stationary plane below it at full brightness.
-  const speakerCenter = Math.max(motherHeight / 2 + 24, Math.min(180, (stageHeight - replyBottom) / 2));
-  const speakerSize = parseFloat(getComputedStyle(elements.mother).fontSize);
-  const minimumContextScale = Math.min(1, 14 / speakerSize);
-  let contextScale = Math.max(.72, minimumContextScale);
-  let contextTop = 20;
-  let gap = 28;
-  if (stageHeight - replyBottom - (contextTop + motherHeight * contextScale + gap) < 96) {
-    contextScale = Math.max(.62, minimumContextScale);
-    contextTop = 8;
-    gap = 16;
-  }
-  elements.call.style.setProperty('--keyboard-height', `${keyboardHeight}px`);
-  elements.call.style.setProperty('--context-scale', contextScale);
-  elements.call.style.setProperty('--speaker-center', `${speakerCenter}px`);
-  elements.call.style.setProperty('--mother-lift', `${contextTop + motherHeight * contextScale / 2 - speakerCenter}px`);
-  elements.call.style.setProperty('--reply-top', `${contextTop + motherHeight * contextScale + gap}px`);
-  elements.call.style.setProperty('--reply-bottom', `${replyBottom}px`);
+  elements.conversation.scrollTop = elements.conversation.scrollHeight;
   spaces.layoutArtwork();
-  if (phase === 'user') {
-    fitReply();
-    sizeReply();
-  }
 }
 
-// Pick one font size for the whole prepared reply before typing starts.
-function fitReply() {
-  elements.input.style.fontSize = '';
-  const computed = getComputedStyle(elements.input);
-  const lineHeightRatio = parseFloat(computed.lineHeight) / parseFloat(computed.fontSize);
-  const trackingRatio = parseFloat(computed.letterSpacing) / parseFloat(computed.fontSize);
-  const measurement = document.createElement('div');
-  Object.assign(measurement.style, {
-    position: 'absolute', visibility: 'hidden', pointerEvents: 'none',
-    width: `${elements.input.clientWidth}px`, fontFamily: computed.fontFamily,
-    fontWeight: computed.fontWeight, lineHeight: String(lineHeightRatio), letterSpacing: `${trackingRatio}em`,
-    whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
-  });
-  measurement.textContent = dialogue.turns[index].reply;
-  elements.conversation.append(measurement);
-  let fontSize = parseFloat(computed.fontSize);
-  measurement.style.fontSize = `${fontSize}px`;
-  while (fontSize > 18 && measurement.offsetHeight > elements.form.clientHeight) {
-    fontSize -= 1;
-    measurement.style.fontSize = `${fontSize}px`;
-  }
-  elements.input.style.fontSize = `${fontSize}px`;
-  measurement.remove();
-}
-
-// Measure an invisible copy so the caret follows the last line of a multiline reply.
-function sizeReply() {
-  if (elements.form.hidden) return;
-  const input = elements.input;
-  input.style.height = '0px';
-  input.style.height = `${input.scrollHeight}px`;
-  const measurement = document.createElement('div');
-  const computed = getComputedStyle(input);
-  elements.caret.style.fontSize = computed.fontSize;
-  Object.assign(measurement.style, {
-    position: 'absolute', visibility: 'hidden', pointerEvents: 'none',
-    width: `${input.clientWidth}px`, font: computed.font,
-    letterSpacing: computed.letterSpacing, lineHeight: computed.lineHeight,
-    textAlign: computed.textAlign,
-    whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
-  });
-  measurement.append(document.createTextNode(input.value));
-  const marker = document.createElement('span');
-  marker.textContent = '\u200b';
-  measurement.append(marker);
-  elements.inputWrapper.append(measurement);
-  elements.caret.style.left = `${Math.min(marker.offsetLeft + 2, input.clientWidth - 2)}px`;
-  elements.caret.style.top = `${marker.offsetTop + 1}px`;
-  measurement.remove();
+function updateDraft() {
+  const hasText = Boolean(elements.input.value.trim());
+  elements.call.dataset.replyState = hasText ? 'ready' : 'empty';
+  elements.send.disabled = !hasText || phase !== 'user';
+  elements.example.disabled = hasText;
 }
 
 function splitCharacters(text) {
@@ -277,61 +196,28 @@ function streamLine(text, complete) {
 function beginTurn() {
   phase = 'speaking';
   replyDraft = '';
-  replyState = 'empty';
   elements.input.value = '';
-  elements.input.style.fontSize = '';
-  elements.form.scrollTop = 0;
   const { line, reply } = dialogue.turns[index];
   history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
   render();
   streamLine(line, reply === null);
 }
 
-elements.keyboardButton.addEventListener('click', () => {
-  if (phase !== 'user' || replyState !== 'empty' || paused) return;
-  replyState = 'typing';
-  render();
-  const characters = splitCharacters(dialogue.turns[index].reply);
-  const cadence = createTypingCadence(characters, 'user');
-  let position = 0;
-  const reveal = () => {
-    position = Math.min(position + 1, characters.length);
-    replyDraft = characters.slice(0, position).join('');
-    elements.input.value = replyDraft;
-    sizeReply();
-    elements.form.scrollTop = elements.form.scrollHeight;
-    if (position === characters.length) {
-      replyState = 'ready';
-      elements.call.dataset.replyState = replyState;
-      elements.input.setAttribute('aria-busy', 'false');
-    } else schedule(reveal, cadence[position]);
-  };
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    position = characters.length;
-    reveal();
-  } else schedule(reveal, cadence[0]);
+elements.input.addEventListener('input', updateDraft);
+elements.example.addEventListener('click', () => {
+  if (phase !== 'user' || paused || elements.input.value.trim()) return;
+  elements.input.value = dialogue.turns[index].reply;
+  updateDraft();
+  elements.input.focus({ preventScroll: true });
+  elements.input.setSelectionRange(elements.input.value.length, elements.input.value.length);
 });
-
-function freezeSentReply() {
-  const stage = elements.conversation.getBoundingClientRect();
-  const viewport = elements.form.getBoundingClientRect();
-  const input = elements.input.getBoundingClientRect();
-  Object.assign(elements.sentClip.style, {
-    left: `${viewport.left - stage.left}px`, top: `${viewport.top - stage.top}px`,
-    width: `${viewport.width}px`, height: `${viewport.height}px`,
-  });
-  Object.assign(elements.sent.style, {
-    left: `${input.left - viewport.left}px`, top: `${input.top - viewport.top}px`,
-    width: `${input.width}px`, height: `${input.height}px`,
-    font: getComputedStyle(elements.input).font,
-    letterSpacing: getComputedStyle(elements.input).letterSpacing,
-  });
-}
 
 elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (phase !== 'user' || replyState !== 'ready' || elements.hint.open || elements.pause.open) return;
-  freezeSentReply();
+  const draft = elements.input.value.trim();
+  if (phase !== 'user' || paused || !draft || elements.hint.open || elements.pause.open) return;
+  replyDraft = draft;
+  elements.input.blur();
   if (dialogue === scenario) {
     actorEmotion = getReplyReaction(index, replyDraft).emotionId;
   } else {
@@ -340,9 +226,7 @@ elements.form.addEventListener('submit', (event) => {
   history.push({ speaker: 'user', text: replyDraft });
   phase = 'responding';
   render();
-  // The next turn follows the actual CSS duration, including reduced motion.
-  const exitDuration = parseFloat(getComputedStyle(elements.sentClip).animationDuration) * 1000;
-  schedule(() => { index += 1; beginTurn(); }, exitDuration);
+  schedule(() => { index += 1; beginTurn(); }, 230);
 });
 
 function pauseScene() {
@@ -494,7 +378,7 @@ elements.hint.addEventListener('close', () => {
   if (phase === 'idle') frozenSceneAnimations = [];
   else resumeScene();
   publishState();
-  sizeReply();
+  layoutConversation();
 });
 $('pause-button').addEventListener('click', () => {
   pauseClock();
@@ -548,7 +432,8 @@ function restart() {
   actorEmotion = 'Neutral';
   dialogueSession += 1;
   history = [];
-  elements.speaker.textContent = dialogue.speaker;
+  elements.speaker.textContent = dialogue.label;
+  $('practice-partner').textContent = dialogue.speaker;
   elements.conversation.setAttribute('aria-label', dialogue.label);
   const backLabel = dialogue === scenario ? 'К выбору режима' : 'К списку кейсов';
   $('pause-home-button').textContent = backLabel;
@@ -603,7 +488,11 @@ elements.reviewButton.addEventListener('click', () => {
     paragraph.textContent = text;
     return paragraph;
   }));
-  $('review-takeaway').textContent = takeaway;
+  const responses = history.filter(({ speaker }) => speaker === 'user');
+  const usedExamples = responses.every((response, turn) => response.text === dialogue.turns[turn]?.reply);
+  $('review-insight-title').textContent = usedExamples ? 'Что помогло' : 'Что можно уточнить';
+  $('review-takeaway').textContent = usedExamples ? takeaway
+    : 'Вспомните свой ответ. Какая просьба или граница уже звучит ясно? Что стоит уточнить перед реальным разговором?';
   phase = 'review';
   spaces.show('review');
   publishState();
@@ -616,11 +505,6 @@ elements.input.addEventListener('keydown', (event) => {
     elements.form.requestSubmit();
   }
 });
-window.addEventListener('resize', layoutConversation);
-new ResizeObserver(sizeReply).observe(elements.inputWrapper);
-new ResizeObserver(layoutConversation).observe(elements.keyboard);
-elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
-document.fonts.addEventListener('loadingdone', layoutConversation);
 export function mountApp(model) {
   spaces = mountSpaces({
     model, casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
@@ -631,6 +515,11 @@ export function mountApp(model) {
       $('onboarding-next').focus({ preventScroll: true });
     },
   });
+  mountConversationViewport($('space-shell'), [elements.input, $('reflection-input')], () => {
+    if (!elements.call.hidden) layoutConversation();
+    else spaces.layoutArtwork();
+  });
+  document.fonts.addEventListener('loadingdone', layoutConversation);
   quiz = mountProfileQuiz({
     async onReturnToCards() {
       spaces.show('intro', { background: 'quiz' });

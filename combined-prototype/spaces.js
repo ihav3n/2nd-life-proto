@@ -54,11 +54,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function revealView(destination, options = {}) {
     const { anchor, ...motion } = options;
     const selectors = {
-      chooser: ['.mode-slide[aria-hidden="false"] .mode-copy', '.mode-enter', '.space-tabs'],
-      practice: ['.home-categories', '.case-carousel'],
+      chooser: ['.mode-slide[aria-hidden="false"] .mode-copy', '.space-tabs'],
+      practice: ['.catalog-header', '.case-carousel'],
       profile: ['.profile-heading', '.profile-chart', '.profile-empty, .profile-metrics', '.profile-last'],
       'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
-      reflection: ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-reply'],
+      reflection: ['.reflection-header', '.reflection-transcript', '.reflection-footer'],
       case: ['.call-header', '.utterance'],
       review: ['.eyebrow', '.review-content', '.review-actions'],
     }[destination];
@@ -199,7 +199,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode });
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
-    shell,
     onArtworkLayout: () => stage.sync(true),
     onBack: () => show('chooser'),
     onPractice: () => show('practice'),

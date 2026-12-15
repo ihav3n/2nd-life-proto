@@ -1,8 +1,8 @@
 .onboarding, .profile-quiz {
-  --intro-gutter: 20px;
+  --intro-gutter: var(--scene-gutter);
   --intro-top: max(var(--intro-gutter), env(safe-area-inset-top));
   --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
-  --intro-card-width: 78%;
+  --intro-card-width: 81%;
   --intro-card-height: min(calc(100% - 56px), 700px);
   --intro-perspective: 760px;
   --intro-perspective-origin: 50% 50%;
@@ -55,14 +55,14 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: clamp(23px, 5dvh, 40px);
+  gap: clamp(21px, 4dvh, 34px);
   padding: clamp(16px, 5vw, 26px);
   overflow: hidden;
   color: #f4f4f4;
   text-align: center;
-  background: #101011;
-  border: 1px solid #333337;
-  border-radius: 6px;
+  background: #111113;
+  border: 1px solid #2a292c;
+  border-radius: 2px;
   cursor: pointer;
   backface-visibility: hidden;
   will-change: transform, opacity;
@@ -73,12 +73,12 @@
   z-index: 3;
   display: grid;
   justify-items: center;
-  gap: 14px;
+  gap: 10px;
   opacity: var(--card-copy-opacity, 1);
 }
 .onboarding-card-art {
   display: block;
-  width: min(53%, 144px);
+  width: min(48%, 118px);
   max-height: 120px;
   overflow: visible;
   opacity: calc(var(--card-copy-opacity, 1) * .92);
@@ -86,16 +86,15 @@
 }
 .onboarding-card-copy h1 {
   max-width: 20ch;
-  font: 400 var(--card-title-size)/var(--card-title-leading) var(--heading-font);
-  letter-spacing: -.02em;
+  font: 400 clamp(25px, 7.6vw, 31px)/1.07 var(--font);
+  letter-spacing: -.035em;
   text-wrap: balance;
 }
 .onboarding-card-copy p {
   max-width: 31ch;
-  color: #b1b1b6;
-  font: 400 var(--card-copy-size)/var(--card-copy-leading) var(--speaker-font);
+  color: var(--secondary);
+  font: 400 16px/1.38 var(--font);
   text-wrap: balance;
-  text-transform: uppercase;
 }
 
 .intro-footer {
@@ -113,7 +112,19 @@
   padding-inline: 8px;
   font-size: 13px;
 }
-.onboarding:not([data-view='focus']) .onboarding-skip { visibility: hidden; }
+.onboarding-position {
+  position: absolute;
+  z-index: 3;
+  top: max(4px, env(safe-area-inset-top));
+  left: var(--scene-gutter);
+  min-height: 44px;
+  display: grid;
+  align-items: center;
+  color: var(--quiet);
+  font: 400 11px/1.2 var(--speaker-font);
+  letter-spacing: .07em;
+}
+.onboarding:not([data-view='focus']) :is(.onboarding-skip, .onboarding-position) { visibility: hidden; }
 @media (max-height: 680px) {
   .onboarding, .profile-quiz { --intro-card-height: calc(100% - 44px); }
   .onboarding-card { gap: 22px; padding: 18px; }

@@ -5,15 +5,16 @@ function makeMessage(speaker, text, isUser = false) {
   message.className = 'reflection-message';
   if (isUser) message.classList.add('reflection-message--user');
   const label = document.createElement('p');
-  label.className = 'reflection-message-speaker';
+  label.className = 'talk-author';
   label.textContent = speaker;
   const copy = document.createElement('p');
+  copy.className = 'talk-line';
   copy.textContent = text;
   message.append(label, copy);
   return message;
 }
 
-export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice, getLastCase }) {
+export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
   const header = document.getElementById('reflection-header');
   const title = document.getElementById('reflection-title');
@@ -32,18 +33,10 @@ export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice
 
   const greeting = makeMessage('uptou', 'Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
   const question = document.createElement('p');
-  question.className = 'reflection-greeting-question';
+  question.className = 'talk-line reflection-greeting-question';
   question.textContent = 'С чего хочется начать?';
   greeting.append(question);
   messages.append(greeting);
-
-  function resizeForKeyboard() {
-    const typing = !screen.hidden && !ambient && document.activeElement === input;
-    const keyboard = typing && viewport && viewport.scale < 1.1 && window.innerHeight - viewport.height > 90;
-    shell.toggleAttribute('data-reflection-keyboard', Boolean(keyboard));
-    if (keyboard) shell.style.setProperty('--reflection-viewport-height', `${Math.round(viewport.height)}px`);
-    else shell.style.removeProperty('--reflection-viewport-height');
-  }
 
   function scrollToLatest() {
     transcript.scrollTop = transcript.scrollHeight;
@@ -54,9 +47,9 @@ export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice
     screen.dataset.state = ambient ? 'ambient' : typing ? 'typing' : started ? 'messages' : 'greeting';
     header.inert = transcript.inert = composer.inert = actions.inert = ambient;
     actions.hidden = started || typing;
+    if (typing) scrollToLatest();
     send.disabled = !input.value.trim();
     background.setAttribute('aria-label', ambient ? 'Вернуться к разговору' : 'Свернуть разговор');
-    resizeForKeyboard();
     onArtworkLayout();
   }
 
@@ -104,8 +97,7 @@ export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice
   input.addEventListener('blur', paint);
   viewport?.addEventListener('resize', () => {
     const nearLatest = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 24;
-    resizeForKeyboard();
-    if (nearLatest) scrollToLatest();
+    if (nearLatest && !screen.hidden) requestAnimationFrame(scrollToLatest);
   });
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
@@ -144,7 +136,6 @@ export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice
     hide() {
       if (screen.hidden) return;
       input.blur();
-      resizeForKeyboard();
-    },
+      },
   };
 }

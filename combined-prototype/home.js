@@ -75,7 +75,7 @@ export function mountHome({ onStartCase }) {
 
   function resizeCards() {
     cardWidth = cards[0]?.offsetWidth ?? 0;
-    spacing = cardWidth + 18;
+    spacing = cardWidth + 10;
     carousel.repaint();
   }
 
