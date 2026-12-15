@@ -57,7 +57,7 @@ export function createArtworkStage(layer, material) {
 
   new ResizeObserver(() => sync()).observe(layer);
 
-  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = immersion ? 540 : 460 } = {}) {
+  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = immersion ? 700 : 610 } = {}) {
     const starting = from ?? capture();
     stop();
     anchor = nextAnchor;
@@ -90,7 +90,7 @@ export function createArtworkStage(layer, material) {
     }
 
     const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
-      : getComputedStyle(layer).getPropertyValue('--dialogue-ease').trim();
+      : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim();
     const initialPose = starting ? pose(starting.rect) : finalPose + ' scale(.88)';
     const targetOpacity = destinationArt ? 1 : destinationOpacity;
     const frames = [{ transform: initialPose }, { transform: finalPose }];
@@ -155,7 +155,7 @@ export function createArtworkStage(layer, material) {
     const move = artwork.animate([
       { transform: `translate(${x}px, ${y}px) scale(${scale})` },
       { transform: 'none' },
-    ], { duration: 460, easing: getComputedStyle(layer).getPropertyValue('--dialogue-ease').trim() });
+    ], { duration: 610, easing: getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim() });
     const cancel = () => move.cancel();
     motion = cancel;
     move.finished.then(() => { if (motion === cancel) motion = undefined; }, () => {});

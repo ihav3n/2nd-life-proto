@@ -36,6 +36,7 @@
   --card-copy-size: 12px;
   --card-copy-leading: 18px;
   --dialogue-ease: cubic-bezier(.22, .85, .25, 1);
+  --drop-flight-ease: cubic-bezier(.4, .04, .18, 1);
   --assistance-duration: 440ms;
   --assistance-fade: 280ms;
   font-family: var(--font);

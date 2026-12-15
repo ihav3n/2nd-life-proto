@@ -179,7 +179,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
     const start = performance.now();
     const update = (now) => {
-      const t = Math.min(1, (now - start) / 400);
+      const t = Math.min(1, (now - start) / 570);
       frame(from + (to - from) * (t * t * (3 - 2 * t)));
       if (t < 1) morphFrame = requestAnimationFrame(update);
     };
@@ -204,7 +204,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const start = { ...hero.toJSON(), top: hero.top + scrollY };
     const end = { ...shelf.toJSON(), top: shelf.top + scrollY - distance };
     const scrollProgress = chooser.scrollFraction();
-    const practicePose = boxBetween(start, end, scrollProgress);
+    const easedScroll = scrollProgress * scrollProgress * (3 - 2 * scrollProgress);
+    const practicePose = boxBetween(start, end, easedScroll);
     const t = Math.max(0, Math.min(1, 1 - position));
     if (t > .001) {
       scene.preview('profile');
@@ -224,7 +225,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       }
       shell.removeAttribute('data-live-portrait');
       morph(0);
-      stage.follow(practicePose, 1 - scrollProgress * .18);
+      stage.follow(practicePose, 1 - easedScroll * .1);
     }
   }
 
@@ -358,7 +359,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: 480,
+    glideDuration: 560,
     commitDistance: .26,
     multiStep: true,
   });

@@ -2,15 +2,12 @@ import { createCardCarousel } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 
-function makeCard(item, index, count, start, introLimited) {
+function makeCard(item, start, introLimited) {
   const locked = introLimited && item.id !== INTRO_CASE_ID;
   const card = document.createElement('article');
   card.className = 'case-card';
   card.classList.add('case-card--' + item.motif);
   card.toggleAttribute('data-locked', locked);
-  const page = document.createElement('p');
-  page.className = 'case-counter';
-  page.textContent = introLimited && !locked ? 'Первый разговор' : `${index + 1} / ${count}`;
   const motif = makeCaseMotif(item.motif);
   motif.classList.add('case-motif');
   const copy = document.createElement('div');
@@ -29,7 +26,7 @@ function makeCard(item, index, count, start, introLimited) {
   const content = document.createElement('div');
   content.className = 'case-card-content';
   content.append(copy, button);
-  card.append(page, motif, content);
+  card.append(motif, content);
   return card;
 }
 
@@ -63,7 +60,6 @@ export function mountHome({ onStartCase }) {
   function syncSelection() {
     const item = category.cases[activeIndex];
     pagination.textContent = `${activeIndex + 1} из ${category.cases.length}. ${item.title.replace('\n', ' ')}`;
-    stage.dataset.edge = activeIndex === 0 ? 'start' : activeIndex === cards.length - 1 ? 'end' : '';
     if (cards.some((card, index) => index !== activeIndex && card.contains(document.activeElement))) {
       stage.focus({ preventScroll: true });
     }
@@ -80,7 +76,6 @@ export function mountHome({ onStartCase }) {
   }
 
   function paint(index, phase) {
-    stage.style.setProperty('--case-edge-opacity', Math.max(0, 1 - Math.abs(phase) * 3));
     cards.forEach((card, item) => {
       const offset = item - index - phase;
       const distance = Math.abs(offset);
@@ -117,6 +112,7 @@ export function mountHome({ onStartCase }) {
     },
     wheel: true,
     lockAxis: true,
+    glideDuration: 570,
   });
 
   function renderCategory(next, index = 0, direction = 0) {
@@ -124,16 +120,16 @@ export function mountHome({ onStartCase }) {
     category = next;
     activeIndex = index;
     categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
-    cards = category.cases.map((item, order) => makeCard(item, order, category.cases.length, start, introLimited));
+    cards = category.cases.map((item) => makeCard(item, start, introLimited));
     stage.replaceChildren(...cards);
     carousel.reset(index);
     resizeCards();
     syncSelection();
     if (direction && !reducedMotion.matches) {
       categoryMotion = stage.animate([
-        { opacity: .35, transform: `translateX(${direction * 18}px) scale(.985)` },
+        { opacity: .65, transform: `translateX(${direction * 8}px)` },
         { opacity: 1, transform: 'none' },
-      ], { duration: 360, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
+      ], { duration: 420, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
     }
   }
 

@@ -16,7 +16,7 @@ export const modes = [
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
 export const tabTravelWidth = (tabs) => Math.max(120, tabs.clientWidth * .43);
-export const tabGlideDuration = 345;
+export const tabGlideDuration = 490;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const chooserGlideDuration = tabGlideDuration;
 

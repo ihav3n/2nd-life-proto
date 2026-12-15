@@ -111,7 +111,7 @@ export function createModeArtwork(layer, model) {
         const from = current;
         const start = performance.now();
         const tick = (now) => {
-          const time = Math.min(1, (now - start) / 460);
+          const time = Math.min(1, (now - start) / 610);
           paint(interpolate(from, next, time * time * (3 - 2 * time)));
           frame = time < 1 ? requestAnimationFrame(tick) : 0;
         };

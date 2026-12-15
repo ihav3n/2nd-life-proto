@@ -157,6 +157,7 @@
 }
 .preview-island {
   top: 11px;
+  border-radius: 999px;
 }
 .preview-notch {
   display: none;
