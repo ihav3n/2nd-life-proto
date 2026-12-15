@@ -1,3 +1,5 @@
+import { getProgressItem, setProgressItem } from './preview-environment.js';
+
 export const ONBOARDING_CARDS = [
   {
     title: 'Пространство для себя',
@@ -30,7 +32,7 @@ const storageKey = 'uptou-onboarding-progress';
 
 export function loadOnboardingProgress() {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = JSON.parse(getProgressItem(storageKey));
     if (['skipped', 'complete'].includes(saved?.status) &&
         Number.isInteger(saved.step) && saved.step >= 0 && saved.step < ONBOARDING_CARDS.length) {
       return saved;
@@ -40,6 +42,6 @@ export function loadOnboardingProgress() {
 }
 
 export function saveOnboardingProgress(progress) {
-  try { localStorage.setItem(storageKey, JSON.stringify(progress)); }
+  try { setProgressItem(storageKey, JSON.stringify(progress)); }
   catch { /* Progress is still available for the current page. */ }
 }

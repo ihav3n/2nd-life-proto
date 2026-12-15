@@ -1,3 +1,5 @@
+import { getProgressItem, setProgressItem } from './preview-environment.js';
+
 export const PROFILE_METRICS = ['u', 'eq', 'sg', 'tp', 'sm', 'au'];
 
 export const QUIZ_SCENES = [
@@ -80,7 +82,7 @@ export function scoreProfile(choices, pronouns) {
 
 export function loadPortrait() {
   try {
-    const result = JSON.parse(localStorage.getItem(storageKey));
+    const result = JSON.parse(getProgressItem(storageKey));
     return PROFILE_METRICS.every((key) => {
       const value = result?.metrics?.[key];
       return Number.isInteger(value) && value >= 10 && value <= 90;
@@ -91,6 +93,6 @@ export function loadPortrait() {
 }
 
 export function savePortrait(portrait) {
-  try { localStorage.setItem(storageKey, JSON.stringify(portrait)); }
+  try { setProgressItem(storageKey, JSON.stringify(portrait)); }
   catch { /* The current session can show the result without storage. */ }
 }

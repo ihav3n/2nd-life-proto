@@ -3,14 +3,15 @@ import { createTypingCadence } from './typing.js';
 import { mountSpaces } from './spaces.js';
 import { mountOnboarding } from './onboarding.js';
 import { loadOnboardingProgress, saveOnboardingProgress } from './onboarding-data.js';
-import { INTRO_CASE_ID } from './home-data.js';
+import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
+import { previewScene } from './preview-environment.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
 import { mountConversationViewport } from './conversation-viewport.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
-const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview');
+const preview = previewScene() ?? (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview'));
 const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
 const elements = {
   call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
@@ -541,7 +542,10 @@ export function mountApp(model) {
       else $('mode-open').focus({ preventScroll: true });
     },
   });
-  spaces.setPortrait(savedPortrait);
+  spaces.setPortrait(preview === 'portrait' && !savedPortrait ? {
+    metrics: { u: 83, eq: 79, sg: 69, tp: 58, sm: 71, au: 87 },
+    pronouns: '',
+  } : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
     onComplete: () => startQuiz('chooser', true),
@@ -554,6 +558,14 @@ export function mountApp(model) {
   if (homePreview) {
     const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
     spaces.show(destination, { focus: false });
+  } else if (preview === 'portrait') {
+    spaces.show('profile', { focus: false });
+  } else if (preview === 'dialogue') {
+    const item = CASE_CATEGORIES[0].cases.find(({ id }) => id === INTRO_CASE_ID);
+    spaces.show('case', { item, focus: false });
+  } else if (preview === 'intro') {
+    spaces.show('intro');
+    onboardingController.show();
   } else if (preview === 'quiz') {
     startQuiz();
   } else if (preview === 'first-practice') {
