@@ -1,7 +1,7 @@
 .reflection-screen {
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
   grid-template-rows: minmax(0, 1fr) auto;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .reflection-entity, .reflection-interior {
   position: absolute;
@@ -54,7 +54,7 @@
   to { opacity: 1; }
 }
 
-.reflection-transcript { overflow-anchor: none; }
+.reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
 .reflection-transcript .talk-exchange { padding-block-end: clamp(28px, 5dvh, 45px); }
 .reflection-transcript:focus-visible { outline-offset: -2px; }
 .reflection-message { width: 100%; }
