@@ -52,11 +52,11 @@ export function createOnboardingScene({
   const overviewY = (low + high) / 2;
 
   return {
-    camera(position, overview) {
+    camera(position, overview, withdrawal) {
       const focus = locate(position);
       const phase = position - Math.floor(position);
       // A full step is a single retreat and approach. The spring and the finger share this path.
-      const retreat = Math.sin(Math.PI * phase) ** 2;
+      const retreat = withdrawal ?? Math.sin(Math.PI * phase) ** 2;
       const focusDepth = closeDepth + perspective * .94 * retreat;
       const approach = 1 - overview;
       const fromZ = overviewDepth - focus.z;
@@ -77,7 +77,7 @@ export function createOnboardingScene({
       };
     },
     project(index, camera) {
-      const card = cards[index];
+      const card = cards[index] ?? locate(index);
       const { x, y, depth } = toCameraSpace(card, camera);
       return {
         x,

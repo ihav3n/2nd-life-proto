@@ -2,17 +2,14 @@ import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '
 import { createTypingCadence } from './typing.js';
 import { mountSpaces } from './spaces.js';
 import { mountOnboarding } from './onboarding.js';
+import { loadPortrait, savePortrait } from './profile-quiz-data.js';
+import { mountProfileQuiz } from './profile-quiz.js';
+import { revealSpaceElements } from './mode-flight.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
 const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview');
 const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
-if (!homePreview) {
-  try {
-    localStorage.removeItem('uptou-first-practice-pending');
-    localStorage.removeItem('uptou-first-practice-complete');
-  } catch { /* Onboarding can start when storage is unavailable. */ }
-}
 const elements = {
   onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
   form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
@@ -20,7 +17,6 @@ const elements = {
   sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
   hint: $('hint-dialog'), hintButton: $('hint-button'),
   pause: $('pause-dialog'), conversation: $('conversation'),
-  callFooter: document.querySelector('.call-footer'),
   keyboard: $('keyboard-dock'), keyboardButton: $('keyboard-button'),
 };
 
@@ -40,9 +36,8 @@ let frozenSceneAnimations = [];
 let hintCloseTimer = null;
 let hintClosing = false;
 let hintOpenFrame = null;
-let firstPracticePending = false;
-let firstPracticeStarted = false;
-let catalogCase;
+let dialogue = scenario;
+let quizReturn = 'chooser';
 
 function clearClock() {
   clearTimeout(clock);
@@ -89,11 +84,11 @@ function resumeClock() {
 function publishState() {
   window.dispatchEvent(new CustomEvent('dialogue:state', {
     detail: {
-      scenario: catalogCase?.id ?? scenario.id,
+      scenario: dialogue.id,
       turn: index,
       phase,
-      speaker: phase === 'user' ? 'user' : phase === 'speaking' ? (catalogCase ? 'actor' : 'mother') : null,
-      emotion: catalogCase ? 'neutral' : scenario.turns[index].emotion,
+      speaker: phase === 'user' ? 'user' : phase === 'speaking' ? (dialogue === scenario ? 'mother' : 'actor') : null,
+      emotion: dialogue.turns[index].emotion ?? 'neutral',
       emotionId: actorEmotion,
       session: dialogueSession,
       paused,
@@ -111,13 +106,11 @@ function render() {
   elements.reviewButton.hidden = phase !== 'complete';
   elements.hintButton.hidden = phase === 'complete';
   elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
-  elements.hintButton.classList.toggle('is-relevant', !catalogCase && index >= 4 && index <= 5 && phase === 'user');
-  $('pause-home-button').hidden = firstPracticePending;
-  const preparedInput = !catalogCase && phase === 'user';
-  elements.keyboard.inert = !preparedInput;
-  elements.keyboard.setAttribute('aria-hidden', String(!preparedInput));
-  elements.keyboardButton.disabled = !preparedInput || replyState !== 'empty';
-  elements.send.disabled = Boolean(catalogCase && !replyDraft.trim());
+  elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
+  const canReply = phase === 'user';
+  elements.keyboard.inert = !canReply;
+  elements.keyboard.setAttribute('aria-hidden', String(!canReply));
+  elements.keyboardButton.disabled = !canReply || replyState !== 'empty';
   elements.input.setAttribute('aria-busy', String(replyState === 'typing'));
 
   if (phase === 'user') {
@@ -132,9 +125,7 @@ function layoutConversation() {
   const stageHeight = elements.conversation.clientHeight;
   const motherHeight = elements.mother.offsetHeight;
   const keyboardHeight = elements.keyboard.offsetHeight;
-  const bottomInset = catalogCase ? elements.call.clientHeight - elements.callFooter.offsetTop - elements.callFooter.offsetHeight : 16;
-  const entitySpace = catalogCase && !elements.call.hasAttribute('data-case-keyboard') ? stageHeight * .45 : 0;
-  const replyBottom = Math.max(keyboardHeight + Math.max(16, bottomInset) + 78, entitySpace);
+  const replyBottom = keyboardHeight + 94;
   // Reserve the same clear text area before and after the keyboard appears.
   // The entity stays on its own stationary plane below it at full brightness.
   const speakerCenter = Math.max(motherHeight / 2 + 24, Math.min(180, (stageHeight - replyBottom) / 2));
@@ -152,26 +143,12 @@ function layoutConversation() {
   elements.call.style.setProperty('--context-scale', contextScale);
   elements.call.style.setProperty('--speaker-center', `${speakerCenter}px`);
   elements.call.style.setProperty('--mother-lift', `${contextTop + motherHeight * contextScale / 2 - speakerCenter}px`);
-  const replyTop = contextTop + motherHeight * contextScale + gap;
-  elements.call.style.setProperty('--reply-top', `${replyTop}px`);
+  elements.call.style.setProperty('--reply-top', `${contextTop + motherHeight * contextScale + gap}px`);
   elements.call.style.setProperty('--reply-bottom', `${replyBottom}px`);
-  elements.call.style.setProperty('--reply-height', `${Math.max(24, stageHeight - replyBottom - replyTop)}px`);
   if (phase === 'user') {
-    if (!catalogCase) fitReply();
+    fitReply();
     sizeReply();
   }
-}
-
-function resizeCaseViewport() {
-  const viewport = window.visualViewport;
-  const keyboard = Boolean(catalogCase && viewport?.scale < 1.1 && window.innerHeight - viewport.height > 90);
-  elements.call.toggleAttribute('data-case-keyboard', keyboard);
-  if (keyboard) {
-    elements.call.style.setProperty('--case-viewport-height', `${Math.round(viewport.height)}px`);
-  } else {
-    elements.call.style.removeProperty('--case-viewport-height');
-  }
-  if (catalogCase && !elements.call.hidden) layoutConversation();
 }
 
 // Pick one font size for the whole prepared reply before typing starts.
@@ -187,7 +164,7 @@ function fitReply() {
     fontWeight: computed.fontWeight, lineHeight: String(lineHeightRatio), letterSpacing: `${trackingRatio}em`,
     whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
   });
-  measurement.textContent = scenario.turns[index].reply;
+  measurement.textContent = dialogue.turns[index].reply;
   elements.conversation.append(measurement);
   let fontSize = parseFloat(computed.fontSize);
   measurement.style.fontSize = `${fontSize}px`;
@@ -205,7 +182,6 @@ function sizeReply() {
   const input = elements.input;
   input.style.height = '0px';
   input.style.height = `${input.scrollHeight}px`;
-  if (catalogCase) return;
   const measurement = document.createElement('div');
   const computed = getComputedStyle(input);
   elements.caret.style.fontSize = computed.fontSize;
@@ -239,9 +215,6 @@ function streamLine(text, complete) {
     const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
     schedule(() => {
       phase = complete ? 'complete' : 'user';
-      if (phase === 'complete' && firstPracticePending) {
-        firstPracticePending = false;
-      }
       render();
     }, readingPause);
   };
@@ -282,24 +255,24 @@ function streamLine(text, complete) {
   schedule(reveal, cadence[0]);
 }
 
-function beginTurn(text = scenario.turns[index].mother, speaker = 'Мама', complete = scenario.turns[index].reply === null) {
+function beginTurn() {
   phase = 'speaking';
   replyDraft = '';
   replyState = 'empty';
   elements.input.value = '';
   elements.input.style.fontSize = '';
   elements.form.scrollTop = 0;
-  elements.speaker.textContent = speaker;
-  history.push({ speaker: catalogCase ? 'actor' : 'mother', label: speaker, text });
+  const { line, reply } = dialogue.turns[index];
+  history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
   render();
-  streamLine(text, complete);
+  streamLine(line, reply === null);
 }
 
 elements.keyboardButton.addEventListener('click', () => {
-  if (catalogCase || phase !== 'user' || replyState !== 'empty' || paused) return;
+  if (phase !== 'user' || replyState !== 'empty' || paused) return;
   replyState = 'typing';
   render();
-  const characters = splitCharacters(scenario.turns[index].reply);
+  const characters = splitCharacters(dialogue.turns[index].reply);
   const cadence = createTypingCadence(characters, 'user');
   let position = 0;
   const reveal = () => {
@@ -318,15 +291,6 @@ elements.keyboardButton.addEventListener('click', () => {
     position = characters.length;
     reveal();
   } else schedule(reveal, cadence[0]);
-});
-
-elements.input.addEventListener('input', () => {
-  if (!catalogCase || phase !== 'user') return;
-  replyDraft = elements.input.value;
-  replyState = replyDraft.trim() ? 'ready' : 'empty';
-  elements.call.dataset.replyState = replyState;
-  elements.send.disabled = replyState !== 'ready';
-  sizeReply();
 });
 
 function freezeSentReply() {
@@ -349,22 +313,17 @@ elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (phase !== 'user' || replyState !== 'ready' || elements.hint.open || elements.pause.open) return;
   freezeSentReply();
-  if (catalogCase) {
-    spaces.recordCase(catalogCase);
-    elements.input.blur();
-  } else {
+  if (dialogue === scenario) {
     actorEmotion = getReplyReaction(index, replyDraft).emotionId;
+  } else {
+    spaces.recordCase(dialogue);
   }
   history.push({ speaker: 'user', text: replyDraft });
   phase = 'responding';
   render();
   // The next turn follows the actual CSS duration, including reduced motion.
   const exitDuration = parseFloat(getComputedStyle(elements.sentClip).animationDuration) * 1000;
-  schedule(() => {
-    index += 1;
-    if (catalogCase) beginTurn(catalogPrompt, 'uptou', false);
-    else beginTurn();
-  }, exitDuration);
+  schedule(() => { index += 1; beginTurn(); }, exitDuration);
 });
 
 function pauseScene() {
@@ -416,7 +375,7 @@ function renderAssistanceHistory(entries) {
     speaker.textContent = line.label ?? 'Вы';
     const quote = document.createElement('p');
     quote.className = 'history-text';
-    const checkpoint = catalogCase ? null : getConversationCheckpoint(line);
+    const checkpoint = dialogue === scenario ? getConversationCheckpoint(line) : null;
     appendMarkedQuote(quote, line.text, checkpoint?.mark);
     row.append(speaker, quote);
 
@@ -471,12 +430,12 @@ elements.hintButton.addEventListener('click', () => {
   pauseScene();
   hintClosing = false;
   const entries = assistanceHistory();
-  const hint = catalogCase ? {
+  const hint = dialogue === scenario ? getHint(entries, index) : {
     title: 'Что вы хотите обсудить?',
-    intro: catalogCase.description,
+    intro: dialogue.description,
     directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
     note: '',
-  } : getHint(entries, index);
+  };
   $('direction-heading').textContent = hint.title;
   $('hint-intro').textContent = hint.intro;
   $('hint-note').textContent = hint.note;
@@ -542,17 +501,16 @@ function closeConversation() {
   elements.call.dataset.assistance = 'false';
   elements.call.hidden = true;
   elements.review.hidden = true;
-  catalogCase = undefined;
+  dialogue = scenario;
   index = 0;
   actorEmotion = 'Neutral';
   delete elements.call.dataset.case;
-  resizeCaseViewport();
+  delete elements.review.dataset.case;
   publishState();
 }
 
 function showHome() {
-  if (firstPracticePending) return;
-  if (catalogCase) {
+  if (dialogue !== scenario) {
     if (elements.pause.open) elements.pause.close();
     spaces.show('practice');
     return;
@@ -574,66 +532,43 @@ function restart() {
   actorEmotion = 'Neutral';
   dialogueSession += 1;
   history = [];
-  if (catalogCase) elements.call.dataset.case = catalogCase.id;
-  else delete elements.call.dataset.case;
-  elements.conversation.setAttribute('aria-label', catalogCase?.title.replace('\n', ' ') ?? 'Разговор с мамой');
-  elements.keyboard.hidden = Boolean(catalogCase);
-  elements.input.readOnly = !catalogCase;
-  elements.input.inputMode = catalogCase ? 'text' : 'none';
-  elements.input.placeholder = catalogCase ? 'Ваша реплика' : '';
-  if (catalogCase) {
-    elements.input.maxLength = 2000;
-    elements.input.enterKeyHint = 'send';
-  } else {
-    elements.input.removeAttribute('maxlength');
-    elements.input.removeAttribute('enterkeyhint');
-  }
-  const backLabel = catalogCase ? 'К списку кейсов' : 'К выбору режима';
+  elements.speaker.textContent = dialogue.speaker;
+  elements.conversation.setAttribute('aria-label', dialogue.label);
+  const backLabel = dialogue === scenario ? 'К выбору режима' : 'К списку кейсов';
   $('pause-home-button').textContent = backLabel;
   $('back-to-home-button').textContent = backLabel;
   elements.review.hidden = true;
   elements.call.hidden = false;
   elements.call.inert = false;
   elements.call.removeAttribute('aria-hidden');
-  elements.call.removeAttribute('data-onboarding-entry');
   window.scrollTo(0, 0);
-  if (catalogCase) beginTurn(catalogCase.opening ?? catalogCase.description, catalogCase.opening ? catalogCase.speaker : 'Ситуация', false);
-  else beginTurn();
-  resizeCaseViewport();
+  beginTurn();
   requestAnimationFrame(layoutConversation);
 }
 
 function openCatalogCase(item, focus) {
-  catalogCase = item;
+  const title = item.title.replace('\n', ' ');
+  dialogue = {
+    ...item,
+    label: title,
+    turns: [
+      { line: item.opening, reply: item.reply },
+      { line: item.closing, reply: null },
+    ],
+    review: { title, paragraphs: [item.description], takeaway: item.takeaway },
+  };
+  elements.call.dataset.case = item.id;
+  elements.review.dataset.case = item.id;
   restart();
   if (focus) $('pause-button').focus({ preventScroll: true });
 }
 
-function prepareFirstPractice() {
-  if (firstPracticeStarted) return false;
-  firstPracticePending = true;
-  clearClock();
-  paused = true;
-  phase = 'idle';
-  elements.call.dataset.paused = 'true';
-  elements.call.dataset.assistance = 'false';
-  elements.call.dataset.onboardingEntry = 'true';
-  elements.call.hidden = false;
-  elements.call.inert = true;
-  elements.call.setAttribute('aria-hidden', 'true');
-  elements.review.hidden = true;
-  layoutConversation();
-  publishState();
-  return true;
-}
-
-function startFirstPractice() {
-  if (firstPracticeStarted) return;
-  firstPracticePending = true;
-  firstPracticeStarted = true;
+async function startQuiz(returnTo = 'chooser', fromCards = false) {
+  quizReturn = returnTo;
   spaces.hide();
-  restart();
-  $('pause-button').focus({ preventScroll: true });
+  quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
+  await onboardingController.turnToOffer(fromCards);
+  if (fromCards) quiz.finishArrival();
 }
 $('reset-button').addEventListener('click', restart);
 $('restart-button').addEventListener('click', restart);
@@ -641,11 +576,21 @@ $('back-to-home-button').addEventListener('click', showHome);
 $('pause-home-button').addEventListener('click', showHome);
 
 elements.reviewButton.addEventListener('click', () => {
+  const { title, paragraphs, takeaway } = dialogue.review;
+  const heading = $('review-title');
+  heading.textContent = title;
+  $('review-summary').replaceChildren(...paragraphs.map((text) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    return paragraph;
+  }));
+  $('review-takeaway').textContent = takeaway;
   elements.call.hidden = true;
   elements.review.hidden = false;
+  revealSpaceElements(elements.review.querySelectorAll('.eyebrow, .review-content, .review-actions'));
   phase = 'review';
   publishState();
-  $('review-title').focus({ preventScroll: true });
+  heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 
@@ -656,16 +601,57 @@ elements.input.addEventListener('keydown', (event) => {
   }
 });
 window.addEventListener('resize', layoutConversation);
-window.visualViewport?.addEventListener('resize', resizeCaseViewport);
 new ResizeObserver(sizeReply).observe(elements.inputWrapper);
 new ResizeObserver(layoutConversation).observe(elements.keyboard);
 elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
 document.fonts.addEventListener('loadingdone', layoutConversation);
-const spaces = mountSpaces({ casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation });
-const onboardingController = mountOnboarding({
-  onPreparePractice: prepareFirstPractice,
-  onStartPractice: startFirstPractice,
+const spaces = mountSpaces({
+  casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
+  onStartQuiz: () => startQuiz('profile'),
 });
+const quiz = mountProfileQuiz({
+  onTravel: (position, duration) => onboardingController.travelQuiz(position, duration),
+  onReturnToCards: () => onboardingController.returnFromOffer(),
+  async onFinish(portrait, panel) {
+    if (portrait) {
+      savePortrait(portrait);
+      spaces.setPortrait(portrait);
+    }
+    const destination = quizReturn;
+    const shell = $('space-shell');
+    spaces.show(destination, { focus: false });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shell.inert = true;
+      const ease = getComputedStyle(shell).getPropertyValue('--space-flight-ease').trim();
+      const fadingSpace = elements.onboarding.animate([
+        { opacity: 1 },
+        { offset: .42, opacity: 1, easing: ease },
+        { opacity: 0 },
+      ], { duration: 1050, fill: 'both' });
+      const leaving = panel.animate([
+        { opacity: 1, transform: 'none', easing: ease },
+        { opacity: 0, transform: 'perspective(950px) translate3d(-90px, 0, -300px) rotateY(37deg)' },
+      ], { duration: 680, fill: 'both' });
+      const arriving = shell.animate([
+        { opacity: 0, transform: 'perspective(1000px) translate3d(70px, 0, -240px) rotateY(-15deg)', easing: ease },
+        { opacity: 1, transform: 'none' },
+      ], { delay: 380, duration: 670, fill: 'both' });
+      spaces.revealView(destination, { delay: 585, duration: 300 });
+      await Promise.all([onboardingController.travelQuiz(3, 1050), fadingSpace.finished, leaving.finished, arriving.finished]);
+      onboardingController.hide();
+      fadingSpace.cancel();
+      leaving.cancel();
+      arriving.cancel();
+      shell.inert = false;
+    } else {
+      onboardingController.hide();
+    }
+    if (destination === 'profile') spaces.focusProfile();
+    else $('mode-open').focus({ preventScroll: true });
+  },
+});
+spaces.setPortrait(loadPortrait());
+const onboardingController = mountOnboarding({ onComplete: () => startQuiz('chooser', true) });
 if (homePreview) {
   onboardingController.hide();
   elements.onboarding.hidden = true;
@@ -673,6 +659,10 @@ if (homePreview) {
   elements.review.hidden = true;
   const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
   spaces.show(destination, { focus: false });
+} else if (preview === 'quiz') {
+  startQuiz();
+} else if (preview === 'first-practice') {
+  restart();
 } else {
   onboardingController.show();
 }

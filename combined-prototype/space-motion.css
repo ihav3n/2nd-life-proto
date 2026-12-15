@@ -16,9 +16,18 @@ html[data-space-motion~='slide'] {
   --space-out-scale: .99;
   --space-travel-duration: 365ms;
 }
-html[data-space-motion] :is(.space-view, .call[data-case]):not([hidden]) { view-transition-name: space-content; }
+html[data-space-motion~='section-turn'] {
+  --space-travel-duration: 410ms;
+  --space-turn-ease: cubic-bezier(.24, .68, .28, 1);
+  --space-turn-x: calc(clamp(34px, 12vw, 52px) * var(--space-direction));
+  --space-turn-angle: calc(12deg * var(--space-direction));
+  --space-turn-approach: perspective(900px)
+    translate3d(var(--space-turn-x), 0, -72px) rotateY(calc(-1 * var(--space-turn-angle)));
+  --space-turn-departure: perspective(900px)
+    translate3d(calc(-1 * var(--space-turn-x)), 0, -64px) rotateY(var(--space-turn-angle));
+}
+html[data-space-motion] :is(.space-view, .call[data-case], .review[data-case]):not([hidden]) { view-transition-name: space-content; }
 html[data-space-motion] .space-tabs:not([hidden]) { view-transition-name: space-tabs; }
-html[data-space-motion] .mode-device-status { view-transition-name: space-status; }
 html[data-space-motion] .mode-device-indicator { view-transition-name: space-indicator; }
 html[data-space-motion~='entity'] :is(
   .mode-selection:not([hidden]) .mode-slide[aria-hidden='false'] .mode-art,
@@ -38,13 +47,19 @@ html[data-space-motion]::view-transition-new(root) { animation: none; }
   animation: space-enter var(--space-travel-duration) var(--dialogue-ease) both;
   mix-blend-mode: normal;
 }
+html[data-space-motion~='section-turn']::view-transition-old(space-content) {
+  animation: space-turn-out var(--space-travel-duration) cubic-bezier(.37, 0, .56, 1) both;
+}
+html[data-space-motion~='section-turn']::view-transition-new(space-content) {
+  animation: space-turn-in var(--space-travel-duration) var(--space-turn-ease) both;
+}
 ::view-transition-group(space-entity) {
   z-index: 2;
   animation-duration: var(--space-travel-duration);
   animation-timing-function: var(--dialogue-ease);
 }
 ::view-transition-group(space-tabs) { z-index: 3; animation-duration: 300ms; }
-::view-transition-group(space-status), ::view-transition-group(space-indicator) { z-index: 4; animation-duration: 220ms; }
+::view-transition-group(space-indicator) { z-index: 4; animation-duration: 220ms; }
 ::view-transition-old(space-tabs):only-child { animation: space-tabs-out 200ms ease both; }
 ::view-transition-new(space-tabs):only-child { animation: space-tabs-in 260ms var(--dialogue-ease) both; }
 
@@ -57,6 +72,16 @@ html[data-space-motion]::view-transition-new(root) { animation: none; }
 @keyframes space-leave {
   30% { opacity: .78; }
   to { opacity: 0; transform: translateX(var(--space-out-x)) scale(var(--space-out-scale)); }
+}
+@keyframes space-turn-in {
+  from { opacity: 0; transform: var(--space-turn-approach); }
+  24% { opacity: .45; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes space-turn-out {
+  from { opacity: 1; transform: none; }
+  65% { opacity: .20; }
+  to { opacity: 0; transform: var(--space-turn-departure); }
 }
 @keyframes space-tabs-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes space-tabs-out { to { opacity: 0; transform: translateY(8px); } }

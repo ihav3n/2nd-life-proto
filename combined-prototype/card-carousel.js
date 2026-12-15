@@ -21,9 +21,11 @@ export function createCardCarousel({
   onTap,
   onSwipeUp,
   getWidth,
+  getDragDuration,
   glideDuration = 0,
   wheel = false,
   lockAxis = false,
+  multiStep = false,
 }) {
   if (!stage || typeof getCount !== 'function' || typeof paint !== 'function') {
     throw new TypeError('createCardCarousel requires stage, getCount, and paint.');
@@ -53,7 +55,8 @@ export function createCardCarousel({
   let wheelTimer = 0;
 
   const count = () => Math.max(0, Number(getCount()) || 0);
-  const width = () => Math.max(1, Number(getWidth?.()) || stage.clientWidth || 1);
+  const bounded = (value) => clamp(value, 0, Math.max(0, count() - 1));
+  const width = () => Math.max(1, Number(getWidth?.(pointerSurface)) || stage.clientWidth || 1);
   const setMoving = (value) => {
     if (moving === value) return;
     moving = value;
@@ -68,7 +71,7 @@ export function createCardCarousel({
   }
 
   function finishAt(targetIndex) {
-    const nextIndex = clamp(targetIndex, 0, Math.max(0, count() - 1));
+    const nextIndex = bounded(targetIndex);
     const changed = nextIndex !== index;
     index = nextIndex;
     phase = 0;
@@ -80,7 +83,7 @@ export function createCardCarousel({
     setMoving(false);
   }
 
-  function glideTo(targetIndex, target, initialSpeed) {
+  function glideTo(targetIndex, target, initialSpeed, travelDuration) {
     const from = phase;
     const delta = target - from;
     const distance = Math.abs(delta);
@@ -89,7 +92,7 @@ export function createCardCarousel({
       return;
     }
 
-    const duration = Math.max(330, glideDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const duration = Math.max(330, travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
     const velocityFactor = delta * 1000 / duration;
     const momentum = clamp(initialSpeed / velocityFactor, 0, .95);
     const start = performance.now();
@@ -112,19 +115,19 @@ export function createCardCarousel({
     raf = requestAnimationFrame(frame);
   }
 
-  function animateTo(targetPhase, initialSpeed = 0, deliberate = false) {
-    const targetIndex = clamp(index + targetPhase, 0, Math.max(0, count() - 1));
+  function animateTo(targetPhase, initialSpeed = 0, deliberate = false, travelDuration = glideDuration) {
+    const target = bounded(index + targetPhase) - index;
+    const targetIndex = index + target;
     if (glideTarget === targetIndex && !reducedMotion.matches) return;
     stopMotion();
-    const target = targetIndex - index;
     if (reducedMotion.matches || Math.abs(target - phase) < 0.001 && Math.abs(initialSpeed) < 0.02) {
       finishAt(targetIndex);
       return;
     }
 
     setMoving(true);
-    if (glideDuration > 0) {
-      glideTo(targetIndex, target, initialSpeed);
+    if (travelDuration > 0) {
+      glideTo(targetIndex, target, initialSpeed, travelDuration);
       return;
     }
     let value = phase;
@@ -154,18 +157,18 @@ export function createCardCarousel({
 
   function moveBy(direction, { deliberate = false } = {}) {
     const step = Math.sign(direction);
-    const nextIndex = clamp(index + step, 0, count() - 1);
+    const nextIndex = bounded(index + step);
     if (!step || count() < 2 || nextIndex === index) return;
     onInput?.();
     setMoving(true);
     animateTo(nextIndex - index, 0, deliberate);
   }
 
-  function moveTo(nextIndex) {
+  function moveTo(nextIndex, travelDuration) {
     if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
     if (nextIndex === index && Math.abs(phase) < .001) return;
     onInput?.();
-    animateTo(nextIndex - index, speed);
+    animateTo(nextIndex - index, speed, false, travelDuration);
   }
 
   function reset(nextIndex = 0) {
@@ -175,7 +178,7 @@ export function createCardCarousel({
     wheelTimer = 0;
     wheelLocked = false;
     wheelAccumulation = 0;
-    const boundedIndex = clamp(Number(nextIndex) || 0, 0, Math.max(0, count() - 1));
+    const boundedIndex = bounded(Number(nextIndex) || 0);
     const changed = boundedIndex !== index;
     index = boundedIndex;
     phase = 0;
@@ -236,8 +239,9 @@ export function createCardCarousel({
     event.preventDefault?.();
     const now = performance.now();
     const rawPhase = pointerStartPhase - dx / width();
-    const minPhase = index === 0 ? 0 : -1;
-    const maxPhase = index >= count() - 1 ? 0 : 1;
+    const minPhase = multiStep ? -index : Math.max(-1, -index);
+    const lastOffset = count() - 1 - index;
+    const maxPhase = multiStep ? lastOffset : Math.min(1, lastOffset);
     if (rawPhase < minPhase) phase = minPhase + rubberband(rawPhase - minPhase, 1);
     else if (rawPhase > maxPhase) phase = maxPhase + rubberband(rawPhase - maxPhase, 1);
     else phase = rawPhase;
@@ -253,6 +257,8 @@ export function createCardCarousel({
     const endedPointerId = pointerId;
     pointerId = null;
     const surface = pointerSurface;
+    const gestureWidth = width();
+    const duration = getDragDuration?.(surface);
     pointerSurface = undefined;
     const tapTarget = pointerTapTarget;
     pointerTapTarget = undefined;
@@ -262,7 +268,7 @@ export function createCardCarousel({
     }
     if (cancelled) {
       pointerTapIndex = undefined;
-      if (!discard) animateTo(0);
+      if (!discard) animateTo(0, 0, false, duration);
       return;
     }
 
@@ -273,23 +279,22 @@ export function createCardCarousel({
         finishAt(index);
         onSwipeUp(tapTarget);
       } else {
-        animateTo(0);
+        animateTo(0, 0, false, duration);
       }
       return;
     }
 
     if (!pointerMoved && Number.isInteger(pointerTapIndex) && pointerTapIndex !== index) {
-      const target = clamp(index + Math.sign(pointerTapIndex - index), 0, count() - 1);
+      const step = Math.sign(pointerTapIndex - index);
       pointerTapIndex = undefined;
-      if (target !== index) animateTo(target - index);
-      else animateTo(0);
+      animateTo(step, 0, false, duration);
       return;
     }
 
     if (!pointerMoved && onTap && event
       && Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY) <= DRAG_THRESHOLD) {
       pointerTapIndex = undefined;
-      animateTo(0);
+      animateTo(0, 0, false, duration);
       onTap(tapTarget);
       return;
     }
@@ -297,25 +302,24 @@ export function createCardCarousel({
     const endX = Number.isFinite(event?.clientX) ? event.clientX : pointerLastX;
     const releaseTime = performance.now();
     if (Math.abs(endX - pointerLastX) > 0.5) {
-      releaseVelocity = -(endX - pointerLastX) / Math.max(1, releaseTime - pointerLastTime) * 1000 / width();
+      releaseVelocity = -(endX - pointerLastX) / Math.max(1, releaseTime - pointerLastTime) * 1000 / gestureWidth;
     } else if (releaseTime - pointerLastTime > 100) {
       releaseVelocity = 0;
     }
     pointerTapIndex = undefined;
     const clampedVelocity = clamp(releaseVelocity, -2.5, 2.5);
     const projected = reducedMotion.matches
-      ? pointerStartPhase - (endX - pointerStartX) / width()
+      ? pointerStartPhase - (endX - pointerStartX) / gestureWidth
       : phase + clampedVelocity * 0.16;
     let direction = 0;
-    const draggedFraction = Math.abs(endX - pointerStartX) / width();
+    const draggedFraction = Math.abs(endX - pointerStartX) / gestureWidth;
     if (draggedFraction > 0.22 || Math.abs(clampedVelocity) > 0.62) {
       direction = Math.sign(projected || -(endX - pointerStartX));
     } else if (Math.abs(projected) >= 0.5) {
       direction = Math.sign(projected);
     }
-    if (cancelled) direction = 0;
-    const target = clamp(index + direction, 0, count() - 1);
-    animateTo(target - index, direction ? clampedVelocity : 0);
+    const target = multiStep ? Math.round(projected) || direction : direction;
+    animateTo(target, target ? clampedVelocity : 0, false, duration);
   }
 
   function handlePointerEnd(event, cancelled = false) {
@@ -328,7 +332,7 @@ export function createCardCarousel({
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const direction = event.key === 'ArrowRight' ? 1 : -1;
-    if (clamp(index + direction, 0, count() - 1) === index) return;
+    if (bounded(index + direction) === index) return;
     event.preventDefault();
     moveBy(direction);
   }

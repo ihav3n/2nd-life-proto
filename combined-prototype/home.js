@@ -25,7 +25,10 @@ function makeCard(item, index, count, start) {
   button.textContent = 'Начать';
   button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
   button.addEventListener('click', (event) => { if (event.detail === 0) start(item); });
-  card.append(page, motif, copy, button);
+  const content = document.createElement('div');
+  content.className = 'case-card-content';
+  content.append(copy, button);
+  card.append(page, motif, content);
   return card;
 }
 
@@ -148,7 +151,7 @@ export function mountHome({ onStartCase, practiceMode }) {
         const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
         if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
       }
-      entity = mountModeEntity(glow, practiceMode);
+      entity ??= mountModeEntity(glow, practiceMode);
       entity.paint(false);
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });

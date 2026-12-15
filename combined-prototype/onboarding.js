@@ -1,7 +1,6 @@
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from './card-carousel.js';
-import { clearArtworkMosaic, drawArtworkMosaic, revealArtworkMosaic } from './card-artwork.js';
-import { playPracticeFlight } from './practice-flight.js';
+import { makeCaseMotif } from './case-motifs.js';
 import { CAMERA_GLIDE_DURATION, createOnboardingScene } from './onboarding-camera.js';
 import { mountOnboardingSpace } from './onboarding-space.js';
 
@@ -12,11 +11,15 @@ const smoothRange = (start, end, value) => {
 };
 const overviewHold = 720;
 const approachDuration = 1480;
+const offerTurnDuration = 1360;
+const offerArcSteps = 1.55;
 
-export function mountOnboarding({ onPreparePractice, onStartPractice }) {
+export function mountOnboarding({ onComplete }) {
   const screen = document.getElementById('onboarding');
   const stage = screen.querySelector('.onboarding-stage');
   const track = document.getElementById('onboarding-track');
+  const quizScreen = document.getElementById('profile-quiz');
+  const quizCard = document.getElementById('quiz-offer-card');
   const nextButton = document.getElementById('onboarding-next');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const perspectiveDepth = Number.parseFloat(getComputedStyle(stage).perspective) || 1000;
@@ -25,17 +28,14 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   let overview = 0;
   let entryTimer = 0;
   let entryFrame = 0;
-  let launching = false;
-  let finishLaunch;
-  let paintedFrame;
-  const revealedArtwork = new Set();
+  let quizFrame = 0;
+  let quizPosition = 0;
   let carousel;
   let scene;
   let originToTrack = 0;
   let originToCenter = 0;
-  const artworkStates = [];
 
-  const cards = ONBOARDING_CARDS.map(({ title, description }, index) => {
+  const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
     const card = document.createElement('article');
     card.className = 'onboarding-card';
     card.setAttribute('role', 'group');
@@ -51,30 +51,8 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
     const text = document.createElement('p');
     text.textContent = description;
     copy.append(heading, text);
-    const art = document.createElement('div');
-    art.className = 'onboarding-card-art';
-    art.classList.add('is-loading');
-    art.setAttribute('aria-hidden', 'true');
-    const image = document.createElement('img');
-    image.alt = '';
-    image.decoding = 'async';
-    image.draggable = false;
-    const mosaic = document.createElement('canvas');
-    mosaic.className = 'onboarding-art-mosaic';
-    mosaic.setAttribute('aria-hidden', 'true');
-    const artworkState = { art, image, canvas: mosaic, frame: 0 };
-    artworkStates.push(artworkState);
-    const artworkReady = () => {
-      art.classList.remove('is-loading');
-      if (screen.hidden || reduceMotion.matches) return;
-      if (overview === 0 && activeIndex === index) revealArtwork(index);
-      else drawArtworkMosaic(artworkState);
-    };
-    image.addEventListener('load', artworkReady, { once: true });
-    image.addEventListener('error', () => art.classList.remove('is-loading'), { once: true });
-    art.append(image, mosaic);
-    image.src = ONBOARDING_CARDS[index].artwork;
-    if (image.complete && image.naturalWidth) artworkReady();
+    const art = makeCaseMotif(motif);
+    art.classList.add('onboarding-card-art');
     card.append(art, copy);
     return card;
   });
@@ -93,10 +71,10 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       cardWidth,
       cardHeight: cards[0].offsetHeight,
       perspective: perspectiveDepth,
+      closeDepth: perspectiveDepth,
       overviewCenterY: screenRect.top + screenRect.height / 2 - perspectiveOriginY,
     });
-    const buttonTop = nextButton.getBoundingClientRect().top;
-    const targetCenterY = (screenRect.top + buttonTop) / 2;
+    const targetCenterY = stageRect.top + stage.clientHeight / 2;
     const trackCenterY = track.getBoundingClientRect().top + track.clientHeight / 2;
     originToTrack = perspectiveOriginY - trackCenterY;
     originToCenter = targetCenterY - perspectiveOriginY;
@@ -104,22 +82,29 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   }
 
   function paint(selectedIndex = activeIndex, phase = 0) {
-    if (!scene || launching) return;
+    if (!scene) return;
     const position = selectedIndex + phase;
-    const camera = scene.camera(position, overview);
-    const { sharedSpace } = camera;
+    const onQuizPath = screen.hasAttribute('data-quiz-space');
+    const turningToOffer = screen.dataset.view === 'quiz-travel';
+    const offerProgress = onQuizPath ? Math.min(1, quizPosition) : 0;
+    const turn = smoothRange(0, 1, offerProgress);
+    const cameraPosition = position + offerProgress * offerArcSteps + Math.max(0, quizPosition - 1) * .65;
+    const withdrawal = onQuizPath ? .52 * Math.sin(Math.PI * offerProgress) ** 2 : undefined;
+    const camera = scene.camera(cameraPosition, overview, withdrawal);
+    const sharedSpace = Math.max(camera.sharedSpace, turn * .38);
     const verticalShift = (1 - overview) * originToCenter * camera.depth / perspectiveDepth;
-    const target = scene.project(clamp(Math.round(position), 0, cards.length - 1), camera);
-    paintedFrame = { position, camera, verticalShift, targetDepth: target.depth };
+    const targetPosition = turningToOffer ? position + offerArcSteps : Math.round(cameraPosition);
+    const target = scene.project(targetPosition, camera);
     track.style.setProperty('--card-surface-opacity', String(.2 + sharedSpace * .24));
     space.paint(camera, sharedSpace, verticalShift, target.depth);
-    paintCards(camera, selectedIndex, position, verticalShift);
+    screen.style.setProperty('--intro-space-opacity', String(1 - turn * .62));
+    if (turningToOffer) paintOffer(target, verticalShift, offerProgress);
+    if (screen.dataset.view !== 'quiz') paintCards(camera, selectedIndex, position, verticalShift);
   }
 
-  function paintCards(camera, selectedIndex, position, verticalShift, departure = 0) {
+  function paintCards(camera, selectedIndex, position, verticalShift) {
     const cameraY = originToTrack + verticalShift;
-    const departureFade = 1 - smoothRange(.39, .74, departure);
-    const copyFade = 1 - smoothRange(.02, .27, departure);
+    const arrival = 1 - smoothRange(.2, .68, quizPosition);
     cards.forEach((card, index) => {
       const { x, y, z, yaw, depth } = scene.project(index, camera);
       const distance = Math.abs(index - position);
@@ -127,8 +112,7 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       const side = 1 - overview;
       const visibility = 1 - smoothRange(.55, 1.66, distance);
       const nearClip = clamp((depth / perspectiveDepth - .3) / .25, 0, 1);
-      const neighborFade = index === selectedIndex ? 1 : 1 - smoothRange(.025, .17, departure);
-      const opacity = (overview * .94 + side * visibility) * nearClip * departureFade * neighborFade;
+      const opacity = (overview * .94 + side * visibility) * nearClip * arrival;
       const blur = smoothRange(0, 1.7, distance) * 2 * side;
 
       card.style.setProperty('--card-x', `${x}px`);
@@ -136,7 +120,7 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       card.style.setProperty('--card-z', `${z}px`);
       card.style.setProperty('--card-yaw', `${yaw}deg`);
       card.style.setProperty('--card-opacity', String(opacity));
-      card.style.setProperty('--card-copy-opacity', String((overview * .76 + side * proximity) * copyFade));
+      card.style.setProperty('--card-copy-opacity', String((overview * .76 + side * proximity) * arrival));
       card.style.setProperty('--card-blur', `${blur}px`);
       card.style.setProperty('--card-art-blur', `${blur * 2}px`);
       card.style.setProperty('--card-art-opacity', String(.4 + .52 * (overview + side * proximity)));
@@ -146,29 +130,13 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
     });
   }
 
-  function prepareArtworkMosaics() {
-    if (reduceMotion.matches) return;
-    artworkStates.forEach((state) => {
-      if (state.image.complete && state.image.naturalWidth) drawArtworkMosaic(state);
-    });
-  }
-
-  function revealArtwork(index) {
-    const state = artworkStates[index];
-    if (reduceMotion.matches || revealedArtwork.has(index) || !state?.image.complete || !state.image.naturalWidth) return;
-    revealedArtwork.add(index);
-    revealArtworkMosaic(state);
-  }
-
   function render() {
     screen.dataset.step = String(activeIndex);
-    nextButton.textContent = activeIndex === ONBOARDING_CARDS.length - 1 ? 'Начать практику' : 'Дальше';
     cards.forEach((card, index) => {
       if (index === activeIndex) card.setAttribute('aria-labelledby', `onboarding-title-${index}`);
       else card.removeAttribute('aria-labelledby');
     });
     carousel?.repaint();
-    if (!screen.hidden && overview === 0) revealArtwork(activeIndex);
   }
 
   function stopEntry() {
@@ -219,7 +187,7 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   });
 
   nextButton.addEventListener('click', (event) => {
-    if (launching) return;
+    if (screen.hidden || quizFrame) return;
     if (overview > 0) {
       beginApproach();
       return;
@@ -229,119 +197,115 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
       carousel.moveBy(1, { deliberate: true });
       return;
     }
-    launching = true;
-    const initial = paintedFrame;
-    carousel.cancel();
-    stage.inert = true;
-    nextButton.disabled = true;
-    nextButton.setAttribute('aria-busy', 'true');
-
-    const launchAnimations = [];
-    let flight;
-    let launchTimer = 0;
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(launchTimer);
-      finishLaunch = undefined;
-      screen.hidden = true;
-      screen.classList.remove('is-transitioning');
-      screen.style.removeProperty('--departure-space-opacity');
-      screen.style.removeProperty('--departure-ui-opacity');
-      flight?.cleanup();
-      launchAnimations.forEach((animation) => animation.cancel());
-      artworkStates.forEach(clearArtworkMosaic);
-      onStartPractice();
-    };
-    finishLaunch = finish;
-
-    try {
-      if (!onPreparePractice() || typeof track.animate !== 'function') {
-        finish();
-        return;
-      }
-    } catch {
-      finish();
-      return;
-    }
-    screen.classList.add('is-transitioning');
-    const reduced = reduceMotion.matches;
-    const easing = getComputedStyle(document.documentElement).getPropertyValue('--dialogue-ease').trim() || 'cubic-bezier(.22, .85, .25, 1)';
-    const call = document.getElementById('call');
-    const presence = document.getElementById('presence');
-    const header = call?.querySelector('.call-header');
-    const animate = (element, keyframes, options) => {
-      if (!element?.animate) return;
-      launchAnimations.push(element.animate(keyframes, { fill: 'both', ...options }));
-    };
-
-    try {
-      const fade = [{ opacity: 0 }, { opacity: 1 }];
-      if (!reduced && initial) {
-        const bounds = stage.getBoundingClientRect();
-        flight = playPracticeFlight({
-          presence,
-          origin: { x: bounds.left + bounds.width / 2, y: bounds.top + stage.clientHeight * .46 },
-          perspective: perspectiveDepth,
-          initial,
-          onFrame(camera, { progress, shift, light, visibility, targetDepth }) {
-            paintCards(camera, activeIndex, initial.position, shift, progress);
-            space.paint(camera, light, shift, targetDepth);
-            screen.style.setProperty('--departure-space-opacity', String(visibility));
-            screen.style.setProperty('--departure-ui-opacity', String(1 - smoothRange(0, .15, progress)));
-          },
-          onLand: finish,
-        });
-      }
-      const duration = flight?.duration ?? 150;
-      animate(header, fade, { duration: 150, delay: duration - 150, easing });
-      if (!flight) {
-        animate(screen, [...fade].reverse(), { duration, easing });
-        animate(presence, fade, { duration, easing });
-        Promise.all(launchAnimations.map((animation) => animation.finished)).then(finish, finish);
-      }
-      launchTimer = window.setTimeout(finish, duration + 100);
-    } catch {
-      finish();
-    }
+    onComplete();
   });
 
   window.addEventListener('resize', () => {
     if (screen.hidden) return;
-    if (finishLaunch) {
-      finishLaunch();
-      return;
-    }
     measureScene();
-    carousel.repaint();
+    if (screen.hasAttribute('data-quiz-space')) paint();
+    else carousel.repaint();
   });
   render();
 
-  return {
-    hide() {
-      if (finishLaunch) {
-        finishLaunch();
-        return;
+  function paintOffer({ x, y, z, yaw }, verticalShift, progress) {
+    // The portrait occupies a point on the same arc as the cards and the particle field.
+    const centerY = y + originToTrack + verticalShift;
+    quizCard.style.transform = `translate3d(${x}px, ${centerY}px, ${z}px) rotateY(${yaw}deg)`;
+    quizCard.style.opacity = String(smoothRange(.27, .72, progress));
+    quizScreen.style.setProperty('--offer-copy-opacity', String(smoothRange(.59, .92, progress)));
+    quizScreen.style.setProperty('--offer-nav-opacity', String(smoothRange(.73, .97, progress)));
+    quizScreen.style.setProperty('--offer-controls-opacity', String(smoothRange(.67, .95, progress)));
+    screen.style.setProperty('--onboarding-footer-opacity', String(1 - smoothRange(.03, .24, progress)));
+  }
+
+  function travelQuiz(to, duration) {
+    const from = quizPosition;
+    if (reduceMotion.matches || !duration) {
+      quizPosition = to;
+      paint();
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const start = performance.now();
+      function frame(now) {
+        const t = clamp((now - start) / duration, 0, 1);
+        const ease = t ** 3 * (t * (6 * t - 15) + 10);
+        quizPosition = from + (to - from) * ease;
+        paint();
+        if (t < 1) quizFrame = requestAnimationFrame(frame);
+        else {
+          quizFrame = 0;
+          resolve();
+        }
       }
-      stopEntry();
-      carousel.cancel();
-      screen.hidden = true;
-      artworkStates.forEach(clearArtworkMosaic);
-    },
+      quizFrame = requestAnimationFrame(frame);
+    });
+  }
+
+  function clearOfferMotion() {
+    quizCard.removeAttribute('style');
+    for (const property of ['--offer-copy-opacity', '--offer-nav-opacity', '--offer-controls-opacity']) {
+      quizScreen.style.removeProperty(property);
+    }
+  }
+
+  async function turnToOffer(fromCards) {
+    stopEntry();
+    carousel.cancel();
+    screen.hidden = false;
+    screen.setAttribute('data-quiz-space', '');
+    screen.dataset.view = fromCards ? 'quiz-travel' : 'quiz';
+    stage.inert = true;
+    nextButton.inert = true;
+    overview = 0;
+    if (!fromCards) quizPosition = 1;
+    measureScene();
+    paint();
+    if (fromCards) {
+      await travelQuiz(1, offerTurnDuration);
+      screen.dataset.view = 'quiz';
+      clearOfferMotion();
+    }
+  }
+
+  async function returnFromOffer() {
+    screen.dataset.view = 'quiz-travel';
+    paint();
+    await travelQuiz(0, offerTurnDuration);
+    screen.removeAttribute('data-quiz-space');
+    screen.dataset.view = 'focus';
+    stage.inert = false;
+    nextButton.inert = false;
+    clearOfferMotion();
+    nextButton.focus({ preventScroll: true });
+  }
+
+  function hide() {
+    stopEntry();
+    cancelAnimationFrame(quizFrame);
+    quizFrame = 0;
+    quizPosition = 0;
+    stage.inert = false;
+    nextButton.inert = false;
+    screen.removeAttribute('data-quiz-space');
+    screen.style.removeProperty('--intro-space-opacity');
+    screen.style.removeProperty('--onboarding-footer-opacity');
+    carousel.cancel();
+    screen.hidden = true;
+  }
+
+  return {
+    hide,
+    turnToOffer,
+    returnFromOffer,
+    travelQuiz,
     show() {
       stopEntry();
-      screen.classList.remove('is-transitioning');
-      launching = false;
-      stage.inert = false;
-      nextButton.disabled = false;
-      nextButton.removeAttribute('aria-busy');
       overview = reduceMotion.matches ? 0 : 1;
       screen.dataset.view = overview === 1 ? 'overview' : 'focus';
       screen.hidden = false;
-      revealedArtwork.clear();
       measureScene();
-      prepareArtworkMosaics();
       carousel.reset(0);
       render();
       if (overview === 1) entryTimer = window.setTimeout(beginApproach, overviewHold);

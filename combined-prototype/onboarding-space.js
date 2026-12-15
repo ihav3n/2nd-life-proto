@@ -2,10 +2,10 @@ import { toCameraSpace } from './onboarding-camera.js';
 import { createOnboardingLight } from './onboarding-light.js';
 
 const palette = [
-  { dust: '#898b94', light: [232, 231, 230] },
-  { dust: '#a291ce', light: [181, 164, 246] },
-  { dust: '#71b3c9', light: [126, 212, 233] },
-  { dust: '#cb9c87', light: [248, 177, 134] },
+  { dust: '#8b8b8b', light: [231, 231, 231] },
+  { dust: '#9a9a9a', light: [181, 181, 181] },
+  { dust: '#a7a7a7', light: [205, 205, 205] },
+  { dust: '#aaaaaa', light: [192, 192, 192] },
 ];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -81,7 +81,7 @@ function makeFacet(tint) {
   const glass = context.createLinearGradient(12, 33, 36, 15);
   glass.addColorStop(0, 'transparent');
   glass.addColorStop(.46, `rgb(${color} / .55)`);
-  glass.addColorStop(.70, 'rgb(235 244 255 / .96)');
+  glass.addColorStop(.70, 'rgb(244 244 244 / .96)');
   glass.addColorStop(1, `rgb(${color} / .25)`);
   context.fillStyle = glass;
   context.beginPath();
@@ -101,9 +101,9 @@ function makeSoftGlint() {
   const context = canvas.getContext('2d');
   if (!context) return canvas;
   const blur = context.createRadialGradient(24, 24, 0, 24, 24, 24);
-  blur.addColorStop(0, 'rgb(236 225 255 / .8)');
-  blur.addColorStop(.28, 'rgb(199 175 245 / .32)');
-  blur.addColorStop(1, 'rgb(166 142 239 / 0)');
+  blur.addColorStop(0, 'rgb(232 232 232 / .8)');
+  blur.addColorStop(.28, 'rgb(192 192 192 / .32)');
+  blur.addColorStop(1, 'rgb(165 165 165 / 0)');
   context.fillStyle = blur;
   context.fillRect(0, 0, 48, 48);
   return canvas;

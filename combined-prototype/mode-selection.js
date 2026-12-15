@@ -1,26 +1,29 @@
 import { createCardCarousel } from './card-carousel.js';
-import { CAMERA_GLIDE_DURATION, createOnboardingScene } from './onboarding-camera.js';
+import { createOnboardingScene } from './onboarding-camera.js';
 import { mountModeEntity } from './src/ModeEntity.jsx';
 
 export const modes = [
   {
     id: 'profile', title: 'Профиль', action: 'Открыть профиль', description: 'Ваш портрет и прошлые разговоры',
-    size: 365, center: 372, pose: [-1.3, .15], colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
+    size: 365, center: 364, pose: [-1.3, .15], colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
     fallback: 'linear-gradient(135deg, #25262a 30%, #a4a8b0 56%, #2f3035 76%)',
   },
   {
     id: 'practice', title: 'Практика', action: 'Выбрать кейс', description: 'Тренажёр сложных разговоров',
-    size: 370, center: 372, pose: [-.8, .38], colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
+    size: 370, center: 364, pose: [-.8, .38], colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
     fallback: 'linear-gradient(137deg, #7b33d8 16%, #d92b92 42%, #fac65a 56%, #a01771 74%)',
   },
   {
     id: 'reflection', title: 'Рефлексия', action: 'Начать разговор', description: 'Разговор о том, что волнует',
-    size: 430, center: 397, pose: [.65, .55], colors: ['#222c94', '#4e62ed', '#bbdefd', '#29399f'],
+    size: 430, center: 389, pose: [.65, .55], colors: ['#222c94', '#4e62ed', '#bbdefd', '#29399f'],
     fallback: 'linear-gradient(135deg, #2534b7 28%, #a6ccff 51%, #303eb9 72%)',
   },
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
+export const tabTravelWidth = (tabs) => Math.max(120, tabs.clientWidth * .43);
+export const tabGlideDuration = 880;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const chooserGlideDuration = 1160;
 
 function makeSlide(mode) {
   const slide = document.createElement('article');
@@ -59,7 +62,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
 
   let selected = modeIndex('practice');
   let moving = false;
-  let entities = [];
+  let entitiesMounted = false;
   let scene;
 
   function measureScene() {
@@ -90,7 +93,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
       art.style.setProperty('--entity-z', `${z}px`);
       art.style.setProperty('--entity-turn', `${yaw}deg`);
       art.style.setProperty('--entity-scale', String(1 - near * .15));
-      art.style.setProperty('--entity-opacity', String(Math.max(0, 1 - near * .55 - Math.max(0, distance - 1) * .45)));
+      art.style.setProperty('--entity-opacity', String(Math.max(0, 1 - near * .55 - Math.max(0, distance - 1) * .9)));
       slide.style.setProperty('--copy-opacity', String(Math.max(0, 1 - distance * 2.15)));
       slide.style.setProperty('--copy-x', `${clamp(offset, -1, 1) * 24}px`);
     });
@@ -106,7 +109,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
     openTarget.setAttribute('aria-label', action);
     enter.setAttribute('aria-label', action);
     slides.forEach(({ slide }, item) => slide.setAttribute('aria-hidden', String(item !== index)));
-    entities.forEach((entity, item) => entity.paint(item !== index));
     onSelection(id);
   }
 
@@ -119,8 +121,9 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
     gestureSurfaces: [stage, tabs],
     keyboardTarget: screen,
     getCount: () => screen.hidden ? 0 : slides.length,
-    getWidth: () => Math.max(220, stage.clientWidth * .68),
-    glideDuration: CAMERA_GLIDE_DURATION,
+    getWidth: (surface) => surface === tabs ? tabTravelWidth(tabs) : Math.max(230, stage.clientWidth * .75),
+    getDragDuration: (surface) => surface === tabs ? tabGlideDuration : chooserGlideDuration,
+    glideDuration: chooserGlideDuration,
     paint,
     onChange: select,
     onMovingChange(value) {
@@ -132,13 +135,13 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
       const { left, width } = stage.getBoundingClientRect();
       const x = event.clientX - left;
       const edge = Math.max(44, width * .14);
-      if (x < edge && selected > 0) return selected - 1;
-      if (x > width - edge && selected < slides.length - 1) return selected + 1;
+      if (x < edge) return Math.max(0, selected - 1);
+      if (x > width - edge) return Math.min(slides.length - 1, selected + 1);
       return selected;
     },
     onTap(target) {
       const tab = target.closest('[data-space]');
-      if (tab) carousel.moveTo(modeIndex(tab.dataset.space));
+      if (tab) carousel.moveTo(modeIndex(tab.dataset.space), tabGlideDuration);
       if (openTarget.contains(target) || enter.contains(target)) open();
     },
     onSwipeUp(target) {
@@ -156,11 +159,16 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
   }).observe(stage);
 
   return {
-    selectMode(id) { carousel.moveTo(modeIndex(id)); },
+    selectMode(id) { carousel.moveTo(modeIndex(id), tabGlideDuration); },
     show(id, focus) {
       screen.hidden = false;
       measureScene();
-      entities = slides.map((slide) => mountModeEntity(slide.art, slide));
+      // Keep each material and its animation phase when the camera changes focus.
+      // Orb stops its render loop on its own while the chooser is hidden.
+      if (!entitiesMounted) {
+        slides.forEach((slide) => mountModeEntity(slide.art, slide).paint(false));
+        entitiesMounted = true;
+      }
       carousel.reset(modeIndex(id));
       select(carousel.getIndex());
       if (focus) openTarget.focus({ preventScroll: true });
@@ -169,8 +177,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
       if (screen.hidden) return;
       screen.hidden = true;
       carousel.cancel();
-      entities.forEach((entity) => entity.dispose());
-      entities = [];
     },
   };
 }

@@ -91,6 +91,26 @@
   text-align: right;
 }
 .profile-metrics > div { display: flex; flex-direction: column-reverse; }
+.profile-screen[data-no-portrait] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: max(68px, calc(env(safe-area-inset-top) + 44px)) 20px calc(var(--space-tab-bottom) + 60px);
+}
+.profile-screen[data-no-portrait] :is(.profile-heading, .profile-rule) { display: none; }
+.profile-screen[data-no-portrait] .profile-last { position: static; min-height: 44px; }
+.profile-empty {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+.profile-empty .quiz-offer-stage {
+  align-items: safe center;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.profile-empty .primary-button { flex: none; }
 .profile-metrics dt { margin-top: 4px; color: #c3c3c8; font: 400 12px/17px var(--speaker-font); }
 .profile-metrics dd { margin: 0; font: 400 23px/25px var(--space-heading); }
 .profile-metrics dd::before {
@@ -156,7 +176,7 @@
 @media (max-height: 680px) {
   .profile-heading h1 { font-size: 26px; line-height: 29px; }
   .profile-heading p { font-size: 12px; }
-  .profile-chart { top: 23%; width: min(70%, 38dvh); }
+  .profile-chart { top: 21%; width: min(70%, 34dvh); }
   .profile-metrics { top: 57%; gap: 4px 12px; }
   .profile-metrics dd { font-size: 18px; line-height: 19px; }
   .profile-metrics dt { margin-top: 0; font-size: 10px; line-height: 13px; }

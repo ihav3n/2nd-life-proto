@@ -13,12 +13,13 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ shell, onBack, onAmbientChange, getLastCase }) {
+export function mountReflectionChat({ shell, onBack, onPractice, onAmbientChange, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
   const header = document.getElementById('reflection-header');
   const title = document.getElementById('reflection-title');
   const transcript = document.getElementById('reflection-transcript');
   const actions = document.getElementById('reflection-actions');
+  const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
   const composer = document.getElementById('reflection-composer');
   const input = document.getElementById('reflection-input');
   const send = document.getElementById('reflection-send');
@@ -103,12 +104,19 @@ export function mountReflectionChat({ shell, onBack, onAmbientChange, getLastCas
     const reply = /трудно\s+отказать/i.test(draft) ? promptForBoundary : 'Что в этом для вас сейчас самое важное?';
     sendMessage(draft, reply);
   });
-  actions.querySelector('[data-reflection-action="vent"]').addEventListener('click', (event) => {
-    sendMessage(event.currentTarget.firstChild.textContent.trim(), 'Я слушаю. О чём хочется рассказать в первую очередь?');
-    title.focus({ preventScroll: true });
+  actions.querySelector('[data-reflection-action="vent"]').addEventListener('click', () => {
+    greeting.remove();
+    started = true;
+    transcript.append(makeMessage('uptou', 'Я слушаю. Расскажите, что случилось.'));
+    input.focus({ preventScroll: true });
+    paint();
   });
-  actions.querySelector('[data-reflection-action="practice"]').addEventListener('click', (event) => {
+  practiceAction.addEventListener('click', (event) => {
     const lastCase = getLastCase();
+    if (!lastCase) {
+      onPractice();
+      return;
+    }
     sendMessage(event.currentTarget.firstChild.textContent.trim(), `Последняя практика — «${lastCase.title}». К какому моменту разговора хочется вернуться?`);
     title.focus({ preventScroll: true });
   });
@@ -116,6 +124,7 @@ export function mountReflectionChat({ shell, onBack, onAmbientChange, getLastCas
   return {
     show(focus) {
       screen.hidden = false;
+      practiceAction.firstChild.textContent = getLastCase() ? 'Разобрать последнюю практику' : 'Перейти к практике';
       setAmbient(false, focus);
     },
     restore() { setAmbient(false, true); },

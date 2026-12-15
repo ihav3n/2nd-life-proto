@@ -132,7 +132,8 @@
   border-radius: 4px;
   background: transparent;
   color: #fff;
-  font: 400 16px/21px var(--space-heading);
+  font: 400 16px/21px var(--speaker-font);
+  text-transform: uppercase;
   text-align: left;
 }
 .reflection-actions button span { color: #e2e7fb; font-size: 18px; }
@@ -207,3 +208,7 @@
     transition: none;
   }
 }
+
+.mode-flight-field { z-index: 3; opacity: 0; }
+.reflection-screen.is-flight-target { z-index: 4; }
+.reflection-screen.is-flight-target .reflection-field { visibility: hidden; }
