@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from '../presets/color-drop-2.json';
 
@@ -17,11 +18,40 @@ function interpolate(from, to, progress) {
   };
 }
 
-export function createModeArtwork() {
+export const dialogueArtwork = { id: 'practice', colors: preset.palette };
+
+function SceneOrb({ model, dialogue, palette }) {
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
+  return <Orb size="100%" {...preset.settings} paletteLab={palette} lighting={preset.lighting}
+    rotation={preset.rotation} reactions={dialogue ? model : undefined}
+    clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
+}
+
+export function createModeArtwork(layer, model) {
   const poses = new WeakMap();
   const paletteLab = new Float32Array(12);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let material;
+  const material = document.createElement('span');
+  material.className = 'mode-material';
+  layer.append(material);
+  const root = createRoot(material);
+  let dialogue = false;
+  function paintOrb() {
+    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} />);
+  }
+  paintOrb();
+  const publishPresence = () => {
+    const state = model.getSnapshot();
+    material.dataset.presencePaused = String(state.paused);
+    material.dataset.presencePhase = state.phase;
+    material.dataset.targetEmotion = state.emotionId;
+  };
+  model.subscribe(publishPresence);
+  model.observeFrames(({ frame, time, emotion }) => {
+    material.dataset.frame = String(frame);
+    material.dataset.clock = time.toFixed(1);
+    material.dataset.emotion = emotion;
+  });
   let current;
   let target;
   let frame = 0;
@@ -60,16 +90,7 @@ export function createModeArtwork() {
     frame = 0;
   }
 
-  return function placeArtwork(anchor, mode, blend) {
-    if (!material) {
-      material = document.createElement('span');
-      material.className = 'mode-material';
-      material.setAttribute('aria-hidden', 'true');
-      createRoot(material).render(<Orb size="100%" {...preset.settings} paletteLab={paletteLab}
-        lighting={preset.lighting} rotation={preset.rotation} />);
-    }
-    if (material.parentElement !== anchor) anchor.append(material);
-
+  function setMode(mode, blend) {
     if (blend) {
       stop();
       const { to, progress } = blend;
@@ -94,6 +115,17 @@ export function createModeArtwork() {
         frame = requestAnimationFrame(tick);
       }
     }
-    return material;
+  }
+
+  return {
+    material,
+    setMode,
+    setDialogue(active) {
+      if (dialogue === active) return;
+      dialogue = active;
+      material.classList.toggle('dialogue-entity', active);
+      if (active) publishPresence();
+      paintOrb();
+    },
   };
 }

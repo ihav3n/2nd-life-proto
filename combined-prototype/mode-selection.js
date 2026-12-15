@@ -20,11 +20,11 @@ export const tabGlideDuration = 480;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const chooserGlideDuration = 480;
 
-export function paintModeArtwork(placeArtwork, anchor, position) {
+export function paintModeArtwork(paint, position) {
   const offset = clamp(position, 0, modes.length - 1);
   const from = Math.floor(offset);
   const to = Math.ceil(offset);
-  placeArtwork(anchor, modes[from], { to: modes[to], progress: offset - from });
+  paint(modes[from], { to: modes[to], progress: offset - from });
 }
 
 function makeSlide(mode) {
@@ -42,7 +42,7 @@ function makeSlide(mode) {
   return { ...mode, slide };
 }
 
-export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, placeArtwork }) {
+export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paintArtwork }) {
   const screen = document.getElementById('mode-selection');
   const stage = document.getElementById('mode-stage');
   const openTarget = document.getElementById('mode-open');
@@ -61,7 +61,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
   function paint(index, phase) {
     if (screen.hidden) return;
     const position = reducedMotion.matches ? index : index + phase;
-    paintModeArtwork(placeArtwork, art, position);
+    paintModeArtwork(paintArtwork, position);
     slides.forEach(({ slide }, item) => {
       const offset = item - position;
       slide.style.setProperty('--copy-opacity', String(Math.max(0, 1 - Math.abs(offset) * 2.15)));
@@ -136,14 +136,12 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
   return {
     selectMode,
     show(id, focus) {
-      screen.hidden = false;
       carousel.reset(modeIndex(id));
       select(carousel.getIndex());
       if (focus) openTarget.focus({ preventScroll: true });
     },
     hide() {
       if (screen.hidden) return;
-      screen.hidden = true;
       carousel.cancel();
     },
   };

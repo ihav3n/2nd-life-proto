@@ -143,15 +143,14 @@ export function mountOnboarding({ onComplete, onSkip }) {
   }
 
   return {
-    async turnToOffer(fromCards) {
-      screen.hidden = false;
-      screen.dataset.view = fromCards ? 'quiz-travel' : 'quiz';
+    async turnToOffer() {
+      screen.dataset.view = 'quiz-travel';
       stage.inert = true;
       nextButton.inert = true;
       skipButton.inert = true;
       measure();
       carousel.cancel();
-      if (fromCards) await slideOffer(1);
+      await slideOffer(1);
       screen.dataset.view = 'quiz';
       resetOfferStyles();
     },
@@ -166,8 +165,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
       resetOfferStyles();
       nextButton.focus({ preventScroll: true });
     },
-    hide() {
-      screen.hidden = true;
+    reset() {
       offerProgress = 0;
       stage.inert = false;
       nextButton.inert = false;
@@ -176,7 +174,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
     },
     show(step = 0) {
       screen.dataset.view = 'focus';
-      screen.hidden = false;
       offerProgress = 0;
       measure();
       carousel.reset(step);

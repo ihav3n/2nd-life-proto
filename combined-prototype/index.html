@@ -21,26 +21,29 @@
     <script type="module" src="/src/main.jsx"></script>
   </head>
   <body>
-    <section class="onboarding" id="onboarding" data-view="focus" aria-label="Знакомство с Uptou" hidden>
+    <main class="space-shell" id="space-shell" aria-label="Uptou" hidden>
+      <div class="reflection-field" aria-hidden="true"></div>
+      <div class="scene-art" id="scene-art" aria-hidden="true"></div>
+      <section class="onboarding space-view" id="onboarding" data-scene-panel="intro" data-view="focus" aria-label="Знакомство с Uptou" hidden>
       <button class="text-button onboarding-skip" id="onboarding-skip" type="button">Пропустить</button>
-      <main class="onboarding-stage">
+      <div class="onboarding-stage">
         <div class="onboarding-track" id="onboarding-track" role="region" aria-label="Карточки знакомства" aria-live="polite" tabindex="0"></div>
-      </main>
+      </div>
 
       <footer class="intro-footer onboarding-footer">
         <button class="primary-button" id="onboarding-next" type="button">Дальше</button>
       </footer>
-    </section>
+      </section>
 
-    <template id="profile-invitation-template">
+      <template id="profile-invitation-template">
       <div class="quiz-chart" aria-hidden="true"></div>
       <div class="onboarding-card-copy">
         <h1 tabindex="-1">Составьте свой профиль</h1>
         <p>Ответьте на вопросы о пяти ситуациях и получите свой портрет общения.</p>
       </div>
-    </template>
+      </template>
 
-    <main class="profile-quiz" id="profile-quiz" aria-label="Тест для профиля общения" hidden>
+      <section class="profile-quiz space-view" id="profile-quiz" data-scene-panel="quiz" aria-label="Тест для профиля общения" hidden>
       <section class="quiz-offer" id="quiz-offer" aria-labelledby="quiz-offer-title">
         <header class="quiz-offer-nav">
           <button class="icon-button" id="quiz-offer-back" type="button" aria-label="Назад к карточкам" hidden>
@@ -93,10 +96,8 @@
           <button class="primary-button" id="quiz-done" type="button">Понятно</button>
         </footer>
       </section>
-    </main>
-    <div class="space-shell" id="space-shell" hidden>
-      <div class="reflection-field" aria-hidden="true"></div>
-      <main class="mode-selection space-view" id="mode-selection" aria-label="Выбор режима" hidden>
+      </section>
+      <section class="mode-selection space-view" id="mode-selection" data-scene-panel="chooser" aria-label="Выбор режима" hidden>
         <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Смахните в сторону для выбора, вверх для входа">
           <div class="mode-slides" id="mode-slides"></div>
           <button class="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
@@ -106,9 +107,9 @@
         </div>
         <button class="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>Продолжить знакомство</button>
         <span class="sr-only" id="mode-announcement" aria-live="polite"></span>
-      </main>
+      </section>
 
-      <main class="home-screen space-view" id="home-screen" aria-label="Практика" hidden>
+      <section class="home-screen space-view" id="home-screen" data-scene-panel="practice" aria-label="Практика" hidden>
         <div class="practice-glow" id="practice-glow" aria-hidden="true"></div>
         <nav class="home-categories" aria-label="Категория практики">
           <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Отношения</button>
@@ -116,9 +117,9 @@
         </nav>
         <div class="case-carousel" id="case-carousel" role="region" aria-roledescription="карусель" aria-label="Кейсы. Листайте в стороны" tabindex="0"></div>
         <span class="sr-only" id="case-pagination" aria-live="polite"></span>
-      </main>
+      </section>
 
-      <main class="profile-screen space-view" id="profile-screen" aria-label="Профиль" hidden>
+      <section class="profile-screen space-view" id="profile-screen" data-scene-panel="profile" aria-label="Профиль" hidden>
         <header class="profile-heading">
           <h1 id="profile-title" tabindex="-1">Саша</h1>
           <p id="profile-pronouns" hidden></p>
@@ -147,9 +148,9 @@
           <strong id="profile-last-title"></strong>
           <svg width="23" height="20" viewBox="0 0 23 20" fill="none" aria-hidden="true"><path d="M2 10h17m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-      </main>
+      </section>
 
-      <main class="profile-editor space-view" id="profile-editor" aria-labelledby="profile-editor-title" hidden>
+      <section class="profile-editor space-view" id="profile-editor" data-scene-panel="profile-edit" aria-labelledby="profile-editor-title" hidden>
         <header class="space-conversation-header">
           <button class="space-back" id="profile-editor-back" type="button" aria-label="Назад в профиль">
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true"><path d="M18 8H3m5-5L3 8l5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -168,9 +169,9 @@
           </fieldset>
           <button class="primary-button" type="submit">Сохранить</button>
         </form>
-      </main>
+      </section>
 
-      <main class="reflection-screen space-view" id="reflection-screen" aria-labelledby="reflection-title" hidden>
+      <section class="reflection-screen space-view" id="reflection-screen" data-scene-panel="reflection" aria-labelledby="reflection-title" hidden>
         <div class="reflection-entity" id="reflection-entity" aria-hidden="true"></div>
         <header class="space-conversation-header reflection-header" id="reflection-header">
           <button class="space-back" id="reflection-back" type="button" aria-label="К выбору режима">
@@ -191,7 +192,7 @@
           <button class="primary-button" id="reflection-send" type="submit" disabled>Ответить</button>
         </form>
         <button class="reflection-background" id="reflection-background" type="button" aria-label="Свернуть разговор"></button>
-      </main>
+      </section>
 
       <nav class="space-tabs" id="space-tabs" aria-label="Разделы">
         <button type="button" data-space="profile"><span>Профиль</span></button>
@@ -199,9 +200,8 @@
         <button type="button" data-space="reflection"><span>Рефлексия</span></button>
       </nav>
       <div class="mode-device-indicator" aria-hidden="true"></div>
-    </div>
 
-    <div class="call" id="call" data-phase="idle" data-paused="true" hidden>
+      <div class="call space-view" id="call" data-scene-panel="case" data-phase="idle" data-paused="true" hidden>
       <div id="ai-response-beam-root" aria-hidden="true"></div>
       <header class="call-header">
         <button class="icon-button" id="pause-button" type="button" aria-label="Приостановить разговор">
@@ -216,7 +216,7 @@
         </button>
       </header>
 
-      <main class="conversation" id="conversation" aria-label="Разговор с мамой">
+      <div class="conversation" id="conversation" aria-label="Разговор с мамой">
         <div id="presence" class="presence" aria-hidden="true"></div>
         <div class="utterance" id="utterance">
           <p id="mother-line" aria-live="polite" aria-atomic="true"></p>
@@ -229,7 +229,7 @@
           </div>
         </form>
         <div class="sent-clip" id="sent-clip" hidden><p class="sent-line" id="sent-line"></p></div>
-      </main>
+      </div>
 
       <footer class="call-footer">
         <button class="primary-button" id="send-button" type="submit" form="reply-form" hidden>Ответить</button>
@@ -240,9 +240,10 @@
           <img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" />
         </button>
       </div>
-    </div>
+      </div>
 
-    <section class="review" id="review" hidden aria-labelledby="review-title">
+      <section class="review space-view" id="review" data-scene-panel="review" hidden aria-labelledby="review-title">
+      <div class="review-art" id="review-art" aria-hidden="true"></div>
       <p class="eyebrow">Разговор завершён</p>
       <div class="review-content">
         <h1 id="review-title" tabindex="-1"></h1>
@@ -256,9 +257,9 @@
         <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
         <button class="text-button" id="back-to-home-button" type="button">К выбору режима</button>
       </div>
-    </section>
+      </section>
 
-    <dialog class="hint-dialog" id="hint-dialog" aria-labelledby="hint-heading" aria-describedby="helper-intro">
+      <dialog class="hint-dialog" id="hint-dialog" aria-labelledby="hint-heading" aria-describedby="helper-intro">
       <div class="dialog-layout">
         <header class="dialog-header">
           <button class="icon-button" id="close-hint-button" type="button" aria-label="Закрыть подсказку">
@@ -289,16 +290,17 @@
           <button class="primary-button" id="continue-button" type="button">Вернуться к разговору</button>
         </footer>
       </div>
-    </dialog>
+      </dialog>
 
-    <dialog class="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
+      <dialog class="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
       <div class="pause-content">
         <h1 id="pause-title">Разговор на паузе</h1>
         <button class="primary-button" id="resume-button" type="button">Продолжить</button>
         <button class="text-button" id="reset-button" type="button">Начать заново</button>
         <button class="text-button" id="pause-home-button" type="button">К выбору режима</button>
       </div>
-    </dialog>
+      </dialog>
+    </main>
     <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>
   </body>
 </html>

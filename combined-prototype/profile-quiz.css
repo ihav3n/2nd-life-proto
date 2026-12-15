@@ -1,12 +1,9 @@
 .profile-quiz {
-  position: fixed;
   z-index: 3;
   inset: 0;
   overflow: hidden;
   color: var(--text);
-  background: linear-gradient(180deg, rgb(0 0 0 / 38%), transparent 48%);
 }
-.profile-quiz[data-panel='offer'], .profile-quiz[data-leaving] { background: transparent; }
 .profile-quiz h1:focus, .profile-empty h1:focus { outline: none; }
 .quiz-offer, .quiz-questions, .quiz-result {
   position: absolute;

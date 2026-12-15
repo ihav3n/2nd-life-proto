@@ -32,7 +32,6 @@
   transform: translate(-50%, -50%) scale(2.55);
   opacity: .52;
   pointer-events: none;
-  transition: opacity 240ms var(--dialogue-ease);
 }
 .reflection-screen:is([data-state='messages'], [data-state='typing']) .reflection-entity { opacity: .33; }
 .reflection-screen[data-state='ambient'] .reflection-entity { opacity: .88; }

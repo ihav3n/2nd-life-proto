@@ -6,14 +6,13 @@ import { loadOnboardingProgress, saveOnboardingProgress } from './onboarding-dat
 import { INTRO_CASE_ID } from './home-data.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
-import { revealSpaceElements } from './mode-flight.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
 const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview');
 const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
 const elements = {
-  onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
+  call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
   form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
   caret: document.querySelector('.caret'), send: $('send-button'),
   sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
@@ -39,6 +38,9 @@ let hintCloseTimer = null;
 let hintClosing = false;
 let hintOpenFrame = null;
 let dialogue = scenario;
+let spaces;
+let quiz;
+let onboardingController;
 let quizReturn = 'chooser';
 let quizFromOnboarding = false;
 const savedPortrait = loadPortrait();
@@ -134,6 +136,7 @@ function render() {
 }
 
 function layoutConversation() {
+  if (elements.call.hidden) return;
   const stageHeight = elements.conversation.clientHeight;
   const motherHeight = elements.mother.offsetHeight;
   const keyboardHeight = elements.keyboard.offsetHeight;
@@ -157,6 +160,7 @@ function layoutConversation() {
   elements.call.style.setProperty('--mother-lift', `${contextTop + motherHeight * contextScale / 2 - speakerCenter}px`);
   elements.call.style.setProperty('--reply-top', `${contextTop + motherHeight * contextScale + gap}px`);
   elements.call.style.setProperty('--reply-bottom', `${replyBottom}px`);
+  spaces.layoutArtwork();
   if (phase === 'user') {
     fitReply();
     sizeReply();
@@ -514,8 +518,6 @@ function closeConversation() {
   frozenSceneAnimations = [];
   elements.call.dataset.paused = 'true';
   elements.call.dataset.assistance = 'false';
-  elements.call.hidden = true;
-  elements.review.hidden = true;
   dialogue = scenario;
   index = 0;
   actorEmotion = 'Neutral';
@@ -530,7 +532,6 @@ function showHome() {
     spaces.show('practice');
     return;
   }
-  closeConversation();
   spaces.show();
 }
 
@@ -552,11 +553,6 @@ function restart() {
   const backLabel = dialogue === scenario ? 'К выбору режима' : 'К списку кейсов';
   $('pause-home-button').textContent = backLabel;
   $('back-to-home-button').textContent = backLabel;
-  elements.review.hidden = true;
-  elements.call.hidden = false;
-  elements.call.inert = false;
-  elements.call.removeAttribute('aria-hidden');
-  window.scrollTo(0, 0);
   beginTurn();
   requestAnimationFrame(layoutConversation);
 }
@@ -581,13 +577,20 @@ function openCatalogCase(item, focus) {
 async function startQuiz(returnTo = 'chooser', fromCards = false) {
   quizReturn = returnTo;
   quizFromOnboarding = fromCards;
-  spaces.hide();
+  spaces.show('quiz', { background: fromCards ? 'intro' : undefined });
   quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
-  await onboardingController.turnToOffer(fromCards);
-  if (fromCards) quiz.finishArrival();
+  if (fromCards) {
+    await onboardingController.turnToOffer();
+    spaces.clearBackdrop('quiz');
+    quiz.finishArrival();
+  }
 }
 $('reset-button').addEventListener('click', restart);
-$('restart-button').addEventListener('click', restart);
+$('restart-button').addEventListener('click', () => {
+  spaces.show('case');
+  restart();
+  $('pause-button').focus({ preventScroll: true });
+});
 $('back-to-home-button').addEventListener('click', showHome);
 $('pause-home-button').addEventListener('click', showHome);
 
@@ -601,13 +604,10 @@ elements.reviewButton.addEventListener('click', () => {
     return paragraph;
   }));
   $('review-takeaway').textContent = takeaway;
-  elements.call.hidden = true;
-  elements.review.hidden = false;
-  revealSpaceElements(elements.review.querySelectorAll('.eyebrow, .review-content, .review-actions'));
   phase = 'review';
+  spaces.show('review');
   publishState();
   heading.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
 });
 
 elements.input.addEventListener('keydown', (event) => {
@@ -621,57 +621,61 @@ new ResizeObserver(sizeReply).observe(elements.inputWrapper);
 new ResizeObserver(layoutConversation).observe(elements.keyboard);
 elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
 document.fonts.addEventListener('loadingdone', layoutConversation);
-const spaces = mountSpaces({
-  casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
-  onStartQuiz: () => startQuiz('profile'),
-  onResumeIntro() {
-    spaces.hide();
-    onboardingController.show(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0);
-    $('onboarding-next').focus({ preventScroll: true });
-  },
-});
-const quiz = mountProfileQuiz({
-  onReturnToCards: () => onboardingController.returnFromOffer(),
-  onFinish(portrait, panel) {
-    if (quizFromOnboarding) updateOnboardingProgress('complete');
-    if (portrait) {
-      savePortrait(portrait);
-      spaces.setPortrait(portrait);
-    }
-    const sourceArtwork = panel?.querySelector('.quiz-chart > svg');
-    onboardingController.hide();
-    spaces.show(quizReturn, { focus: false, sourceArtwork });
-  },
-  onExit() {
-    if (quizReturn === 'profile') spaces.focusProfile();
-    else $('mode-open').focus({ preventScroll: true });
-  },
-});
-spaces.setPortrait(savedPortrait);
-spaces.setIntroProgress(onboardingProgress?.status);
-const onboardingController = mountOnboarding({
-  onComplete: () => startQuiz('chooser', true),
-  onSkip(step) {
-    if (onboardingProgress?.status !== 'complete') updateOnboardingProgress('skipped', step);
-    onboardingController.hide();
-    spaces.show();
-  },
-});
-if (homePreview) {
-  onboardingController.hide();
-  elements.onboarding.hidden = true;
-  elements.call.hidden = true;
-  elements.review.hidden = true;
-  const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
-  spaces.show(destination, { focus: false });
-} else if (preview === 'quiz') {
-  startQuiz();
-} else if (preview === 'first-practice') {
-  restart();
-} else if (onboardingProgress) {
-  spaces.show(undefined, { focus: false });
-} else {
-  onboardingController.show();
+export function mountApp(model) {
+  spaces = mountSpaces({
+    model, casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
+    onStartQuiz: () => startQuiz('profile'),
+    onResumeIntro() {
+      spaces.show('intro');
+      onboardingController.show(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0);
+      $('onboarding-next').focus({ preventScroll: true });
+    },
+  });
+  quiz = mountProfileQuiz({
+    async onReturnToCards() {
+      spaces.show('intro', { background: 'quiz' });
+      await onboardingController.returnFromOffer();
+      spaces.clearBackdrop('intro');
+    },
+    onFinish(portrait, panel) {
+      if (quizFromOnboarding) updateOnboardingProgress('complete');
+      if (portrait) {
+        savePortrait(portrait);
+        spaces.setPortrait(portrait);
+      }
+      const sourceArtwork = panel?.querySelector('.quiz-chart > svg');
+      onboardingController.reset();
+      spaces.show(quizReturn, { focus: false, sourceArtwork });
+    },
+    onExit() {
+      if (quizReturn === 'profile') spaces.focusProfile();
+      else $('mode-open').focus({ preventScroll: true });
+    },
+  });
+  spaces.setPortrait(savedPortrait);
+  spaces.setIntroProgress(onboardingProgress?.status);
+  onboardingController = mountOnboarding({
+    onComplete: () => startQuiz('chooser', true),
+    onSkip(step) {
+      if (onboardingProgress?.status !== 'complete') updateOnboardingProgress('skipped', step);
+      onboardingController.reset();
+      spaces.show();
+    },
+  });
+  if (homePreview) {
+    const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
+    spaces.show(destination, { focus: false });
+  } else if (preview === 'quiz') {
+    startQuiz();
+  } else if (preview === 'first-practice') {
+    spaces.show('case');
+    restart();
+  } else if (onboardingProgress) {
+    spaces.show(undefined, { focus: false });
+  } else {
+    spaces.show('intro');
+    onboardingController.show();
+  }
+  publishState();
+  document.fonts.ready.then(layoutConversation);
 }
-publishState();
-document.fonts.ready.then(layoutConversation);

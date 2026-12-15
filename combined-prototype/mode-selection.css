@@ -3,13 +3,13 @@
   position: relative;
   width: min(100%, 440px);
   height: 100dvh;
-  min-height: 560px;
   margin-inline: auto;
   overflow: hidden;
   background: #000;
+  isolation: isolate;
   color: #fff;
 }
-.space-view { position: absolute; inset: 0; }
+.space-view { position: absolute; z-index: 2; inset: 0; }
 .space-view h1, .space-view h2 { font-family: var(--space-heading); font-weight: 400; }
 
 .mode-stage, .mode-slides {
@@ -33,24 +33,20 @@
   transform: translate(-50%, -50%);
 }
 
-.mode-portrait-bridge {
+.scene-art { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.mode-material, .mode-portrait-bridge {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: min(92%, 380px);
+  aspect-ratio: 1;
+  transform-origin: center;
 }
+.mode-material, .mode-portrait-bridge:empty { opacity: 0; }
+.scene-art > .mode-portrait-bridge { opacity: 0; }
+.mode-portrait-bridge { display: grid; place-items: center; }
 .mode-portrait-bridge svg { width: 100%; overflow: visible; }
 .profile-chart > svg { transform-origin: center; }
-
-.mode-material {
-  position: absolute;
-  inset: 0;
-  display: block;
-  pointer-events: none;
-  transform-origin: center;
-  opacity: var(--mode-preview, 1);
-}
 .mode-material canvas, .mode-material::before {
   display: block;
   transform: var(--orb-shape);

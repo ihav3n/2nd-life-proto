@@ -1,5 +1,4 @@
 .onboarding, .profile-quiz {
-  --intro-width: 440px;
   --intro-gutter: 20px;
   --intro-top: max(var(--intro-gutter), env(safe-area-inset-top));
   --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
@@ -7,17 +6,12 @@
   --intro-card-height: min(calc(100% - 56px), 700px);
   --intro-perspective: 760px;
   --intro-perspective-origin: 50% 50%;
-  width: min(100%, var(--intro-width));
-  height: 100dvh;
-  margin-inline: auto;
 }
 .onboarding {
-  position: relative;
   display: flex;
   flex-direction: column;
   padding-block: var(--intro-top) var(--intro-bottom);
   overflow: hidden;
-  background: #000;
   color: var(--text);
   transform-style: preserve-3d;
 }
@@ -128,7 +122,6 @@
 }
 .onboarding[data-view='quiz'],
 .onboarding[data-view='quiz-travel'] {
-  position: fixed;
   z-index: 2;
   inset: 0;
   pointer-events: none;

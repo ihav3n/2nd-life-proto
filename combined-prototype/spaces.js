@@ -4,8 +4,9 @@ import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth 
 import { makeProfileChart, profileMetricColor } from './profile-chart.js';
 import { mountProfileInvitation } from './profile-quiz.js';
 import { mountReflectionChat } from './reflection-chat.js';
-import { playModeTravel, revealSpaceElements } from './mode-flight.js';
-import { createModeArtwork } from './src/ModeEntity.jsx';
+import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
+import { createModeArtwork, dialogueArtwork } from './src/ModeEntity.jsx';
+import { createScene } from './scene.js';
 
 const profileHeatMode = {
   ...modes[modeIndex('profile')],
@@ -14,13 +15,13 @@ const profileHeatMode = {
 
 const byId = (id) => document.getElementById(id);
 
-export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
+export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
   const shell = byId('space-shell');
   const profile = byId('profile-screen');
   const resumeIntro = byId('mode-resume-intro');
   const practiceScreen = byId('home-screen');
   const reflectionScreen = byId('reflection-screen');
-  const profileEditor = byId('profile-editor');
+  const scene = createScene(shell);
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
   const profileName = byId('profile-title');
@@ -32,19 +33,18 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
-  const practiceMode = modes[modeIndex('practice')];
   const practiceAnchor = byId('practice-glow');
   const reflectionAnchor = byId('reflection-entity');
   const caseAnchor = byId('presence');
-  const placeArtwork = createModeArtwork();
+  const layer = byId('scene-art');
+  const artwork = createModeArtwork(layer, model);
+  const stage = createArtworkStage(layer, artwork.material);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const viewport = window.visualViewport;
-  let view;
   let selectedMode = 'practice';
   let lastCase;
-  let modeTravel;
   let portraitPreview;
-  let sectionArtwork;
+  let sectionPreview = false;
   let arrival = [];
 
   function focusProfile() {
@@ -60,7 +60,9 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
       'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
       reflection: ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-reply'],
       case: ['.call-header', '.utterance'],
+      review: ['.eyebrow', '.review-content', '.review-actions'],
     }[destination];
+    if (!selectors) return;
     const panel = destination === 'case' ? casePanel : shell;
     arrival.forEach((animation) => animation.cancel());
     arrival = revealSpaceElements(selectors.map((selector) =>
@@ -88,8 +90,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
       if (active) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
       const label = button.textContent.trim();
-      const action = view === 'reflection' ? 'Вернуться к разговору' : 'К выбору режима';
-      button.setAttribute('aria-label', active && view !== 'chooser' ? `${label}. ${action}` : label);
+      const action = scene.current === 'reflection' ? 'Вернуться к разговору' : 'К выбору режима';
+      button.setAttribute('aria-label', active && scene.current !== 'chooser' ? `${label}. ${action}` : label);
     });
   }
 
@@ -97,32 +99,24 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
     if (!portraitPreview) return;
     portraitPreview.removeAttribute('data-mode-preview');
     portraitPreview.style.removeProperty('--mode-preview');
-    const material = portraitPreview.querySelector('.mode-material');
-    if (material) artworkAnchor('chooser').append(material);
     portraitPreview = undefined;
   }
 
-  function clearView() {
-    sectionArtwork = undefined;
+  function render(destination, { focus = true, item, caseId, background }) {
+    const from = scene.current;
+    sectionPreview = false;
     clearPortraitPreview();
-    if (view === 'case') closeCase();
-    chooser.hide();
-    practice.hide();
-    reflection.hide();
-    profile.hidden = true;
-    profileEditor.hidden = true;
+    if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
+    if (from === 'chooser') chooser.hide();
+    if (from === 'practice') practice.hide();
+    if (from === 'reflection') reflection.hide();
+    scene.show(destination, background);
     resizeProfileEditor();
-  }
-
-  function render(destination, { focus = true, item, caseId }) {
-    clearView();
-    view = destination;
-    shell.dataset.view = destination;
-    shell.hidden = destination === 'case';
-    tabs.hidden = ['case', 'profile-edit'].includes(destination);
+    tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
+    artwork.setDialogue(destination === 'case' || destination === 'review');
 
     if (destination === 'case') {
-      openCase(item, focus);
+      if (item) openCase(item, focus);
       return;
     }
     if (destination === 'chooser') {
@@ -134,13 +128,11 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
 
     if (destination === 'practice') practice.show(focus, caseId);
     if (destination === 'profile') {
-      profile.hidden = false;
       profileLast.hidden = !lastCase;
       byId('profile-last-title').textContent = lastCase?.title ?? '';
       if (focus) focusProfile();
     }
     if (destination === 'profile-edit') {
-      profileEditor.hidden = false;
       profileNameInput.value = profileName.textContent;
       profileForm.elements.pronouns.value = profilePronouns.textContent;
       if (focus) byId('profile-editor-title').focus({ preventScroll: true });
@@ -150,100 +142,65 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
 
   function resizeProfileEditor() {
     const editingName = document.activeElement === profileNameInput || shell.hasAttribute('data-profile-keyboard');
-    const keyboard = !profileEditor.hidden && editingName && viewport
+    const keyboard = scene.current === 'profile-edit' && editingName && viewport
       && viewport.scale < 1.1 && innerHeight - viewport.height > 90;
     shell.toggleAttribute('data-profile-keyboard', Boolean(keyboard));
     if (keyboard) shell.style.setProperty('--profile-viewport-height', `${Math.round(viewport.height)}px`);
     else shell.style.removeProperty('--profile-viewport-height');
   }
 
-  function interruptTravel() {
-    modeTravel?.cancel();
-    modeTravel = undefined;
-    sectionWheel.cancel();
-    arrival.forEach((animation) => animation.cancel());
-    arrival = [];
-    shell.inert = false;
-  }
-
-  function artworkAnchor(view) {
-    if (view === 'chooser') return shell.querySelector('.mode-art');
-    if (view === 'practice') return practiceAnchor;
-    if (view === 'reflection') return reflectionAnchor;
-    if (view === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
-    if (view === 'case') return caseAnchor;
+  function artworkAnchor(name) {
+    if (name === 'chooser') return shell.querySelector('.mode-art');
+    if (name === 'practice') return practiceAnchor;
+    if (name === 'reflection') return reflectionAnchor;
+    if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
+    if (name === 'case') return caseAnchor;
+    if (name === 'review') return byId('review-art');
     return null;
   }
 
-  function modeRoute(from, to) {
-    const source = artworkAnchor(from);
-    if (!source || !artworkAnchor(to) || from === to) return null;
-    const modeId = to === 'chooser' ? selectedMode : to === 'case' ? 'practice' : to;
-    const mode = to === 'profile' ? profileHeatMode : modes[modeIndex(modeId)];
-    return mode ? { source, mode } : null;
-  }
-
-  function travelWithArtwork({ mode }, from, sourceOpacity, destination, options) {
-    if (!from?.width) return false;
-    render(destination, options);
-    const target = artworkAnchor(destination);
-    const movingPortrait = destination === 'profile' && options.sourceArtwork;
-    if (movingPortrait) target.replaceChildren(movingPortrait);
-    const material = movingPortrait || placeArtwork(target, mode);
-    const destinationArt = destination === 'case' ? target.querySelector('.dialogue-entity')
-      : destination === 'profile' && !movingPortrait ? target.querySelector('svg') : null;
-    const restore = () => {
-      if (destinationArt && material.parentElement === target) artworkAnchor('chooser').append(material);
-    };
-    const travel = playModeTravel({
-      material, from, to: target, sourceOpacity, targetOpacity: getComputedStyle(target).opacity, destinationArt,
-      sourceArtwork: movingPortrait ? undefined : options.sourceArtwork,
-      immersion: destination === 'reflection',
-      heatmap: destination === 'profile',
-      onFinish() {
-        restore();
-        modeTravel = undefined;
-      },
-    });
-    if (travel) {
-      modeTravel = {
-        cancel() {
-          travel.cancel();
-          restore();
-        },
-      };
-      revealView(destination, {
-        delay: destination === 'reflection' ? 200 : 130,
-        duration: 230, stagger: 26, distance: 0, anchor: target,
-      });
-    } else {
-      restore();
-    }
-    return true;
-  }
-
   function show(destination = 'chooser', options = {}) {
-    const from = view;
-    const source = options.sourceArtwork;
-    const route = reducedMotion.matches ? null : source
-      ? { source, mode: modes[modeIndex(selectedMode)] }
-      : modeRoute(from, destination);
-    // Retarget from the live artwork, including its current on-screen position mid-flight.
-    const sourceMaterial = route?.source?.querySelector('.mode-material') ?? route?.source;
-    const origin = sourceMaterial?.getBoundingClientRect();
-    const originOpacity = route?.source ? getComputedStyle(route.source).opacity : undefined;
-    interruptTravel();
-    if (from === destination && !options.caseId && !source) return;
-    if (route && travelWithArtwork(route, origin, originOpacity, destination, options)) return;
+    const previous = scene.current;
+    if (previous === destination && !options.caseId && !options.item && !options.reset) return;
+
+    const sourceArtwork = options.sourceArtwork ||
+      (previous === 'profile' && !portraitPreview && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('svg') : null);
+    const origin = stage.capture(sourceArtwork);
+    arrival.forEach((animation) => animation.cancel());
+    arrival = [];
+    sectionWheel.cancel();
     render(destination, options);
+
+    const anchor = artworkAnchor(destination);
+    const destinationArt = destination === 'profile' ? anchor.querySelector('svg') : null;
+    if (destinationArt && options.sourceArtwork) {
+      // The result itself slides into its spot in the profile.
+      anchor.replaceChildren(options.sourceArtwork);
+      stage.show(null, { animate: false });
+      stage.moveArtwork(options.sourceArtwork, origin, anchor);
+    } else {
+      const modeId = destination === 'chooser' ? selectedMode : destination;
+      if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
+      else if (destination === 'profile') artwork.setMode(profileHeatMode);
+      else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
+      stage.show(anchor, {
+        from: origin,
+        sourceArtwork: destinationArt || !anchor ? null : sourceArtwork,
+        destinationArt,
+        immersion: destination === 'reflection',
+        animate: Boolean(previous || sourceArtwork),
+      });
+    }
+    if (anchor && previous) {
+      revealView(destination, { delay: destination === 'reflection' ? 135 : 90, duration: 205, stagger: 18, distance: 0, anchor });
+    }
   }
 
-  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, placeArtwork });
-  const practice = mountHome({ practiceMode, placeArtwork, onStartCase: (item) => show('case', { item }) });
+  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode });
+  const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     shell,
-    mode: modes[modeIndex('reflection')],
-    placeArtwork,
+    onArtworkLayout: () => stage.sync(true),
     onBack: () => show('chooser'),
     onPractice: () => show('practice'),
     getLastCase: () => lastCase,
@@ -272,14 +229,14 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
   profileLast.addEventListener('click', () => { if (lastCase) show('practice', { caseId: lastCase.id }); });
 
   function activateTab(space) {
-    if (view === 'chooser') {
+    if (scene.current === 'chooser') {
       chooser.selectMode(space);
     }
-    else if (view === 'reflection' && space === selectedMode) reflection.restore();
+    else if (scene.current === 'reflection' && space === selectedMode) reflection.restore();
     else show(space === selectedMode ? 'chooser' : space);
   }
 
-  const sectionWheelVisible = () => view !== 'chooser' && !tabs.hidden && !shell.hidden && !shell.inert;
+  const sectionWheelVisible = () => scene.current !== 'chooser' && !tabs.hidden && !shell.hidden && !shell.inert;
   const sectionWheel = createCardCarousel({
     stage: tabs,
     keyboardTarget: null,
@@ -290,24 +247,24 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
       const position = index + phase;
       paintTabs(position);
       if (reducedMotion.matches) return;
-      const anchor = artworkAnchor(view);
+      const anchor = artworkAnchor(scene.current);
       if (!anchor) return;
       const distance = Math.abs(position - modeIndex(selectedMode));
       if (distance === 0) {
-        if (sectionArtwork === anchor && view !== 'profile') {
-          paintModeArtwork(placeArtwork, anchor, position);
-        }
-        sectionArtwork = undefined;
+        if (sectionPreview && scene.current !== 'profile') paintModeArtwork(artwork.setMode, position);
+        sectionPreview = false;
+        if (portraitPreview) stage.show(null, { animate: false });
         clearPortraitPreview();
         return;
       }
-      sectionArtwork = anchor;
-      if (view === 'profile') {
+      sectionPreview = true;
+      if (scene.current === 'profile') {
         portraitPreview = anchor;
         anchor.setAttribute('data-mode-preview', '');
         anchor.style.setProperty('--mode-preview', String(Math.min(1, distance * 2.8)));
+        stage.show(anchor, { animate: false });
       }
-      paintModeArtwork(placeArtwork, anchor, position);
+      paintModeArtwork(artwork.setMode, position);
     },
     onMovingChange(moving) {
       tabs.classList.toggle('is-turning', moving);
@@ -341,8 +298,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
 
   return {
     show,
-    revealView,
     focusProfile,
+    layoutArtwork: () => stage.sync(true),
     setIntroProgress(status) {
       resumeIntro.hidden = !status;
       resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с Uptou';
@@ -366,11 +323,6 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
     recordCase(item) {
       lastCase = { id: item.id, title: item.title.replace('\n', ' ') };
     },
-    hide() {
-      interruptTravel();
-      clearView();
-      view = undefined;
-      shell.hidden = true;
-    },
+    clearBackdrop: scene.clearBackdrop,
   };
 }

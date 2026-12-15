@@ -8,61 +8,151 @@ export function revealSpaceElements(elements, { delay = 0, duration = 320, stagg
   ));
 }
 
-export function playModeTravel({ material, from, to, targetOpacity, sourceOpacity, destinationArt, sourceArtwork, immersion, heatmap, onFinish }) {
-  const bounds = to.getBoundingClientRect();
-  if (!from.width || !bounds.width || !material?.animate) return null;
-  const viewScale = bounds.width / to.offsetWidth;
-  const x = (from.left + from.width / 2 - (bounds.left + bounds.width / 2)) / viewScale;
-  const y = (from.top + from.height / 2 - (bounds.top + bounds.height / 2)) / viewScale;
-  const scale = from.width / bounds.width;
-  const duration = immersion ? 540 : 460;
-  const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
-    : getComputedStyle(to).getPropertyValue('--dialogue-ease').trim();
-  const frames = [
-    { transform: `translate(${x}px, ${y}px) scale(${scale})` },
-    { transform: 'none' },
-  ];
-  const movement = material.animate(frames, { duration, easing, fill: 'both' });
+export function createArtworkStage(layer, material) {
+  const bridge = document.createElement('span');
+  bridge.className = 'mode-portrait-bridge';
+  layer.append(bridge);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let motion;
+  let anchor;
+  let showingOrb = false;
+  material.hidden = true;
 
-  const opacity = to.animate([
-    { opacity: sourceOpacity }, { opacity: targetOpacity },
-  ], { duration, easing, fill: 'both' });
-  const animations = [movement, opacity];
-  if (destinationArt) {
-    const delay = duration * (heatmap ? .36 : .50);
-    const handoff = { delay, duration: duration - delay, easing, fill: 'both' };
-    animations.push(
-      material.animate([{ opacity: 1 }, { opacity: 0 }], handoff),
-      destinationArt.animate([{ opacity: 0 }, { opacity: 1 }], handoff),
-    );
+  function capture(artwork) {
+    const from = artwork || (!material.hidden ? material : null);
+    if (!from) return null;
+    const rect = from.getBoundingClientRect();
+    return rect.width ? { rect, opacity: Number(getComputedStyle(from).opacity) } : null;
   }
 
-  let outgoing;
-  let originalParent;
-  if (sourceArtwork) {
-    originalParent = sourceArtwork.parentElement;
-    outgoing = document.createElement('span');
-    outgoing.className = 'mode-portrait-bridge';
-    outgoing.append(sourceArtwork);
-    to.append(outgoing);
-    const blend = { delay: 48, duration: duration - 48, easing, fill: 'both' };
-    animations.push(
-      outgoing.animate(frames, { duration, easing, fill: 'both' }),
-      outgoing.animate([{ opacity: 1 }, { opacity: 0 }], blend),
-      material.animate([{ opacity: 0 }, { opacity: 1 }], blend),
-    );
+  function pose(rect) {
+    const frame = layer.getBoundingClientRect();
+    const baseWidth = material.offsetWidth;
+    const x = rect.left - frame.left + (rect.width - baseWidth) / 2;
+    const y = rect.top - frame.top + (rect.height - baseWidth) / 2;
+    return `translate3d(${x}px, ${y}px, 0) scale(${rect.width / baseWidth})`;
   }
 
-  function cancel() {
-    animations.forEach((animation) => animation.cancel());
-    if (outgoing) {
-      originalParent?.append(sourceArtwork);
-      outgoing.remove();
+  function stop() {
+    motion?.();
+    motion = undefined;
+  }
+
+  function anchorOpacity() {
+    return Number(getComputedStyle(anchor).opacity) * Number(anchor.style.getPropertyValue('--mode-preview') || 1);
+  }
+
+  function sync(animate = false) {
+    if (!showingOrb || motion || !anchor?.offsetWidth) return;
+    const rect = anchor.getBoundingClientRect();
+    const transform = pose(rect);
+    const opacity = String(anchorOpacity());
+    if (animate && (transform !== material.style.transform || opacity !== material.style.opacity)) {
+      show(anchor, { duration: 280 });
+    } else {
+      material.style.transform = transform;
+      material.style.opacity = opacity;
     }
   }
-  movement.finished.then(() => {
-    onFinish();
-    cancel();
-  }, () => {});
-  return { cancel };
+
+  new ResizeObserver(() => sync()).observe(layer);
+
+  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = immersion ? 540 : 460 } = {}) {
+    const starting = from ?? capture();
+    stop();
+    anchor = nextAnchor;
+    showingOrb = Boolean(anchor && !destinationArt);
+    const rect = anchor?.getBoundingClientRect();
+    const destinationOpacity = showingOrb ? anchorOpacity() : 0;
+    material.style.opacity = String(destinationOpacity);
+    if (!rect?.width) {
+      if (starting?.opacity && animate && !reducedMotion.matches) {
+        const fade = material.animate([{ opacity: starting.opacity }, { opacity: 0 }], { duration: 180 });
+        const cancel = () => fade.cancel();
+        motion = cancel;
+        fade.finished.then(() => {
+          if (motion !== cancel) return;
+          material.hidden = true;
+          motion = undefined;
+        }, () => {});
+      } else {
+        material.hidden = true;
+      }
+      return;
+    }
+
+    material.hidden = false;
+    const finalPose = pose(rect);
+    material.style.transform = finalPose;
+    if (!animate || reducedMotion.matches || !starting && destinationArt) {
+      material.hidden = !showingOrb;
+      return;
+    }
+
+    const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
+      : getComputedStyle(layer).getPropertyValue('--dialogue-ease').trim();
+    const initialPose = starting ? pose(starting.rect) : finalPose + ' scale(.88)';
+    const targetOpacity = destinationArt ? 1 : destinationOpacity;
+    const frames = [{ transform: initialPose }, { transform: finalPose }];
+    const move = material.animate(frames, { duration, easing, fill: 'both' });
+    const sceneFade = destinationArt || sourceArtwork ? null : material.animate([
+      { opacity: starting?.opacity ?? 0 }, { opacity: targetOpacity },
+    ], { duration, easing, fill: 'both' });
+    const animations = sceneFade ? [move, sceneFade] : [move];
+
+    let restoreSource;
+    if (sourceArtwork) {
+      const holder = sourceArtwork.parentElement;
+      bridge.append(sourceArtwork);
+      const blend = { duration, easing, fill: 'both' };
+      animations.push(
+        bridge.animate(frames, blend),
+        bridge.animate([{ opacity: 1 }, { opacity: 0 }], blend),
+        material.animate([{ opacity: 0 }, { opacity: targetOpacity }], blend),
+      );
+      restoreSource = () => holder?.append(sourceArtwork);
+    }
+    if (destinationArt) {
+      const delay = duration * .36;
+      const blend = { delay, duration: duration - delay, easing, fill: 'both' };
+      animations.push(
+        material.animate([{ opacity: starting?.opacity ?? 1 }, { opacity: 0 }], blend),
+        destinationArt.animate([{ opacity: 0 }, { opacity: 1 }], blend),
+      );
+    }
+
+    const cancel = () => {
+      animations.forEach((animation) => animation.cancel());
+      restoreSource?.();
+    };
+    motion = cancel;
+    move.finished.then(() => {
+      if (motion !== cancel) return;
+      motion = undefined;
+      cancel();
+      material.hidden = !showingOrb;
+      sync();
+    }, () => {});
+  }
+
+  function moveArtwork(artwork, from, to) {
+    const target = to.getBoundingClientRect();
+    if (reducedMotion.matches || !from?.rect.width || !target.width) return;
+    const rect = from.rect;
+    const x = rect.left + rect.width / 2 - (target.left + target.width / 2);
+    const y = rect.top + rect.height / 2 - (target.top + target.height / 2);
+    const scale = rect.width / target.width;
+    const move = artwork.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${scale})` },
+      { transform: 'none' },
+    ], { duration: 460, easing: getComputedStyle(layer).getPropertyValue('--dialogue-ease').trim() });
+    const cancel = () => move.cancel();
+    motion = cancel;
+    move.finished.then(() => { if (motion === cancel) motion = undefined; }, () => {});
+  }
+
+  return {
+    capture, show, sync, moveArtwork,
+    isOrbVisible: () => !material.hidden && Number(getComputedStyle(material).opacity) > .05,
+  };
 }

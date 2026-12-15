@@ -70,7 +70,6 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     if (!backToCards || busy) return;
     setBusy(true);
     await onReturnToCards();
-    screen.hidden = true;
     setBusy(false);
   }
 
@@ -79,7 +78,6 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     setBusy(true);
     screen.setAttribute('data-leaving', '');
     await onFinish(value, screen.querySelector('section:not([hidden])'));
-    screen.hidden = true;
     screen.removeAttribute('data-leaving');
     setBusy(false);
     onExit();
@@ -249,7 +247,6 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       backToCards = fromCards;
       fromProfile = startQuestions;
       offerBack.hidden = !fromCards;
-      screen.hidden = false;
       if (fromProfile) drawQuestion(-1);
       showPanel(fromProfile ? 'questions' : 'offer');
       setBusy(fromCards);

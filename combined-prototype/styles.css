@@ -63,24 +63,12 @@ h1, h2, p { margin: 0; }
   --reply-top: 120px;
   --reply-bottom: 300px;
   --bottom-inset: max(32px, env(safe-area-inset-bottom));
-  position: relative;
-  height: 100svh;
-  height: 100dvh;
-  min-height: 100svh;
-  min-height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  width: min(100%, 760px);
-  margin: 0 auto;
   padding: max(28px, env(safe-area-inset-top)) var(--inset) 0;
   overflow: hidden;
-  transform: scale(1);
-  transform-origin: 50% 45%;
-  filter: blur(0);
-  opacity: 1;
-  transition: transform var(--assistance-duration) var(--dialogue-ease), filter var(--assistance-duration) ease-out, opacity var(--assistance-duration) ease-out;
 }
-.call[data-assistance="true"] { transform: scale(.94); filter: blur(5px); opacity: .48; pointer-events: none; }
+.call[data-assistance="true"] { pointer-events: none; }
 
 .call-header, .dialog-header {
   display: grid;
@@ -274,7 +262,7 @@ h1, h2, p { margin: 0; }
 dialog { padding: 0; color: var(--text); background: #000; border: 0; font-family: var(--font); }
 dialog::backdrop { background: #000; }
 .hint-dialog {
-  width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;
+  width: min(100%, 440px); max-width: none; height: 100dvh; max-height: none; margin: auto;
   background: transparent; overflow: hidden; overscroll-behavior: contain;
   opacity: 0; transform: translateY(12px);
   transition: opacity var(--assistance-fade) ease-out, transform var(--assistance-duration) var(--dialogue-ease);
@@ -285,7 +273,7 @@ dialog::backdrop { background: #000; }
   backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0);
   transition: background-color var(--assistance-duration) ease-out, backdrop-filter var(--assistance-duration) ease-out;
 }
-.hint-dialog.is-active::backdrop { background: rgb(0 0 0 / 36%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.hint-dialog.is-active::backdrop { background: rgb(0 0 0 / 72%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) var(--inset) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
 .dialog-header { flex-shrink: 0; grid-template-columns: 44px 1fr 44px; align-items: center; }
 .helper-identity { text-align: center; }
@@ -325,13 +313,28 @@ dialog::backdrop { background: #000; }
 .hint-note { margin-top: 22px; color: var(--secondary); font-size: .875rem; line-height: 1.5; }
 .dialog-footer { flex-shrink: 0; padding-top: 16px; }
 
-.pause-dialog { width: min(100% - 48px, 500px); margin: auto; }
+.pause-dialog { width: min(100% - 48px, 390px); margin: auto; }
 .pause-dialog::backdrop { background: rgb(0 0 0 / 94%); }
 .pause-content { padding: 32px 0; text-align: center; }
 .pause-content h1 { font-size: 1.75rem; line-height: 1.25; letter-spacing: -.02em; font-weight: 400; margin-bottom: 40px; }
 .pause-content > .text-button { margin-top: 16px; }
 
-.review { min-height: 100svh; min-height: 100dvh; width: min(100%, 760px); margin: 0 auto; padding: max(40px, env(safe-area-inset-top)) var(--inset) max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.review {
+  overflow-y: auto;
+  padding: max(40px, env(safe-area-inset-top)) var(--inset) max(32px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+.review-art {
+  position: absolute;
+  pointer-events: none;
+  top: 22%;
+  left: 50%;
+  width: min(76%, 310px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: .46;
+}
 .eyebrow { color: var(--secondary); font-size: 15px; text-align: center; }
 .review-content { margin: auto 0; padding: 70px 0; }
 .review-content h1 { font-size: clamp(2rem, 5vw, 2.5rem); line-height: 1.2; letter-spacing: -.02em; font-weight: 400; margin-bottom: 32px; white-space: pre-line; }
@@ -373,5 +376,8 @@ noscript { display: block; padding: 30px; }
   .call[data-assistance="true"] { transform: none !important; }
   .hint-dialog { transform: none !important; transition: opacity 140ms ease-out !important; }
   .hint-dialog::backdrop { transition: background-color 140ms ease-out !important; }
+}
+.call[data-assistance="true"] :is(.call-header, .utterance, .reply, .sent-clip, .call-footer, .keyboard-dock) {
+  visibility: hidden;
 }
 .call[data-paused="true"] *, .call[data-paused="true"] *::before, .call[data-paused="true"] *::after { animation-play-state: paused !important; }

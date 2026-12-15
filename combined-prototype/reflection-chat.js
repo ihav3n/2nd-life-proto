@@ -13,13 +13,12 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPractice, getLastCase }) {
+export function mountReflectionChat({ shell, onArtworkLayout, onBack, onPractice, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
   const header = document.getElementById('reflection-header');
   const title = document.getElementById('reflection-title');
   const transcript = document.getElementById('reflection-transcript');
   const messages = document.getElementById('reflection-messages');
-  const artwork = document.getElementById('reflection-entity');
   const actions = document.getElementById('reflection-actions');
   const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
   const composer = document.getElementById('reflection-composer');
@@ -58,6 +57,7 @@ export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPract
     send.disabled = !input.value.trim();
     background.setAttribute('aria-label', ambient ? 'Вернуться к разговору' : 'Свернуть разговор');
     resizeForKeyboard();
+    onArtworkLayout();
   }
 
   function setAmbient(value, focus = false) {
@@ -136,16 +136,13 @@ export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPract
 
   return {
     show(focus) {
-      screen.hidden = false;
       practiceAction.textContent = getLastCase() ? 'Разобрать последнюю практику' : 'Перейти к практике';
-      placeArtwork(artwork, mode);
       setAmbient(false, focus);
       scrollToLatest();
     },
     restore() { setAmbient(false, true); },
     hide() {
       if (screen.hidden) return;
-      screen.hidden = true;
       input.blur();
       resizeForKeyboard();
     },

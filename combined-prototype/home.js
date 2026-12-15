@@ -33,12 +33,11 @@ function makeCard(item, index, count, start, introLimited) {
   return card;
 }
 
-export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
+export function mountHome({ onStartCase }) {
   const screen = document.getElementById('home-screen');
   const stage = document.getElementById('case-carousel');
   const pagination = document.getElementById('case-pagination');
   const categoryButtons = [...screen.querySelectorAll('[data-case-category]')];
-  const glow = document.getElementById('practice-glow');
   let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
@@ -153,17 +152,14 @@ export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
     },
     hide() {
       if (screen.hidden) return;
-      screen.hidden = true;
       categoryMotion?.cancel();
       carousel.cancel();
     },
     show(focus, caseId) {
-      screen.hidden = false;
       if (caseId) {
         const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
         if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
       }
-      placeArtwork(glow, practiceMode);
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });
     },
