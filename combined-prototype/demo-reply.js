@@ -1,0 +1,73 @@
+import { playTypedLine } from './typing.js';
+
+export function mountDemoReply({ screen, composer, draft, getExample, onSubmit, onLayout }) {
+  composer.append(document.getElementById('demo-reply-template').content.cloneNode(true));
+  const opener = composer.querySelector('.talk-reply');
+  const panel = composer.querySelector('.talk-keyboard-panel');
+  const keyboard = composer.querySelector('.talk-keyboard');
+  const send = composer.querySelector('.talk-send');
+  const line = draft.querySelector('.talk-line');
+  let answer = '';
+  let cancelTyping;
+
+  function open() {
+    if (!panel.hidden) return;
+    screen.setAttribute('data-composing', '');
+    opener.hidden = true;
+    panel.hidden = false;
+    keyboard.focus({ preventScroll: true });
+    onLayout();
+  }
+
+  function close(restoreFocus = false) {
+    if (panel.hidden) return;
+    cancelTyping?.();
+    cancelTyping = undefined;
+    answer = '';
+    draft.hidden = true;
+    line.textContent = '';
+    line.removeAttribute('aria-busy');
+    send.disabled = true;
+    keyboard.removeAttribute('aria-disabled');
+    panel.hidden = true;
+    opener.hidden = false;
+    screen.removeAttribute('data-composing');
+    if (restoreFocus) opener.focus({ preventScroll: true });
+    onLayout();
+  }
+
+  opener.addEventListener('click', open);
+  composer.querySelector('.talk-cancel').addEventListener('click', () => close(true));
+  screen.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || panel.hidden) return;
+    event.preventDefault();
+    close(true);
+  });
+  keyboard.addEventListener('click', () => {
+    if (panel.hidden || answer) return;
+    const example = getExample();
+    if (!example) return;
+    answer = example;
+    draft.hidden = false;
+    keyboard.setAttribute('aria-disabled', 'true');
+    cancelTyping = playTypedLine(line, answer, {
+      role: 'user',
+      maxDuration: 1700,
+      onFinish() {
+        send.disabled = false;
+        if (document.activeElement === keyboard) send.focus({ preventScroll: true });
+      },
+    });
+    onLayout();
+  });
+  send.addEventListener('click', () => {
+    if (send.disabled || !answer) return;
+    const reply = answer;
+    const keepFocus = send.matches(':focus-visible');
+    close();
+    onSubmit(reply);
+    if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
+  });
+
+  return { open, close };
+}

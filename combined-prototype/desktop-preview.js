@@ -1,12 +1,17 @@
 import { clearTestProgress } from './preview-environment.js';
 import './desktop-preview.css';
 
-const devices = {
-  '16pro': { label: 'iPhone 16 Pro', width: 402, height: 874 },
-  compact: { label: 'Компактный', width: 320, height: 568 },
-  standard: { label: 'Стандартный', width: 390, height: 844 },
-  large: { label: 'Большой', width: 430, height: 932 },
-};
+const devices = new Map([
+  ['17pro', { label: 'iPhone 17 Pro', width: 402, height: 874, safeTop: 62, cutout: 'island' }],
+  ['17promax', { label: 'iPhone 17 Pro Max', width: 440, height: 956, safeTop: 62, cutout: 'island' }],
+  ['16pro', { label: 'iPhone 16 Pro', width: 402, height: 874, safeTop: 62, cutout: 'island' }],
+  ['16promax', { label: 'iPhone 16 Pro Max', width: 440, height: 956, safeTop: 62, cutout: 'island' }],
+  ['12', { label: 'iPhone 12', width: 390, height: 844, safeTop: 47, cutout: 'notch' }],
+  ['11', { label: 'iPhone 11', width: 414, height: 896, safeTop: 44, cutout: 'notch' }],
+  ['11promax', { label: 'iPhone 11 Pro Max', width: 414, height: 896, safeTop: 44, cutout: 'notch' }],
+  ['se', { label: 'iPhone SE (1-е пок.)', width: 320, height: 568, safeTop: 20, cutout: 'home' }],
+]);
+const deviceAliases = new Map([['compact', 'se'], ['standard', '12'], ['large', '16promax']]);
 const scenes = [
   ['flow', 'Обычный запуск'],
   ['intro', 'Знакомство'],
@@ -18,84 +23,68 @@ const scenes = [
   ['profile', 'Профиль'],
   ['portrait', 'Пример портрета'],
 ];
-const framePadding = 7;
+const framePadding = 3;
+const stagePadding = 14;
 
 export function mountDesktopPreview() {
   const params = new URLSearchParams(location.search);
   const initialDevice = params.get('device');
   const initialScene = params.get('scene');
-  let device = Object.hasOwn(devices, initialDevice) ? initialDevice : '16pro';
+  let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
-  let appearance = params.get('background') === 'light' ? 'light' : 'dark';
   const requestedZoom = Number(params.get('zoom'));
-  let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom / 100 : null;
-  let scale = 1;
+  let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
+  const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
 
-  document.title = 'Uptou · Стенд';
+  document.title = 'э́мси · Стенд';
   document.body.classList.add('preview-page');
   const desk = document.createElement('main');
   desk.className = 'preview-desk';
   desk.innerHTML = `
-    <header class="preview-header">
-      <div class="preview-identity"><span class="preview-name">uptou</span><h1>Стенд</h1></div>
-      <a class="preview-plain" href="?plain=1" target="_blank" rel="noopener">Открыть приложение <span aria-hidden="true">↗</span></a>
-    </header>
-    <section class="preview-workspace" aria-label="Просмотр прототипа">
-      <div class="preview-scroll">
-        <div class="preview-mat">
-          <div class="preview-device">
-            <div class="preview-frame">
-              <iframe class="preview-app" title="Интерактивный прототип Uptou"></iframe>
-              <div class="preview-phone-status" aria-hidden="true">
-                <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
-                <div class="preview-levels">
-                  <img src="/preview/cellular.png" width="21" height="15" alt="">
-                  <img src="/preview/wifi.png" width="20" height="15" alt="">
-                  <img src="/preview/battery.png" width="30" height="14" alt="">
-                </div>
-              </div>
-              <img class="preview-island" src="/preview/dynamic-island.png" width="124" height="36" alt="" aria-hidden="true">
-            </div>
-          </div>
-        </div>
+    <header class="preview-toolbar" aria-label="Настройки стенда">
+      <div class="preview-device-control">
+        <label class="sr-only" for="preview-device">Модель iPhone</label>
+        <select id="preview-device" aria-describedby="preview-dimensions">${Array.from(devices, ([id, entry]) =>
+          `<option value="${id}">${entry.label}</option>`).join('')}</select>
+        <output id="preview-dimensions" class="preview-dimensions"></output>
       </div>
-      <div class="preview-toolbar" aria-label="Масштаб">
-        <button type="button" class="preview-zoom-out" aria-label="Уменьшить масштаб">−</button>
-        <output class="preview-scale" aria-label="Текущий масштаб"></output>
-        <button type="button" class="preview-zoom-in" aria-label="Увеличить масштаб">+</button>
-        <button type="button" class="preview-fit">Авто</button>
-        <button type="button" class="preview-actual">100%</button>
-      </div>
-    </section>
-    <aside class="preview-inspector" aria-label="Настройки стенда">
-      <section class="preview-settings">
-        <h2>Экран</h2>
-        <label for="preview-device">Размер</label>
-        <select id="preview-device">${Object.entries(devices).map(([id, entry]) =>
-          `<option value="${id}">${entry.label} · ${entry.width} × ${entry.height}</option>`).join('')}</select>
-        <div class="preview-theme">
-          <span id="preview-theme-label">Фон стенда</span>
-          <div role="group" aria-labelledby="preview-theme-label">
-            <button type="button" data-preview-theme="dark">Тёмный</button>
-            <button type="button" data-preview-theme="light">Светлый</button>
-          </div>
-        </div>
-      </section>
-      <section class="preview-settings">
-        <h2>Проверка</h2>
-        <label for="preview-scene">Точка входа</label>
-        <select id="preview-scene">${scenes.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
-        <div class="preview-run-actions">
+      <label class="sr-only" for="preview-scene">Точка входа</label>
+      <select id="preview-scene">${scenes.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+      <label class="sr-only" for="preview-zoom">Масштаб</label>
+      <select id="preview-zoom">
+        <option value="fit">Авто</option>
+        ${zoomOptions.map(value => `<option value="${value}">${value}%</option>`).join('')}
+      </select>
+      <details class="preview-options">
+        <summary aria-label="Другие действия">···</summary>
+        <div class="preview-menu">
           <button type="button" class="preview-reload">Перезапустить</button>
           <button type="button" class="preview-fresh">Чистый запуск</button>
+          <button type="button" class="preview-copy">Скопировать ссылку</button>
+          <a class="preview-plain" href="?plain=1" target="_blank" rel="noopener">Открыть без рамки ↗</a>
         </div>
-        <p>Чистый запуск сбрасывает тестовые данные в этой вкладке.</p>
-      </section>
-      <footer class="preview-inspector-footer">
-        <button class="preview-copy" type="button">Скопировать ссылку на стенд</button>
-        <p class="preview-status" role="status"></p>
-      </footer>
-    </aside>
+      </details>
+      <p class="preview-status" role="status"></p>
+    </header>
+    <section class="preview-scroll" aria-label="Просмотр прототипа">
+      <div class="preview-mat">
+        <div class="preview-device">
+          <div class="preview-frame">
+            <iframe class="preview-app" title="Интерактивный прототип э́мси"></iframe>
+            <div class="preview-phone-status" aria-hidden="true">
+              <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
+              <div class="preview-levels">
+                <img src="/preview/cellular.png" width="21" height="15" alt="">
+                <img src="/preview/wifi.png" width="20" height="15" alt="">
+                <img src="/preview/battery.png" width="30" height="14" alt="">
+              </div>
+            </div>
+            <img class="preview-island" src="/preview/dynamic-island.png" width="124" height="36" alt="" aria-hidden="true">
+            <div class="preview-notch" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   `;
   document.body.replaceChildren(desk);
 
@@ -106,10 +95,9 @@ export function mountDesktopPreview() {
   const status = get('.preview-status');
   const devicePicker = get('#preview-device');
   const scenePicker = get('#preview-scene');
-  const zoomIn = get('.preview-zoom-in');
-  const zoomOut = get('.preview-zoom-out');
-  const auto = get('.preview-fit');
-  const actual = get('.preview-actual');
+  const zoomPicker = get('#preview-zoom');
+  const fitOption = zoomPicker.options[0];
+  const options = get('.preview-options');
 
   function updateUrl() {
     const url = new URL(location.href);
@@ -117,10 +105,8 @@ export function mountDesktopPreview() {
     url.searchParams.set('device', device);
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
-    if (appearance === 'dark') url.searchParams.delete('background');
-    else url.searchParams.set('background', appearance);
     if (zoom === null) url.searchParams.delete('zoom');
-    else url.searchParams.set('zoom', String(Math.round(zoom * 100)));
+    else url.searchParams.set('zoom', String(zoom));
     history.replaceState(null, '', url);
   }
 
@@ -133,40 +119,39 @@ export function mountDesktopPreview() {
     else frame.src = url.href;
   }
 
+  function syncFrameInsets() {
+    const root = frame.contentDocument?.documentElement;
+    if (!root) return;
+    const { safeTop, cutout } = devices.get(device);
+    root.style.setProperty('--preview-safe-top', `${safeTop}px`);
+    root.dataset.previewDevice = cutout;
+  }
+
   function layout() {
-    const { width, height } = devices[device];
+    const { width, height, cutout } = devices.get(device);
     const totalWidth = width + framePadding * 2;
     const totalHeight = height + framePadding * 2;
-    const fit = Math.min((scroll.clientWidth - 48) / totalWidth, (scroll.clientHeight - 48) / totalHeight, 1);
-    scale = zoom ?? Math.max(.22, fit);
+    const fit = Math.max(.22, Math.min(
+      (scroll.clientWidth - stagePadding * 2) / totalWidth,
+      (scroll.clientHeight - stagePadding * 2) / totalHeight,
+      1,
+    ));
+    const scale = zoom === null ? fit : zoom / 100;
+    phone.dataset.cutout = cutout;
     phone.style.setProperty('--phone-width', `${width}px`);
     phone.style.setProperty('--phone-height', `${height}px`);
     phone.style.setProperty('--phone-scale', String(scale));
     phone.style.width = `${totalWidth * scale}px`;
     phone.style.height = `${totalHeight * scale}px`;
-    get('.preview-scale').value = `${Math.round(scale * 100)}%`;
-    zoomIn.disabled = scale >= 1.25;
-    zoomOut.disabled = scale <= .3;
-    auto.setAttribute('aria-pressed', String(zoom === null));
-    actual.setAttribute('aria-pressed', String(zoom === 1));
-  }
-
-  function setZoom(value) {
-    zoom = value;
-    layout();
-    updateUrl();
-  }
-
-  function setAppearance(next) {
-    appearance = next;
-    desk.dataset.previewTheme = appearance;
-    desk.querySelectorAll('[data-preview-theme]').forEach((button) =>
-      button.setAttribute('aria-pressed', String(button.dataset.previewTheme === appearance)));
+    get('.preview-dimensions').value = `${width} × ${height}`;
+    fitOption.textContent = `Авто · ${Math.round(fit * 100)}%`;
+    syncFrameInsets();
   }
 
   devicePicker.value = device;
   scenePicker.value = scene;
-  setAppearance(appearance);
+  zoomPicker.value = zoom === null ? 'fit' : String(zoom);
+  frame.addEventListener('load', syncFrameInsets);
   layout();
   loadScene();
   new ResizeObserver(layout).observe(scroll);
@@ -181,14 +166,20 @@ export function mountDesktopPreview() {
     loadScene();
     updateUrl();
   });
-  auto.addEventListener('click', () => setZoom(null));
-  actual.addEventListener('click', () => setZoom(1));
-  zoomIn.addEventListener('click', () => setZoom(Math.min(1.25, Math.round((scale + .1) * 100) / 100)));
-  zoomOut.addEventListener('click', () => setZoom(Math.max(.3, Math.round((scale - .1) * 100) / 100)));
-  desk.querySelectorAll('[data-preview-theme]').forEach((button) => button.addEventListener('click', () => {
-    setAppearance(button.dataset.previewTheme);
+  zoomPicker.addEventListener('change', () => {
+    zoom = zoomPicker.value === 'fit' ? null : Number(zoomPicker.value);
+    layout();
     updateUrl();
-  }));
+  });
+  desk.addEventListener('pointerdown', (event) => {
+    if (!options.contains(event.target)) options.open = false;
+  });
+  options.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    options.open = false;
+    options.querySelector('summary').focus();
+  });
+  options.querySelector('.preview-menu').addEventListener('click', () => { options.open = false; });
   get('.preview-reload').addEventListener('click', loadScene);
   get('.preview-fresh').addEventListener('click', () => {
     const cleared = clearTestProgress();

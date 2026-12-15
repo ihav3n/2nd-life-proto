@@ -77,10 +77,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     tabButtons.forEach((button, index) => {
       const offset = index - position;
       const distance = Math.abs(offset);
-      const angle = offset * .85;
-      button.style.setProperty('--tab-x', `${Math.sin(angle) * 145}%`);
-      button.style.setProperty('--tab-width', String(.56 + .34 * Math.max(0, Math.cos(angle))));
-      button.style.setProperty('--tab-opacity', String(Math.max(0, 1 - distance * .36 - Math.max(0, distance - 1) * 1.28)));
+      const angle = offset * .72;
+      // The label follows the cylinder's tangent. The hit area stays facing the viewer.
+      button.style.setProperty('--tab-x', String(Math.sin(angle)));
+      button.style.setProperty('--tab-depth', String(Math.cos(angle) - 1));
+      button.style.setProperty('--tab-yaw', `${angle}rad`);
+      button.style.setProperty('--tab-opacity', String(Math.max(0, 1 - distance * .29 - Math.max(0, distance - 1) * 1.42)));
       button.style.visibility = distance < 1.5 ? 'visible' : 'hidden';
     });
   }
@@ -283,6 +285,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
+  profile.addEventListener('scroll', () => { if (scene.current === 'profile') stage.sync(); }, { passive: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
   byId('profile-retake').addEventListener('click', onStartQuiz);
   viewport?.addEventListener('resize', resizeProfileEditor);
@@ -320,7 +323,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     getWidth: () => tabTravelWidth(tabs),
     paint(index, phase) {
       if (!sectionWheelVisible()) return;
-      const position = index + phase;
+      const position = reducedMotion.matches ? index : index + phase;
       paintTabs(position);
       if (reducedMotion.matches) return;
       const anchor = artworkAnchor(scene.current);
@@ -379,7 +382,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     layoutArtwork: () => stage.sync(true),
     setIntroProgress(status) {
       resumeIntro.hidden = !status;
-      resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с Uptou';
+      resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с э́мси';
       practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(portrait) {

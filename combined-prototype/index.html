@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Uptou. Практика сложных разговоров и пространство для рефлексии." />
-    <title>Uptou</title>
+    <meta name="description" content="э́мси. Практика сложных разговоров и пространство для рефлексии." />
+    <title>э́мси</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M9 10h14v9H14l-5 4z' fill='white'/%3E%3C/svg%3E" />
     <link rel="preload" href="/fonts/Liter-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
@@ -22,10 +22,9 @@
     <script type="module" src="/src/main.jsx"></script>
   </head>
   <body>
-    <main class="space-shell" id="space-shell" aria-label="Uptou" hidden>
-      <div class="reflection-field" aria-hidden="true"></div>
+    <main class="space-shell" id="space-shell" aria-label="э́мси" hidden>
       <div class="scene-art" id="scene-art" aria-hidden="true"></div>
-      <section class="onboarding space-view" id="onboarding" data-scene-panel="intro" data-view="focus" aria-label="Знакомство с Uptou" hidden>
+      <section class="onboarding space-view" id="onboarding" data-scene-panel="intro" data-view="focus" aria-label="Знакомство с э́мси" hidden>
         <output class="onboarding-position" id="onboarding-position" aria-hidden="true"></output>
         <button class="text-button onboarding-skip" id="onboarding-skip" type="button">Пропустить</button>
       <div class="onboarding-stage">
@@ -126,8 +125,8 @@
         <header class="profile-heading">
           <h1 id="profile-title" tabindex="-1">Саша</h1>
           <p id="profile-pronouns" hidden></p>
+          <button class="text-button profile-edit-button" id="profile-edit-button" type="button">Редактировать</button>
         </header>
-        <button class="text-button profile-edit-button" id="profile-edit-button" type="button">Редактировать</button>
         <div class="profile-chart" id="profile-chart" aria-hidden="true"></div>
         <p class="profile-scale" id="profile-scale" hidden>Теплее и дальше от центра — выше показатель</p>
         <dl class="profile-metrics" id="profile-metrics" hidden>
@@ -176,20 +175,20 @@
       <section class="reflection-screen talk-screen space-view" id="reflection-screen" data-scene-panel="reflection" aria-label="Рефлексия" tabindex="-1" hidden>
         <div class="reflection-entity" id="reflection-entity" aria-hidden="true"></div>
         <div class="reflection-transcript talk-scroll" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора">
-          <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
+          <div class="talk-exchange">
+            <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
+            <div class="talk-draft" id="reflection-draft" hidden>
+              <p class="talk-author">Вы</p>
+              <p class="talk-line" aria-live="polite"></p>
+            </div>
+          </div>
         </div>
         <footer class="reflection-footer talk-dock">
           <div class="reflection-actions" id="reflection-actions">
             <button type="button" data-reflection-action="vent">Хочу выговориться</button>
             <button type="button" data-reflection-action="practice">Разобрать последнюю практику</button>
           </div>
-          <form class="talk-composer" id="reflection-composer">
-            <label class="sr-only" for="reflection-input">Ваша реплика</label>
-            <textarea id="reflection-input" name="reply" rows="1" placeholder="Напишите ответ" autocomplete="off" maxlength="2000" enterkeyhint="send" required></textarea>
-            <button class="talk-send" id="reflection-send" type="submit" disabled aria-label="Отправить ответ">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-          </form>
+          <div class="talk-composer" id="reflection-composer"></div>
         </footer>
         <button class="reflection-background" id="reflection-background" type="button" aria-label="Свернуть разговор"></button>
       </section>
@@ -204,9 +203,7 @@
       <section class="call talk-screen space-view" id="call" data-scene-panel="case" data-phase="idle" data-paused="true" aria-labelledby="call-speaker" hidden>
         <div id="ai-response-beam-root" aria-hidden="true"></div>
         <header class="call-header talk-header">
-          <button class="space-back" id="pause-button" type="button" aria-label="Приостановить разговор">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 6 8 12l6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+          <button class="text-button talk-exit" id="exit-practice" type="button" aria-haspopup="dialog">Выйти</button>
           <div class="talk-identity">
             <h1 id="call-speaker">Практика</h1>
             <p id="turn-status" role="status" aria-live="polite">Говорит</p>
@@ -217,7 +214,7 @@
         </header>
         <div id="presence" class="presence" aria-hidden="true"></div>
         <div class="conversation talk-scroll" id="conversation" aria-label="Разговор">
-          <div class="practice-exchange">
+          <div class="talk-exchange">
             <div class="utterance" id="utterance">
               <h2 class="talk-author" id="practice-partner">Собеседник</h2>
               <p class="talk-line" id="mother-line" aria-live="polite" aria-atomic="true"></p>
@@ -226,19 +223,14 @@
               <h2 class="talk-author">Вы</h2>
               <p class="talk-line" id="sent-line"></p>
             </div>
+            <div class="talk-draft" id="practice-draft" hidden>
+              <p class="talk-author">Вы</p>
+              <p class="talk-line" aria-live="polite"></p>
+            </div>
           </div>
         </div>
         <footer class="call-footer talk-dock">
-          <div id="practice-composer" hidden>
-            <button class="talk-example" id="reply-example" type="button">Вставить пример</button>
-            <form class="talk-composer" id="reply-form">
-              <label class="sr-only" for="reply-text">Ваша реплика</label>
-              <textarea id="reply-text" name="reply" rows="1" placeholder="Напишите ответ" autocomplete="off" maxlength="2000" enterkeyhint="send" aria-describedby="turn-status" required></textarea>
-              <button class="talk-send" id="send-button" type="submit" aria-label="Отправить ответ" disabled>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </button>
-            </form>
-          </div>
+          <div class="talk-composer" id="practice-composer" hidden></div>
           <button class="primary-button" id="review-button" type="button" hidden>К разбору</button>
         </footer>
       </section>
@@ -256,7 +248,7 @@
       </div>
       <div class="review-actions">
         <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
-        <button class="text-button" id="back-to-home-button" type="button">К выбору режима</button>
+        <button class="text-button" id="back-to-home-button" type="button">Выйти из практики</button>
       </div>
       </section>
 
@@ -295,13 +287,26 @@
 
       <dialog class="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
       <div class="pause-content">
-        <h1 id="pause-title">Разговор на паузе</h1>
-        <button class="primary-button" id="resume-button" type="button">Продолжить</button>
+        <h1 id="pause-title">Выйти из практики?</h1>
+        <button class="primary-button" id="pause-home-button" type="button">Выйти</button>
+        <button class="text-button" id="resume-button" type="button" autofocus>Продолжить разговор</button>
         <button class="text-button" id="reset-button" type="button">Начать заново</button>
-        <button class="text-button" id="pause-home-button" type="button">К выбору режима</button>
       </div>
       </dialog>
     </main>
+    <template id="demo-reply-template">
+      <button class="text-button talk-reply" type="button">Ответить</button>
+      <div class="talk-keyboard-panel" hidden>
+        <div class="talk-keyboard-toolbar">
+          <button class="text-button talk-cancel" type="button">Отмена</button>
+          <span>Пример ответа</span>
+          <button class="talk-send" type="button" disabled aria-label="Отправить ответ">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <button class="talk-keyboard" type="button" aria-label="Напечатать пример ответа"><img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" /></button>
+      </div>
+    </template>
     <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>
   </body>
 </html>

@@ -24,8 +24,6 @@
   --line: #2a292d;
   --surface: #151518;
   --scene-display: clamp(29px, 8.3vw, 35px);
-  --scene-line: clamp(18px, 5vw, 22px);
-  --scene-body: 16px;
   --action-fill: #eeece8;
   --scene-gutter: clamp(20px, 6vw, 28px);
   --scene-top: max(24px, calc(var(--safe-top) + 10px));
@@ -49,11 +47,11 @@
   color: var(--text);
 }
 
-:root[data-preview-frame] { --safe-top: 62px; }
+:root[data-preview-frame] { --safe-top: var(--preview-safe-top, 62px); }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
-button, textarea { font: inherit; }
+button { font: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: rgb(255 255 255 / 12%); touch-action: manipulation; }
 button:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 button:disabled { cursor: default; }
@@ -199,8 +197,9 @@ dialog::backdrop { background: #000; }
 .pause-dialog { width: min(100% - 48px, 390px); margin: auto; }
 .pause-dialog::backdrop { background: rgb(0 0 0 / 94%); }
 .pause-content { padding: 32px 0; text-align: center; }
-.pause-content h1 { font-size: 1.75rem; line-height: 1.25; letter-spacing: -.02em; font-weight: 400; margin-bottom: 40px; }
-.pause-content > .text-button { margin-top: 16px; }
+.pause-content h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 32px; }
+.pause-content > .text-button { display: block; width: 100%; margin-top: 10px; font-size: 13px; }
+.review-actions .text-button { margin-top: 6px; font-size: 13px; }
 
 .review {
   overflow-y: auto;

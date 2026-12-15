@@ -1,5 +1,4 @@
-.space-shell[data-conversation-keyboard] { height: var(--conversation-height); }
-.space-shell[data-conversation-keyboard] :is(.space-tabs, .mode-device-indicator) { display: none; }
+.space-shell:has(.talk-screen[data-composing]:not([hidden], [inert])) .space-tabs { display: none; }
 
 .talk-screen {
   --talk-bottom: max(34px, calc(env(safe-area-inset-bottom) + 10px));
@@ -8,183 +7,142 @@
   padding: var(--scene-top) var(--scene-gutter) var(--talk-bottom);
   overflow: hidden;
 }
+.talk-screen[data-composing] { --talk-bottom: max(23px, env(safe-area-inset-bottom)); }
 .talk-header {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 58px minmax(0, 1fr) 58px;
   min-height: 48px;
-  align-items: start;
+  align-items: center;
 }
-.talk-identity { align-self: center; min-width: 0; text-align: center; }
-.talk-identity h1 { font: 400 17px/1.2 var(--font); text-wrap: balance; }
-.talk-identity h1:focus { outline: none; }
+.talk-exit { justify-self: start; padding-inline: 5px; font-size: 11px; }
+.talk-header .hint-button { margin-inline-end: -7px; }
+.talk-identity { min-width: 0; text-align: center; }
+.talk-identity h1 {
+  font: 400 12px/1.35 var(--speaker-font);
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .talk-identity p {
   margin-top: 5px;
   color: var(--quiet);
   font: 400 10px/1.35 var(--speaker-font);
-  letter-spacing: .07em;
+  letter-spacing: .06em;
   text-transform: uppercase;
 }
-.talk-header .space-back:first-child { margin-left: -10px; }
-.talk-header .space-back:last-child { margin-right: -10px; }
 
 .talk-scroll {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  text-align: center;
 }
-.practice-exchange, .reflection-messages {
+.talk-exchange, .reflection-messages {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 3dvh, 30px);
+}
+.talk-exchange {
   justify-content: flex-end;
   min-height: 100%;
-  gap: clamp(24px, 4dvh, 36px);
-  padding-block: 18px 22px;
+  padding-block: 16px 21px;
 }
 .talk-author {
-  margin: 0 0 7px;
+  margin: 0 0 8px;
   color: var(--quiet);
-  font: 400 10px/1.45 var(--speaker-font);
-  letter-spacing: .07em;
+  font: 400 10px/1.4 var(--speaker-font);
+  letter-spacing: .075em;
   text-transform: uppercase;
 }
+.talk-author--brand { text-transform: none; }
 .talk-line {
+  max-width: 35ch;
+  margin-inline: auto;
   color: var(--text);
-  font: 400 var(--scene-line)/1.45 var(--font);
-  letter-spacing: 0;
+  font: 400 clamp(13px, 3.8vw, 15px)/1.52 var(--speaker-font);
+  text-align: center;
+  text-transform: uppercase;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .practice-sent .talk-line { color: var(--secondary); }
-.talk-dock {
-  width: 100%;
-  min-width: 0;
-}
-.call-footer { min-height: 81px; display: grid; align-items: end; }
-.talk-composer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px;
-  gap: 5px;
-  min-height: 54px;
-  padding: 6px 6px 6px 15px;
-  border-radius: 20px;
-  background: var(--surface);
-  align-items: end;
-}
-.talk-composer:focus-within { box-shadow: inset 0 0 0 1px #505054; }
-.talk-composer textarea {
-  display: block;
-  width: 100%;
-  min-height: 40px;
-  max-height: min(112px, 26dvh);
-  padding: 9px 5px 8px 0;
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background: transparent;
+.talk-dock { min-width: 0; }
+.call-footer { min-height: 44px; display: grid; align-items: end; }
+.talk-composer { text-align: center; }
+.talk-reply {
+  min-width: 94px;
+  padding-inline: 14px;
+  font-size: 12px;
+  letter-spacing: .065em;
   color: var(--text);
-  caret-color: var(--text);
-  font: 400 16px/1.35 var(--font);
-  resize: none;
-  field-sizing: content;
-  overscroll-behavior: contain;
+  text-decoration: underline;
+  text-decoration-color: #67676b;
+  text-underline-offset: .45em;
 }
-.talk-composer textarea::placeholder { color: var(--quiet); opacity: 1; }
+
+.talk-keyboard-panel {
+  width: min(100%, 365px, 55dvh);
+  margin-inline: auto;
+}
+.talk-keyboard-toolbar {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 60px;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.talk-keyboard-toolbar > span {
+  color: var(--quiet);
+  font: 400 10px/1.4 var(--speaker-font);
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.talk-cancel { justify-self: start; padding-inline: 4px; font-size: 11px; }
 .talk-send {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
+  justify-self: end;
+  padding: 0;
   border: 0;
   border-radius: 50%;
   color: #141412;
   background: var(--action-fill);
   transition: background-color 140ms ease, transform 140ms var(--dialogue-ease);
 }
-.talk-send:disabled { background: #262628; color: #a5a4a8; }
-.talk-send:not(:disabled):active { transform: scale(.94); }
-.talk-send:focus-visible { outline-offset: 3px; }
-.talk-example {
-  min-height: 32px;
-  margin-bottom: 5px;
-  padding: 0 6px;
-  color: var(--secondary);
+.talk-send:disabled { background: #222; color: var(--quiet); }
+.talk-send:not(:disabled):active { transform: scale(.96); }
+.talk-keyboard {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1206 / 870;
+  padding: 0;
+  overflow: hidden;
   border: 0;
-  background: none;
-  font: 400 10px/1.4 var(--speaker-font);
-  letter-spacing: .045em;
-  text-transform: uppercase;
+  border-radius: 20px;
+  background: #242424;
+  text-align: start;
 }
-.talk-example:disabled { visibility: hidden; }
-.talk-example:focus-visible { outline-offset: 0; }
+.talk-keyboard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Start at the key rows to omit the unrelated predictions in the original mockup. */
+  transform: translateY(-12.65%);
+  pointer-events: none;
+  user-select: none;
+}
+.talk-keyboard:active:not([aria-disabled]) img { opacity: .8; }
+.talk-keyboard[aria-disabled='true'] { cursor: default; }
+.talk-composer button:focus-visible { outline-offset: -2px; }
 
-.space-shell[data-conversation-keyboard] .talk-screen { --talk-bottom: 10px; padding-top: 8px; }
-.space-shell[data-conversation-keyboard] :is(.practice-exchange, .reflection-messages) {
-  padding-block: 8px 12px;
-}
-.space-shell[data-conversation-keyboard] .talk-header { min-height: 44px; }
-
-.talk-scroll, .talk-line, .talk-author { text-align: center; }
-.practice-exchange, .reflection-messages { align-items: center; }
-.talk-composer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 78px;
-  padding: 3px 4px 0;
-  border-radius: 0;
-  background: none;
-}
-.talk-composer:focus-within { box-shadow: none; }
-.talk-composer textarea {
-  min-height: 44px;
-  padding: 8px 0;
-  text-align: center;
-  font: 400 var(--scene-line)/1.4 var(--font);
-}
-.talk-composer textarea:focus-visible { box-shadow: inset 0 -1px #8d8798; }
-.talk-composer textarea::placeholder { color: #a7a4af; font-size: 15px; }
-.talk-send { width: 44px; height: 44px; min-height: 44px; background: #e4dbe8; }
-.talk-send:disabled { background: transparent; color: var(--quiet); }
-.talk-example { display: block; margin-inline: auto; }
-.space-shell[data-test-keyboard] .talk-screen { --talk-bottom: 10px; }
-.space-shell[data-test-keyboard] :is(.mode-device-indicator, .space-tabs) { display: none; }
-
-.space-shell[data-test-keyboard] .talk-composer {
-  position: absolute;
-  top: 50%;
-  inset-inline: var(--scene-gutter);
-  transform: translateY(-42%);
-}
-.space-shell[data-test-keyboard] .talk-scroll { max-height: min(27dvh, 236px); }
-.test-keyboard {
-  display: grid;
-  gap: 5px;
-  padding: 8px 5px 5px;
-  margin-top: 8px;
-  border-radius: 13px;
-  background: #14131a;
-}
-.test-keyboard > div { display: flex; justify-content: center; gap: 4px; }
-.test-keyboard button {
-  flex: 1;
-  min-width: 0;
-  min-height: clamp(24px, 4.65dvh, 37px);
-  padding: 0 2px;
-  border: 0;
-  border-radius: 5px;
-  background: #24232d;
-  color: #f0eef5;
-  font: 400 clamp(10px, 3.25vw, 14px)/1 var(--font);
-}
-.test-keyboard button[data-key='done'] { flex-grow: 2; background: #393948; }
-.test-keyboard button.test-key-wide { flex-grow: 5; }
-.test-keyboard button:active, .test-keyboard button[aria-pressed='true'] { background: #606175; }
-.test-keyboard button:focus-visible { outline-offset: 0; }
 @media (max-height: 680px) {
-  .space-shell[data-test-keyboard] .talk-composer textarea { min-height: 36px; }
-  .space-shell[data-test-keyboard] .test-keyboard { padding-top: 6px; gap: 4px; }
+  .talk-exchange { padding-block: 10px 12px; }
+  .talk-keyboard-panel { width: min(100%, 49dvh); }
 }

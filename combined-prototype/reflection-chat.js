@@ -1,4 +1,13 @@
-const promptForBoundary = 'Кому вы в последний раз хотели сказать «нет», но всё же согласились?';
+import { mountDemoReply } from './demo-reply.js';
+import { playTypedLine } from './typing.js';
+
+const guideName = 'э́мси';
+const examples = [
+  ['Мне трудно отказывать, даже когда у меня нет сил.', 'Кому вам было трудно отказать в последний раз?'],
+  ['На работе. Коллега попросил взять ещё одну срочную задачу.', 'Что вам тогда хотелось ему ответить?'],
+  ['Я могу помочь завтра. Сегодня у меня уже нет времени.', 'Как вам звучит этот ответ, если произнести его вслух?'],
+];
+const practiceExample = ['Хочу понять, почему мне было трудно сказать прямо.', 'В какой момент разговора вы это почувствовали?'];
 
 function makeMessage(speaker, text, isUser = false) {
   const message = document.createElement('div');
@@ -6,37 +15,13 @@ function makeMessage(speaker, text, isUser = false) {
   if (isUser) message.classList.add('reflection-message--user');
   const label = document.createElement('p');
   label.className = 'talk-author';
+  if (speaker === guideName) label.classList.add('talk-author--brand');
   label.textContent = speaker;
   const copy = document.createElement('p');
   copy.className = 'talk-line';
   copy.textContent = text;
   message.append(label, copy);
   return message;
-}
-
-function revealLine(line) {
-  const full = line.textContent;
-  const visual = document.createElement('span');
-  visual.setAttribute('aria-hidden', 'true');
-  const announcement = document.createElement('span');
-  announcement.className = 'sr-only';
-  announcement.textContent = full;
-  const characters = Array.from(full);
-  const height = line.getBoundingClientRect().height;
-  line.style.minHeight = `${height}px`;
-  line.replaceChildren(visual, announcement);
-  const started = performance.now();
-  const duration = Math.min(1150, characters.length * 22);
-  function frame(now) {
-    const end = Math.min(characters.length, Math.ceil((now - started) / duration * characters.length));
-    visual.textContent = characters.slice(0, end).join('');
-    if (end < characters.length) requestAnimationFrame(frame);
-    else {
-      line.textContent = full;
-      line.style.removeProperty('min-height');
-    }
-  }
-  requestAnimationFrame(frame);
 }
 
 export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }) {
@@ -46,15 +31,13 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   const actions = document.getElementById('reflection-actions');
   const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
   const composer = document.getElementById('reflection-composer');
-  const input = document.getElementById('reflection-input');
-  const send = document.getElementById('reflection-send');
   const background = document.getElementById('reflection-background');
-  const viewport = window.visualViewport;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let started = false;
   let ambient = false;
+  let step = 0;
+  let reviewing = false;
 
-  const greeting = makeMessage('uptou', 'Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
+  const greeting = makeMessage(guideName, 'Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
   const question = document.createElement('p');
   question.className = 'talk-line reflection-greeting-question';
   question.textContent = 'С чего хочется начать?';
@@ -66,19 +49,17 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   }
 
   function paint() {
-    const typing = document.activeElement === input;
-    screen.dataset.state = ambient ? 'ambient' : typing ? 'typing' : started ? 'messages' : 'greeting';
+    const composing = screen.hasAttribute('data-composing');
+    screen.dataset.state = ambient ? 'ambient' : started ? 'messages' : 'greeting';
     transcript.inert = composer.inert = actions.inert = ambient;
-    actions.hidden = started || typing;
-    if (typing) scrollToLatest();
-    send.disabled = !input.value.trim();
+    actions.hidden = started || composing;
     background.setAttribute('aria-label', ambient ? 'Вернуться к разговору' : 'Свернуть разговор');
     onArtworkLayout();
   }
 
   function setAmbient(value, focus = false) {
     ambient = value;
-    if (ambient) input.blur();
+    if (ambient) demoReply.close();
     paint();
     if (focus) (ambient ? background : screen).focus({ preventScroll: true });
   }
@@ -86,56 +67,42 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   function appendMessages(...entries) {
     started = true;
     messages.append(...entries);
+    const incoming = entries.at(-1)?.querySelector('.talk-line');
+    if (incoming) playTypedLine(incoming, incoming.textContent, { role: 'speaker', maxDuration: 1250 });
     paint();
     scrollToLatest();
-    if (reducedMotion.matches) return;
-    const incoming = entries.at(-1)?.querySelector('.talk-line');
-    if (!incoming || entries.at(-1).classList.contains('reflection-message--user')) return;
-    revealLine(incoming);
   }
 
   function sendMessage(text, reply) {
-    input.value = '';
-    if (document.activeElement === input) input.blur();
-    if (document.activeElement === send) screen.focus({ preventScroll: true });
-    appendMessages(makeMessage('Вы', text, true), makeMessage('uptou', reply));
+    appendMessages(makeMessage('Вы', text, true), makeMessage(guideName, reply));
   }
 
+  const example = () => reviewing ? practiceExample : examples[Math.min(step, examples.length - 1)];
+  const demoReply = mountDemoReply({
+    screen,
+    composer,
+    draft: document.getElementById('reflection-draft'),
+    getExample: () => example()[0],
+    onSubmit(text) {
+      sendMessage(text, example()[1]);
+      if (reviewing) reviewing = false;
+      else step += 1;
+    },
+    onLayout() {
+      paint();
+      scrollToLatest();
+    },
+  });
+
   background.addEventListener('click', (event) => setAmbient(!ambient, event.detail === 0));
-  input.addEventListener('input', paint);
-  input.addEventListener('focus', () => {
-    paint();
-    scrollToLatest();
-  });
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    if (!send.disabled) composer.requestSubmit();
-  });
-  send.addEventListener('pointerdown', (event) => {
-    if (document.activeElement === input) event.preventDefault();
-  });
-  input.addEventListener('blur', paint);
-  viewport?.addEventListener('resize', () => {
-    const nearLatest = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 24;
-    if (nearLatest && !screen.hidden) requestAnimationFrame(scrollToLatest);
-  });
   screen.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    if (document.activeElement === input) input.blur();
-    else setAmbient(!ambient, true);
-  });
-  composer.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const draft = input.value.trim();
-    if (!draft || ambient) return;
-    const reply = /трудно\s+отказать/i.test(draft) ? promptForBoundary : 'Что в этом для вас сейчас самое важное?';
-    sendMessage(draft, reply);
+    setAmbient(!ambient, true);
   });
   actions.querySelector('[data-reflection-action="vent"]').addEventListener('click', () => {
-    appendMessages(makeMessage('uptou', 'Я слушаю. Расскажите, что случилось.'));
-    input.focus({ preventScroll: true });
+    appendMessages(makeMessage(guideName, 'Я слушаю. Расскажите, что случилось.'));
+    demoReply.open();
   });
   practiceAction.addEventListener('click', (event) => {
     const lastCase = getLastCase();
@@ -143,7 +110,8 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
       onPractice();
       return;
     }
-    sendMessage(event.currentTarget.firstChild.textContent.trim(), `Последняя практика — «${lastCase.title}». К какому моменту разговора хочется вернуться?`);
+    reviewing = true;
+    sendMessage(event.currentTarget.textContent.trim(), `Последняя практика — «${lastCase.title}». К какому моменту разговора хочется вернуться?`);
     screen.focus({ preventScroll: true });
   });
 
@@ -154,9 +122,6 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
       scrollToLatest();
     },
     restore() { setAmbient(false, true); },
-    hide() {
-      if (screen.hidden) return;
-      input.blur();
-    },
+    hide: () => demoReply.close(),
   };
 }
