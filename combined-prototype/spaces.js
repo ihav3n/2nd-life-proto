@@ -33,8 +33,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
+  const reflectionTab = tabs.querySelector('[data-space="reflection"]');
   const practiceAnchor = byId('practice-glow');
   const reflectionAnchor = byId('reflection-entity');
+  const reflectionInterior = byId('reflection-interior');
   const caseAnchor = byId('presence');
   const layer = byId('scene-art');
   const artwork = createModeArtwork(layer, model);
@@ -48,6 +50,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   let profilePreview = false;
   let morphAmount = 0;
   let morphFrame = 0;
+  let reflectionDepth = 0;
+  let reflectionFrame = 0;
   let arrival = [];
 
   function focusProfile() {
@@ -95,8 +99,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (active) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
       const label = button.textContent.trim();
-      const action = scene.current === 'reflection' ? 'Вернуться к разговору' : 'К выбору режима';
-      button.setAttribute('aria-label', active && scene.current !== 'chooser' ? `${label}. ${action}` : label);
+      button.setAttribute('aria-label', active && scene.current === 'profile' ? `${label}. К выбору режима` : label);
     });
   }
 
@@ -159,7 +162,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   function artworkAnchor(name) {
     if (name === 'chooser') return chooser.scrollFraction() > .99 ? practiceAnchor : shell.querySelector('.mode-art');
-    if (name === 'reflection') return reflectionAnchor;
+    if (name === 'reflection') return reflectionDepth === 1 ? reflectionInterior : reflectionAnchor;
     if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
     if (name === 'case') return caseAnchor;
     if (name === 'review') return byId('review-art');
@@ -194,6 +197,52 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     };
   }
 
+  function animateReflectionDepth(to, { duration, draw, done } = {}) {
+    cancelAnimationFrame(reflectionFrame);
+    const from = reflectionDepth;
+    let previousFrame = performance.now();
+    let elapsed = 0;
+
+    function paint(progress) {
+      reflectionDepth = from + (to - from) * progress;
+      artwork.setDive(reflectionDepth);
+      reflectionScreen.style.setProperty('--reflection-depth', String(reflectionDepth));
+      draw?.(progress);
+    }
+
+    if (!duration || reducedMotion.matches || Math.abs(to - from) < .001) {
+      paint(1);
+      done?.();
+      return;
+    }
+    function tick(now) {
+      elapsed += Math.min(Math.max(0, now - previousFrame), 80);
+      previousFrame = now;
+      const time = Math.min(1, elapsed / duration);
+      paint(time * time * (3 - 2 * time));
+      if (time < 1) reflectionFrame = requestAnimationFrame(tick);
+      else done?.();
+    }
+    reflectionFrame = requestAnimationFrame(tick);
+  }
+
+  function moveInsideReflection(inside, complete) {
+    const anchor = inside ? reflectionInterior : reflectionAnchor;
+    const start = stage.capture();
+    const destination = anchor.getBoundingClientRect();
+    const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
+    animateReflectionDepth(inside ? 1 : 0, {
+      duration: inside ? 960 : 580,
+      draw(progress) {
+        if (start) stage.follow(boxBetween(start.rect, destination, progress), start.opacity + (opacity - start.opacity) * progress);
+      },
+      done() {
+        stage.show(anchor, { animate: false });
+        complete();
+      },
+    });
+  }
+
   function followPractice(position) {
     if (scene.current !== 'chooser') return;
     const scroller = byId('practice-scroll');
@@ -225,7 +274,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       }
       shell.removeAttribute('data-live-portrait');
       morph(0);
-      stage.follow(practicePose, 1 - easedScroll * .1);
+      stage.follow(practicePose, 1 - easedScroll * .24);
     }
   }
 
@@ -245,6 +294,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     arrival.forEach((animation) => animation.cancel());
     arrival = [];
     sectionWheel.cancel();
+    if (previous === 'reflection') animateReflectionDepth(0, { duration: 610 });
+    else if (destination === 'reflection') animateReflectionDepth(0);
     render(destination, options);
     if (leavingPortrait && destination === 'chooser') morph(leavingPortrait);
 
@@ -279,7 +330,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode, onPosition: followPractice, onScroll: followPractice });
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
-    onArtworkLayout: () => stage.sync(true),
+    onDive: moveInsideReflection,
+    onConversationChange: (inside) => reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия'),
     onPractice: () => show('practice'),
     getLastCase: () => lastCase,
   });
@@ -312,7 +364,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (scene.current === 'chooser') {
       chooser.selectMode(space);
     }
-    else if (scene.current === 'reflection' && space === selectedMode) reflection.restore();
+    else if (scene.current === 'reflection' && space === selectedMode) reflection.activateTab();
     else show(space === selectedMode ? 'chooser' : space);
   }
 

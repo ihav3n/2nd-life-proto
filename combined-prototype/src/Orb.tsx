@@ -48,6 +48,7 @@ export interface OrbProps {
   /** Four OkLab stops controlled by a live carousel pose. */
   paletteLab?: Float32Array;
   portrait?: { amount: number; scores: Float32Array; hasData: boolean };
+  camera?: { depth: number };
   /** Lightness contrast around the midpoint. */
   contrast?: number;
   /** Seconds for one full, seamless loop. */
@@ -359,7 +360,8 @@ void main() {
           * (uGrain * 0.1 + 1.0 / 255.0);
 
   outCol = clamp(outCol, 0.0, 1.0);
-  fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
+  float exposure = mix(1.0, .23, smoothstep(.49, 1.0, uDive));
+  fragColor = vec4(reactiveLight(outCol) * alpha * exposure, alpha);
   if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;
 
@@ -428,7 +430,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -450,6 +452,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   lightingRef.current = lighting;
   const portraitRef = useRef(portrait);
   portraitRef.current = portrait;
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
   const paletteLabRef = useRef(paletteLab);
   paletteLabRef.current = paletteLab;
   const reactionsRef = useRef(reactions);
@@ -527,6 +531,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       turb: at("uTurb"),
       colorMotion: at('uColorMotion'),
       portrait: at('uPortrait'),
+      dive: at('uDive'),
       portraitScores: at('uPortraitScores[0]'),
       hasPortrait: at('uHasPortrait'),
     };
@@ -609,6 +614,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         gl.uniform4fv(u.colorMotion, frame.motion);
       }
       const map = portraitRef.current;
+      gl.uniform1f(u.dive, cameraRef.current?.depth ?? 0);
       gl.uniform1f(u.portrait, map?.amount ?? 0);
       if (map && map.amount > 0) {
         gl.uniform1fv(u.portraitScores, map.scores);

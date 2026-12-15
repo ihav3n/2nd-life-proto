@@ -21,9 +21,9 @@ function interpolate(from, to, progress) {
 
 export const dialogueArtwork = { id: 'practice', colors: preset.palette };
 
-function SceneOrb({ model, dialogue, palette, portrait }) {
+function SceneOrb({ model, dialogue, palette, portrait, camera }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
-  return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} lighting={preset.lighting}
+  return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} lighting={preset.lighting}
     rotation={preset.rotation} reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
@@ -32,6 +32,7 @@ export function createModeArtwork(layer, model) {
   const poses = new WeakMap();
   const paletteLab = new Float32Array(12);
   const portrait = { amount: 0, scores: new Float32Array(6), hasData: false };
+  const camera = { depth: 0 };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const material = document.createElement('span');
   material.className = 'mode-material';
@@ -39,7 +40,7 @@ export function createModeArtwork(layer, model) {
   const root = createRoot(material);
   let dialogue = false;
   function paintOrb() {
-    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait} />);
+    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait} camera={camera} />);
   }
   paintOrb();
   const publishPresence = () => {
@@ -123,6 +124,10 @@ export function createModeArtwork(layer, model) {
   return {
     material,
     setMode,
+    setDive(depth) {
+      camera.depth = depth;
+      material.style.setProperty('--reflection-depth', String(depth));
+    },
     setPortraitMetrics(metrics) {
       portrait.hasData = Boolean(metrics);
       portrait.scores.set(profileAxes.map(([key]) => (metrics?.[key] ?? 0) / 100));

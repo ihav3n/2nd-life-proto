@@ -174,7 +174,12 @@
 
       <section class="reflection-screen talk-screen space-view" id="reflection-screen" data-scene-panel="reflection" aria-label="Рефлексия" tabindex="-1" hidden>
         <div class="reflection-entity" id="reflection-entity" aria-hidden="true"></div>
-        <div class="reflection-transcript talk-scroll" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора">
+        <div class="reflection-interior" id="reflection-interior" aria-hidden="true"></div>
+        <div class="reflection-welcome" id="reflection-welcome">
+          <div class="reflection-welcome-copy" id="reflection-welcome-copy"></div>
+          <button class="text-button talk-reply reflection-start" id="reflection-start" type="button">Поговорить</button>
+        </div>
+        <div class="reflection-transcript talk-scroll" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора" hidden>
           <div class="talk-exchange">
             <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
             <div class="talk-draft" id="reflection-draft" hidden>
@@ -183,14 +188,13 @@
             </div>
           </div>
         </div>
-        <footer class="reflection-footer talk-dock">
+        <footer class="reflection-footer talk-dock" hidden>
           <div class="reflection-actions" id="reflection-actions">
             <button type="button" data-reflection-action="vent">Хочу выговориться</button>
             <button type="button" data-reflection-action="practice">Разобрать последнюю практику</button>
           </div>
           <div class="talk-composer" id="reflection-composer"></div>
         </footer>
-        <button class="reflection-background" id="reflection-background" type="button" aria-label="Свернуть разговор"></button>
       </section>
 
       <nav class="space-tabs" id="space-tabs" aria-label="Разделы">

@@ -6,23 +6,12 @@
 }
 .practice-glow {
   position: absolute;
-  top: max(22px, calc(var(--safe-top) - 13px));
+  top: max(0px, calc(var(--safe-top) - 42px));
   left: 50%;
-  width: min(57%, 218px, 26dvh);
+  width: min(49%, 184px, 24dvh);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
-}
-.practice-glow::before {
-  position: absolute;
-  top: 16%;
-  left: 50%;
-  width: 51%;
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #000;
-  content: '';
 }
 .catalog-header {
   min-width: 0;

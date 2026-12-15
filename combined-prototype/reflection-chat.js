@@ -24,16 +24,18 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }) {
+export function mountReflectionChat({ onDive, onConversationChange, onPractice, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
+  const welcome = document.getElementById('reflection-welcome');
+  const start = document.getElementById('reflection-start');
   const transcript = document.getElementById('reflection-transcript');
   const messages = document.getElementById('reflection-messages');
   const actions = document.getElementById('reflection-actions');
   const practiceAction = actions.querySelector('[data-reflection-action="practice"]');
   const composer = document.getElementById('reflection-composer');
-  const background = document.getElementById('reflection-background');
+  const footer = composer.closest('.reflection-footer');
+  let state = 'welcome';
   let started = false;
-  let ambient = false;
   let step = 0;
   let reviewing = false;
 
@@ -42,6 +44,7 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   question.className = 'talk-line reflection-greeting-question';
   question.textContent = 'С чего хочется начать?';
   greeting.append(question);
+  document.getElementById('reflection-welcome-copy').append(greeting.cloneNode(true));
   messages.append(greeting);
 
   function scrollToLatest() {
@@ -49,19 +52,38 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   }
 
   function paint() {
-    const composing = screen.hasAttribute('data-composing');
-    screen.dataset.state = ambient ? 'ambient' : started ? 'messages' : 'greeting';
-    transcript.inert = composer.inert = actions.inert = ambient;
-    actions.hidden = started || composing;
-    background.setAttribute('aria-label', ambient ? 'Вернуться к разговору' : 'Свернуть разговор');
-    onArtworkLayout();
+    screen.dataset.state = state;
+    welcome.hidden = state === 'chat';
+    welcome.inert = state !== 'welcome';
+    transcript.hidden = footer.hidden = state !== 'chat';
+    actions.hidden = started || screen.hasAttribute('data-composing');
+    onConversationChange(state === 'entering' || state === 'chat');
   }
 
-  function setAmbient(value, focus = false) {
-    ambient = value;
-    if (ambient) demoReply.close();
+  function enter() {
+    if (state !== 'welcome') return;
+    state = 'entering';
     paint();
-    if (focus) (ambient ? background : screen).focus({ preventScroll: true });
+    screen.focus({ preventScroll: true });
+    onDive(true, () => {
+      state = 'chat';
+      paint();
+      scrollToLatest();
+      composer.querySelector('.talk-reply').focus({ preventScroll: true });
+    });
+  }
+
+  function returnToWelcome() {
+    if (state === 'welcome' || state === 'leaving') return;
+    state = 'leaving';
+    demoReply.close();
+    paint();
+    screen.focus({ preventScroll: true });
+    onDive(false, () => {
+      state = 'welcome';
+      paint();
+      start.focus({ preventScroll: true });
+    });
   }
 
   function appendMessages(...entries) {
@@ -94,11 +116,11 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
     },
   });
 
-  background.addEventListener('click', (event) => setAmbient(!ambient, event.detail === 0));
+  start.addEventListener('click', enter);
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    setAmbient(!ambient, true);
+    returnToWelcome();
   });
   actions.querySelector('[data-reflection-action="vent"]').addEventListener('click', () => {
     appendMessages(makeMessage(guideName, 'Я слушаю. Расскажите, что случилось.'));
@@ -118,10 +140,17 @@ export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }
   return {
     show(focus) {
       practiceAction.textContent = getLastCase() ? 'Разобрать последнюю практику' : 'Перейти к практике';
-      setAmbient(false, focus);
-      scrollToLatest();
+      state = 'welcome';
+      paint();
+      if (focus) screen.focus({ preventScroll: true });
     },
-    restore() { setAmbient(false, true); },
-    hide: () => demoReply.close(),
+    activateTab() {
+      if (state === 'welcome') start.focus({ preventScroll: true });
+      else returnToWelcome();
+    },
+    hide() {
+      state = 'welcome';
+      demoReply.close();
+    },
   };
 }

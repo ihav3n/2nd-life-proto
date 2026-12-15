@@ -2,43 +2,53 @@
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
   grid-template-rows: minmax(0, 1fr) auto;
 }
-.reflection-entity {
+.reflection-entity, .reflection-interior {
   position: absolute;
-  top: 34%;
   left: 50%;
-  width: min(100%, 380px, 46dvh);
   aspect-ratio: 1;
-  transform: translate(-50%, -50%) scale(1.16);
-  opacity: .85;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
-.reflection-screen[data-state='ambient'] .reflection-entity { opacity: 1; }
-.reflection-screen[data-composing] .reflection-entity {
-  top: 26%;
-  width: min(72%, 268px, 40dvh);
-  opacity: .52;
+.reflection-entity {
+  top: 30%;
+  width: min(94%, 370px, 42dvh);
+  opacity: .84;
 }
-.reflection-screen :is(.reflection-transcript, .reflection-footer) {
-  transition: opacity 210ms ease, visibility 0s;
+.reflection-interior {
+  top: 50%;
+  width: max(115%, 118dvh);
 }
-.reflection-screen[data-state='ambient'] :is(.reflection-transcript, .reflection-footer) {
-  opacity: 0;
-  visibility: hidden;
-  transition-delay: 0s, 210ms;
-}
-.reflection-background {
+.reflection-welcome {
   position: absolute;
-  z-index: -1;
   inset: 0;
-  width: 100%;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: default;
-  -webkit-tap-highlight-color: transparent;
+  text-align: center;
+  opacity: calc(1 - min(1, var(--reflection-depth, 0) * 2.8));
 }
-.reflection-background:focus-visible { outline-offset: -5px; }
+.reflection-welcome-copy {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100% - var(--scene-gutter) * 2, 35ch);
+  transform: translate(-50%, -50%);
+}
+.reflection-welcome-copy .talk-line {
+  color: var(--text);
+  text-wrap: balance;
+}
+.reflection-start {
+  position: absolute;
+  top: calc(50% + clamp(63px, 12dvh, 102px));
+  left: 50%;
+  transform: translateX(-50%);
+}
 .reflection-screen:focus { outline: none; }
+.reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {
+  animation: reflection-arrival 240ms var(--dialogue-ease) both;
+}
+@keyframes reflection-arrival {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 .reflection-transcript { overflow-anchor: none; }
 .reflection-transcript:focus-visible { outline-offset: -2px; }

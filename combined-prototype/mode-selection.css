@@ -63,6 +63,7 @@
   background: linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
     var(--orb-color-3) 50%, var(--orb-color-1) 76%);
   filter: blur(clamp(7px, 2.2vw, 14px));
+  opacity: calc(1 - var(--reflection-depth, 0));
 }
 .mode-copy {
   position: absolute;
