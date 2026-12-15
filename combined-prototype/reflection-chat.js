@@ -1,5 +1,3 @@
-import { mountModeEntity } from './src/ModeEntity.jsx';
-
 const promptForBoundary = 'Кому вы в последний раз хотели сказать «нет», но всё же согласились?';
 
 function makeMessage(speaker, text, isUser = false) {
@@ -15,7 +13,7 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ shell, mode, onBack, onPractice, onAmbientChange, getLastCase }) {
+export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPractice, onAmbientChange, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
   const header = document.getElementById('reflection-header');
   const title = document.getElementById('reflection-title');
@@ -32,7 +30,6 @@ export function mountReflectionChat({ shell, mode, onBack, onPractice, onAmbient
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let started = false;
   let ambient = false;
-  let entity;
 
   const greeting = makeMessage('uptou', 'Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
   const question = document.createElement('p');
@@ -142,10 +139,7 @@ export function mountReflectionChat({ shell, mode, onBack, onPractice, onAmbient
     show(focus) {
       screen.hidden = false;
       practiceAction.textContent = getLastCase() ? 'Разобрать последнюю практику' : 'Перейти к практике';
-      if (!entity) {
-        entity = mountModeEntity(artwork, mode);
-        entity.paint(reducedMotion.matches);
-      }
+      placeArtwork(artwork, mode);
       setAmbient(false, focus);
       scrollToLatest();
     },
@@ -154,8 +148,6 @@ export function mountReflectionChat({ shell, mode, onBack, onPractice, onAmbient
       if (screen.hidden) return;
       screen.hidden = true;
       input.blur();
-      entity?.dispose();
-      entity = undefined;
       resizeForKeyboard();
     },
   };

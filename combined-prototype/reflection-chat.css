@@ -15,11 +15,13 @@
 
 .reflection-field {
   position: absolute;
-  z-index: -2;
   inset: 0;
   background: radial-gradient(ellipse at 50% 34%, #111847 0%, #080b20 32%, #000 68%);
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 460ms var(--dialogue-ease);
 }
+.space-shell[data-view='reflection'] .reflection-field { opacity: 1; }
 .reflection-entity {
   position: absolute;
   z-index: -1;
@@ -31,15 +33,6 @@
   opacity: .8;
   pointer-events: none;
   transition: opacity 240ms var(--dialogue-ease);
-}
-.reflection-entity canvas { display: block; }
-.reflection-entity:not(:has(canvas))::before {
-  position: absolute;
-  inset: 20%;
-  border-radius: 48% 52% 56% 44%;
-  background: radial-gradient(ellipse at 60% 28%, #b4c6f6 4%, #5774e3 32%, #2835a4 55%, #11174a 76%);
-  filter: blur(13px);
-  content: "";
 }
 .reflection-screen:is([data-state='messages'], [data-state='typing']) .reflection-entity { opacity: .47; }
 .reflection-screen[data-state='ambient'] .reflection-entity { opacity: 1; }
@@ -168,7 +161,3 @@
 .space-shell[data-reflection-keyboard] .reflection-reply .primary-button { min-height: 42px; padding-block: 8px; }
 .space-shell[data-reflection-keyboard] .reflection-messages { padding-block: 8px 12px; }
 .space-shell[data-reflection-keyboard] .mode-device-indicator { display: none; }
-
-.mode-flight-field { z-index: 3; opacity: 0; }
-.reflection-screen.is-flight-target { z-index: 4; }
-.reflection-screen.is-flight-target .reflection-field { visibility: hidden; }

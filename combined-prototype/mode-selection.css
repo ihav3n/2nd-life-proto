@@ -35,18 +35,21 @@
   transform: translate3d(calc(-50% + var(--entity-x, 0px)), -50%, var(--entity-z, 0px))
     rotateY(var(--entity-turn, 0deg)) scale(var(--entity-scale, 1));
 }
-.mode-art canvas { display: block; filter: blur(4px); transform: scaleX(1.08); }
-.mode-slide[data-mode='profile'] canvas { translate: 1.1% 0; filter: grayscale(1) blur(4px); transform: rotate(-41deg) scale(1.145, 1.06); }
-.mode-slide[data-mode='practice'] canvas { translate: .65% 0; transform: rotate(-32deg) scale(1.156, 1.07); }
-.mode-slide[data-mode='reflection'] canvas { translate: -3.5% 0; transform: translateY(-12px) rotate(12deg) scaleX(1.08); }
-.mode-art:not(:has(canvas))::before {
+.mode-material {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  transform-origin: center;
+}
+.mode-material canvas { display: block; }
+.mode-material:not(:has(canvas))::before {
   content: '';
   position: absolute;
-  inset: 21%;
+  inset: 18%;
   border-radius: 53% 47% 44% 56% / 41% 37% 63% 59%;
   background: var(--entity-fallback);
-  filter: blur(16px);
-  transform: rotate(-16deg);
+  filter: blur(clamp(7px, 2.2vw, 14px));
 }
 .mode-copy {
   position: absolute;

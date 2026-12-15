@@ -17,3 +17,23 @@ export function mountModeEntity(element, { colors, pose = [0, 0] }) {
     dispose() { root.unmount(); },
   };
 }
+
+export function createModeArtwork() {
+  const materials = new Map();
+
+  return function placeArtwork(anchor, mode) {
+    let material = materials.get(mode.id);
+    if (!material) {
+      material = document.createElement('span');
+      material.className = 'mode-material';
+      material.style.setProperty('--entity-fallback', mode.fallback);
+      material.setAttribute('aria-hidden', 'true');
+      anchor.append(material);
+      mountModeEntity(material, mode).paint(false);
+      materials.set(mode.id, material);
+    } else if (material.parentElement !== anchor) {
+      anchor.append(material);
+    }
+    return material;
+  };
+}

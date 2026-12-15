@@ -1,5 +1,5 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
-import { makeProfileChart, revealProfileChart } from './profile-chart.js';
+import { makeProfileChart, profileMetricColor, revealProfileChart } from './profile-chart.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { revealSpaceElements } from './mode-flight.js';
 
@@ -129,7 +129,9 @@ export function mountProfileQuiz({ onReturnToCards, onFinish }) {
     const metrics = [...byId('profile-metrics').children].map((row) => {
       const item = row.cloneNode(true);
       const score = item.querySelector('dd');
-      score.textContent = `${value.metrics[score.dataset.metric]}%`;
+      const percent = value.metrics[score.dataset.metric];
+      score.textContent = `${percent}%`;
+      item.style.setProperty('--metric', profileMetricColor(percent));
       score.removeAttribute('data-metric');
       return item;
     });

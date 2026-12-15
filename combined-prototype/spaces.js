@@ -4,7 +4,8 @@ import { modeIndex, modes, mountModeSelection, tabTravelWidth } from './mode-sel
 import { makeProfileChart, profileMetricColor } from './profile-chart.js';
 import { mountProfileInvitation } from './profile-quiz.js';
 import { mountReflectionChat } from './reflection-chat.js';
-import { playModeFlight, revealSpaceElements } from './mode-flight.js';
+import { playModeTravel, revealSpaceElements } from './mode-flight.js';
+import { createModeArtwork } from './src/ModeEntity.jsx';
 
 const byId = (id) => document.getElementById(id);
 
@@ -22,13 +23,14 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
   const profileEmptyTitle = mountProfileInvitation(byId('profile-empty-card'), 'profile-empty-title');
-  for (const value of profile.querySelectorAll('[data-metric]')) {
-    value.parentElement.style.setProperty('--metric', profileMetricColor(value.dataset.metric));
-  }
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
   const practiceMode = modes[modeIndex('practice')];
+  const practiceAnchor = byId('practice-glow');
+  const reflectionAnchor = byId('reflection-entity');
+  const caseAnchor = byId('presence');
+  const placeArtwork = createModeArtwork();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const viewport = window.visualViewport;
   const root = document.documentElement;
@@ -37,7 +39,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   let lastCase;
   let transition;
   let fallbackMotion;
-  let modeFlight;
+  let modeTravel;
   let arrival = [];
   let navigation = 0;
 
@@ -89,18 +91,18 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     });
   }
 
-  function clearView(preparedDestination) {
+  function clearView() {
     if (view === 'case') closeCase();
     chooser.hide();
-    if (preparedDestination !== 'practice') practice.hide();
-    if (preparedDestination !== 'reflection') reflection.hide();
+    practice.hide();
+    reflection.hide();
     profile.hidden = true;
     profileEditor.hidden = true;
     resizeProfileEditor();
   }
 
-  function render(destination, { focus = true, item, caseId, preparedDestination }) {
-    clearView(preparedDestination);
+  function render(destination, { focus = true, item, caseId }) {
+    clearView();
     view = destination;
     shell.dataset.view = destination;
     shell.hidden = destination === 'case';
@@ -148,8 +150,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     transition = undefined;
     fallbackMotion?.cancel();
     fallbackMotion = undefined;
-    modeFlight?.cancel();
-    modeFlight = undefined;
+    modeTravel?.cancel();
+    modeTravel = undefined;
     sectionWheel.cancel();
     arrival.forEach((animation) => animation.cancel());
     arrival = [];
@@ -162,42 +164,73 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     root.style.removeProperty('--space-direction');
   }
 
+  function modeRoute(from, to) {
+    const room = from === 'chooser' ? to : from;
+    if ((from === 'chooser' || to === 'chooser') && ['practice', 'reflection'].includes(room)) {
+      if (selectedMode !== room) return null;
+      const chooserAnchor = shell.querySelector(`.mode-slide[data-mode="${room}"] .mode-art`);
+      const roomAnchor = room === 'practice' ? practiceAnchor : reflectionAnchor;
+      return {
+        source: from === 'chooser' ? chooserAnchor : roomAnchor,
+        target: to === 'chooser' ? chooserAnchor : roomAnchor,
+        mode: modes[modeIndex(room)],
+      };
+    }
+    if (from === 'practice' && to === 'case') {
+      return { source: practiceAnchor, target: caseAnchor, mode: practiceMode };
+    }
+    if (from === 'case' && to === 'practice') {
+      return { source: caseAnchor, target: practiceAnchor, mode: practiceMode };
+    }
+    return null;
+  }
+
+  function travelWithArtwork({ target, mode }, from, sourceOpacity, destination, options) {
+    if (!from?.width || !target?.animate) return false;
+    render(destination, options);
+
+    const material = placeArtwork(target, mode);
+    const dialogue = destination === 'case' ? target.querySelector('.dialogue-entity') : null;
+    const restore = () => {
+      if (destination === 'case' && material.parentElement === caseAnchor) {
+        placeArtwork(practiceAnchor, practiceMode);
+      }
+    };
+    const travel = playModeTravel({
+      material, from, to: target, sourceOpacity, targetOpacity: getComputedStyle(target).opacity, dialogue,
+      onFinish() {
+        restore();
+        modeTravel = undefined;
+      },
+    });
+    if (travel) {
+      modeTravel = {
+        cancel() {
+          travel.cancel();
+          restore();
+        },
+      };
+      revealView(destination, { delay: 130, duration: 230, stagger: 26, distance: 0 });
+    } else {
+      restore();
+    }
+    return true;
+  }
+
   function show(destination = 'chooser', options = {}) {
-    interruptTransition();
     const from = view;
+    const route = reducedMotion.matches ? null : modeRoute(from, destination);
+    // Take the currently rendered position before interrupting an in-progress trip.
+    const sourceMaterial = route?.source?.querySelector('.mode-material') ?? route?.source;
+    const origin = sourceMaterial?.getBoundingClientRect();
+    const originOpacity = route?.source ? getComputedStyle(route.source).opacity : undefined;
+    interruptTransition();
     if (from === destination && !options.caseId) return;
     if (!from || reducedMotion.matches) {
       render(destination, options);
       return;
     }
-    if (from === 'chooser' && (destination === 'reflection' || destination === 'practice')) {
-      const art = shell.querySelector(`.mode-slide[data-mode="${destination}"] .mode-art`);
-      const enteringPractice = destination === 'practice';
-      const target = enteringPractice ? practiceScreen : reflectionScreen;
-      const controller = enteringPractice ? practice : reflection;
-      const tabsWereHidden = tabs.hidden;
-      if (art?.animate) {
-        target.classList.add('is-flight-target');
-        controller.show(false);
-        tabs.hidden = tabsWereHidden;
-        modeFlight = playModeFlight({
-          shell, art, target, enteringPractice,
-          onLand() {
-            modeFlight = undefined;
-            target.classList.remove('is-flight-target');
-            render(destination, { ...options, preparedDestination: destination });
-          },
-          onCancel() {
-            target.classList.remove('is-flight-target');
-            controller.hide();
-            tabs.hidden = tabsWereHidden;
-          },
-        });
-        if (modeFlight) return;
-        target.classList.remove('is-flight-target');
-        controller.hide();
-      }
-    }
+    if (route && travelWithArtwork(route, origin, originOpacity, destination, options)) return;
 
     const pair = [from, destination];
     const sectionTurn = pair.every((id) => modeIndex(id) >= 0);
@@ -253,11 +286,12 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     active.finished.then(finish, finish);
   }
 
-  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs });
-  const practice = mountHome({ practiceMode, onStartCase: (item) => show('case', { item }) });
+  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, placeArtwork });
+  const practice = mountHome({ practiceMode, placeArtwork, onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     shell,
     mode: modes[modeIndex('reflection')],
+    placeArtwork,
     onBack: () => show('chooser'),
     onPractice: () => show('practice'),
     onAmbientChange(ambient) {
@@ -344,7 +378,9 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
       if (!portrait) return;
       profileChart.replaceChildren(makeProfileChart(portrait.metrics));
       for (const value of profile.querySelectorAll('[data-metric]')) {
-        value.textContent = `${portrait.metrics[value.dataset.metric]}%`;
+        const score = portrait.metrics[value.dataset.metric];
+        value.textContent = `${score}%`;
+        value.parentElement.style.setProperty('--metric', profileMetricColor(score));
       }
       profilePronouns.textContent = portrait.pronouns ?? '';
       profilePronouns.hidden = !profilePronouns.textContent;

@@ -7,17 +7,6 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-.practice-glow canvas { display: block; }
-.home-screen.is-flight-target .practice-glow { opacity: 0; }
-.home-screen.is-flight-target :is(.home-categories, .case-carousel) { opacity: 0; }
-.practice-glow:not(:has(canvas))::before {
-  position: absolute;
-  inset: 18%;
-  border-radius: 50%;
-  background: linear-gradient(140deg, #8234d6, #c22985 36%, #ffcf45 51%, #b62087 67%, #542d9e);
-  filter: blur(8px);
-  content: '';
-}
 .home-categories {
   position: absolute;
   top: 13.5%;

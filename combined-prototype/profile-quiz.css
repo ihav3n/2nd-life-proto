@@ -47,7 +47,7 @@
   user-select: none;
 }
 .quiz-chart { inline-size: min(75%, 220px, 31dvh); }
-.quiz-chart svg { display: block; width: 100%; }
+.quiz-chart svg { display: block; width: 100%; overflow: visible; }
 .quiz-offer-card h1, .quiz-result h1, .quiz-prompt h1 {
   color: #fff;
   font: 400 clamp(26px, 7.7vw, 34px)/1.08 var(--heading-font);
@@ -183,7 +183,17 @@
 }
 .quiz-result-metrics > div { display: flex; gap: 4px; justify-content: space-between; align-items: baseline; }
 .quiz-result-metrics dt { font: 400 13px/1.25 var(--font); color: #c3c3c6; }
-.quiz-result-metrics dd { margin: 0; font: 400 11px/1.4 var(--speaker-font); color: var(--metric); }
+.quiz-result-metrics dd { margin: 0; font: 400 11px/1.4 var(--speaker-font); color: #eee; }
+.quiz-result-metrics dd::before {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--metric);
+  vertical-align: .14em;
+  content: '';
+}
 
 @media (max-height: 660px) {
   .quiz-question-body { gap: 16px; padding-top: 12px; }

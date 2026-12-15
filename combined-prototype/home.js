@@ -1,7 +1,6 @@
 import { createCardCarousel } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { CASE_CATEGORIES } from './home-data.js';
-import { mountModeEntity } from './src/ModeEntity.jsx';
 
 function makeCard(item, index, count, start) {
   const card = document.createElement('article');
@@ -32,7 +31,7 @@ function makeCard(item, index, count, start) {
   return card;
 }
 
-export function mountHome({ onStartCase, practiceMode }) {
+export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
   const screen = document.getElementById('home-screen');
   const stage = document.getElementById('case-carousel');
   const pagination = document.getElementById('case-pagination');
@@ -41,7 +40,6 @@ export function mountHome({ onStartCase, practiceMode }) {
   let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
-  let entity;
   let cards = [];
   let spacing = 0;
   let cardWidth = 0;
@@ -142,8 +140,6 @@ export function mountHome({ onStartCase, practiceMode }) {
       screen.hidden = true;
       categoryMotion?.cancel();
       carousel.cancel();
-      entity?.dispose();
-      entity = undefined;
     },
     show(focus, caseId) {
       screen.hidden = false;
@@ -151,8 +147,7 @@ export function mountHome({ onStartCase, practiceMode }) {
         const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
         if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
       }
-      entity ??= mountModeEntity(glow, practiceMode);
-      entity.paint(false);
+      placeArtwork(glow, practiceMode);
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });
     },

@@ -1,6 +1,5 @@
 import { createCardCarousel } from './card-carousel.js';
 import { createOnboardingScene } from './onboarding-camera.js';
-import { mountModeEntity } from './src/ModeEntity.jsx';
 
 export const modes = [
   {
@@ -36,7 +35,6 @@ function makeSlide(mode) {
   art.style.setProperty('--entity-size', `${mode.size}px`);
   art.style.setProperty('--entity-width', `${mode.size / 390 * 100}vw`);
   art.style.setProperty('--entity-height', `${mode.size / 844 * 100}dvh`);
-  art.style.setProperty('--entity-fallback', mode.fallback);
 
   const copy = document.createElement('div');
   copy.className = 'mode-copy';
@@ -49,7 +47,7 @@ function makeSlide(mode) {
   return { ...mode, slide, art };
 }
 
-export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
+export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, placeArtwork }) {
   const screen = document.getElementById('mode-selection');
   const stage = document.getElementById('mode-stage');
   const openTarget = document.getElementById('mode-open');
@@ -62,7 +60,6 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
 
   let selected = modeIndex('practice');
   let moving = false;
-  let entitiesMounted = false;
   let scene;
 
   function measureScene() {
@@ -163,12 +160,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs }) {
     show(id, focus) {
       screen.hidden = false;
       measureScene();
-      // Keep each material and its animation phase when the camera changes focus.
-      // Orb stops its render loop on its own while the chooser is hidden.
-      if (!entitiesMounted) {
-        slides.forEach((slide) => mountModeEntity(slide.art, slide).paint(false));
-        entitiesMounted = true;
-      }
+      slides.forEach((slide) => placeArtwork(slide.art, slide));
       carousel.reset(modeIndex(id));
       select(carousel.getIndex());
       if (focus) openTarget.focus({ preventScroll: true });
