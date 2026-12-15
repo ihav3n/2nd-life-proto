@@ -1,0 +1,10 @@
+/* Preserve the cascade from global rules to screen-specific overrides. */
+@import './styles.css';
+@import '../app/integration.css';
+@import '../shared/conversation/conversation.css';
+@import '../features/practice/home.css';
+@import '../app/mode-selection.css';
+@import '../app/sections.css';
+@import '../features/reflection/reflection-chat.css';
+@import '../features/onboarding/onboarding.css';
+@import '../features/profile/profile-quiz.css';

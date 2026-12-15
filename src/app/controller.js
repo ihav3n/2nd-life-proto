@@ -1,0 +1,552 @@
+import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '../features/practice/scenario.js';
+import { createTypingCadence, prepareTypedLine } from '../shared/conversation/typing.js';
+import { mountSpaces } from './spaces.js';
+import { mountOnboarding } from '../features/onboarding/onboarding.js';
+import { loadOnboardingProgress, saveOnboardingProgress } from '../features/onboarding/onboarding-data.js';
+import { CASE_CATEGORIES, INTRO_CASE_ID } from '../features/practice/home-data.js';
+import { previewScene } from '../preview/preview-environment.js';
+import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
+import { mountProfileQuiz } from '../features/profile/profile-quiz.js';
+import { mountDemoReply } from '../shared/conversation/demo-reply.js';
+import { makeTalkMessage, mountTalkStage } from '../shared/conversation/talk-stage.js';
+import { motionTime } from '../preview/preview-tuning.js';
+import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
+
+const $ = (id) => document.getElementById(id);
+const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
+const preview = previewScene() ?? (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview'));
+const standReplay = selectedReplay();
+const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
+const elements = {
+  call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
+  practiceComposer: $('practice-composer'), exit: $('exit-practice'),
+  utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
+  reviewButton: $('review-button'), review: $('review'),
+  hint: $('hint-dialog'), hintButton: $('hint-button'),
+  pause: $('pause-dialog'), conversation: $('conversation'), archive: $('practice-history'),
+};
+
+let index = 0;
+let phase = 'idle';
+let actorEmotion = 'Neutral';
+let dialogueSession = 0;
+let history = [];
+let clock = null;
+let clockTask = null;
+let remaining = 0;
+let due = 0;
+let paused = true;
+let lastPracticeReply;
+let frozenSceneAnimations = [];
+let hintCloseTimer = null;
+let hintClosing = false;
+let hintOpenFrame = null;
+let dialogue = scenario;
+let spaces;
+let quiz;
+let onboardingController;
+let quizReturn = 'chooser';
+let quizFromOnboarding = false;
+const savedPortrait = loadPortrait();
+let onboardingProgress = loadOnboardingProgress();
+const practiceStage = mountTalkStage(elements.call, elements.conversation);
+
+function updateOnboardingProgress(status, step = onboardingProgress?.step ?? 0) {
+  onboardingProgress = { status, step };
+  saveOnboardingProgress(onboardingProgress);
+  spaces.setIntroProgress(status);
+}
+
+
+function clearClock() {
+  clearTimeout(clock);
+  clock = null;
+  clockTask = null;
+  remaining = 0;
+}
+
+function schedule(task, delay) {
+  clearClock();
+  clockTask = task;
+  remaining = delay;
+  if (!paused) armClock();
+}
+
+function armClock() {
+  if (!clockTask) return;
+  due = performance.now() + remaining;
+  clock = setTimeout(() => {
+    const task = clockTask;
+    clearClock();
+    task();
+  }, remaining);
+}
+
+function pauseClock() {
+  if (paused) return;
+  paused = true;
+  elements.call.dataset.paused = 'true';
+  if (clock !== null) {
+    remaining = Math.max(0, due - performance.now());
+    clearTimeout(clock);
+    clock = null;
+  }
+}
+
+function resumeClock() {
+  if (!paused) return;
+  paused = false;
+  elements.call.dataset.paused = 'false';
+  armClock();
+}
+
+function publishState() {
+  window.dispatchEvent(new CustomEvent('dialogue:state', {
+    detail: {
+      scenario: dialogue.id,
+      turn: index,
+      phase,
+      speaker: phase === 'user' ? 'user' : phase === 'speaking' ? (dialogue === scenario ? 'mother' : 'actor') : null,
+      emotion: dialogue.turns[index].emotion ?? 'neutral',
+      emotionId: actorEmotion,
+      session: dialogueSession,
+      paused,
+    },
+  }));
+}
+
+function render() {
+  elements.call.dataset.phase = phase;
+  elements.call.dataset.paused = String(paused);
+  elements.practiceComposer.hidden = phase !== 'user';
+  elements.reviewButton.hidden = phase !== 'complete';
+  elements.hintButton.hidden = phase === 'complete';
+  elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
+  elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
+  requestAnimationFrame(layoutConversation);
+  publishState();
+}
+
+function layoutConversation() {
+  if (elements.call.hidden) return;
+  practiceStage.align();
+  spaces.layoutArtwork();
+}
+
+function streamLine(text, complete) {
+  const finish = () => {
+    elements.mother.dataset.streaming = 'false';
+    elements.mother.setAttribute('aria-busy', 'false');
+    const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
+    schedule(() => {
+      phase = complete ? 'complete' : 'user';
+      if (complete && dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped') {
+        updateOnboardingProgress('complete');
+      }
+      render();
+    }, readingPause);
+  };
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    elements.mother.textContent = text;
+    finish();
+    return;
+  }
+
+  const typed = prepareTypedLine(elements.mother, text);
+  const cadence = createTypingCadence(typed.characters, 'speaker');
+  elements.mother.dataset.streaming = 'true';
+
+  let position = 0;
+  const reveal = () => {
+    typed.revealThrough(++position);
+    if (position < typed.characters.length) schedule(reveal, cadence[position]);
+    else {
+      typed.finish();
+      finish();
+    }
+  };
+  schedule(reveal, cadence[0]);
+}
+
+function beginTurn(ready = false) {
+  const before = practiceStage.snapshot();
+  const { line, reply } = dialogue.turns[index];
+  phase = ready && reply !== null ? 'user' : 'speaking';
+  practiceReply.close();
+  history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
+  render();
+  if (phase === 'user') {
+    elements.mother.textContent = line;
+    elements.mother.dataset.streaming = 'false';
+    elements.mother.setAttribute('aria-busy', 'false');
+  } else streamLine(line, reply === null);
+  practiceStage.present(elements.utterance, lastPracticeReply, { before, animate: !ready });
+}
+
+function sendPracticeReply(draft, before) {
+  if (phase !== 'user' || paused || elements.hint.open || elements.pause.open) return;
+  if (dialogue === scenario) {
+    actorEmotion = getReplyReaction(index, draft).emotionId;
+  } else {
+    spaces.recordCase(dialogue);
+  }
+  history.push({ speaker: 'user', text: draft });
+  practiceStage.remember(lastPracticeReply, makeTalkMessage(dialogue.speaker, elements.mother.textContent));
+  lastPracticeReply = makeTalkMessage('Вы', draft);
+  phase = 'responding';
+  render();
+  const recedeDuration = motionTime('send', 560);
+  practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft, recedeDuration });
+  schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
+}
+
+const practiceReply = mountDemoReply({
+  screen: elements.call,
+  composer: elements.practiceComposer,
+  draft: elements.draft,
+  getExample: () => dialogue.turns[index].reply,
+  snapshot: practiceStage.snapshot,
+  onSubmit: sendPracticeReply,
+  onLayout(change, before) {
+    if (change === 'open') practiceStage.present(elements.draft, elements.utterance, { before });
+    if (change === 'close') practiceStage.present(elements.utterance, lastPracticeReply, { before });
+    layoutConversation();
+  },
+});
+
+function pauseScene() {
+  frozenSceneAnimations = typeof elements.call.getAnimations === 'function'
+    ? elements.call.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running')
+    : [];
+  frozenSceneAnimations.forEach(animation => animation.pause());
+  pauseClock();
+}
+
+function resumeScene() {
+  resumeClock();
+  frozenSceneAnimations.forEach(animation => {
+    if (animation.playState === 'paused' && animation.effect?.target?.isConnected) animation.play();
+  });
+  frozenSceneAnimations = [];
+}
+
+function assistanceHistory() {
+  return history.map((line, position) => {
+    if (position === history.length - 1 && line.speaker !== 'user'
+      && phase === 'speaking' && elements.mother.dataset.streaming === 'true') {
+      const visibleText = [...elements.mother.querySelectorAll('.stream-character.is-visible')]
+        .map(character => character.textContent).join('');
+      return { ...line, text: visibleText };
+    }
+    return { ...line };
+  }).filter(line => line.text.trim());
+}
+
+function appendMarkedQuote(quote, text, markedText) {
+  const start = markedText ? text.toLowerCase().indexOf(markedText.toLowerCase()) : -1;
+  if (start < 0) {
+    quote.textContent = text;
+    return;
+  }
+  const mark = document.createElement('mark');
+  mark.textContent = text.slice(start, start + markedText.length);
+  quote.append(document.createTextNode(text.slice(0, start)), mark,
+    document.createTextNode(text.slice(start + markedText.length)));
+}
+
+function renderAssistanceHistory(entries) {
+  let latestCheckpoint = null;
+  const rows = entries.map((line) => {
+    const row = document.createElement('li');
+    const speaker = document.createElement('span');
+    speaker.className = 'history-speaker';
+    speaker.textContent = line.label ?? 'Вы';
+    const quote = document.createElement('p');
+    quote.className = 'history-text';
+    const checkpoint = dialogue === scenario ? getConversationCheckpoint(line) : null;
+    appendMarkedQuote(quote, line.text, checkpoint?.mark);
+    row.append(speaker, quote);
+
+    if (checkpoint) {
+      row.dataset.checkpoint = checkpoint.kind;
+      const details = document.createElement('details');
+      details.className = 'checkpoint';
+      const summary = document.createElement('summary');
+      const label = document.createElement('span');
+      label.textContent = checkpoint.label;
+      const toggle = document.createElement('span');
+      toggle.className = 'checkpoint-toggle';
+      toggle.textContent = '+';
+      toggle.setAttribute('aria-hidden', 'true');
+      summary.append(label, toggle);
+      const note = document.createElement('div');
+      note.className = 'checkpoint-note';
+      const observation = document.createElement('p');
+      observation.textContent = checkpoint.observation;
+      const direction = document.createElement('p');
+      direction.className = 'checkpoint-next';
+      const directionLabel = document.createElement('span');
+      directionLabel.textContent = 'Направление';
+      direction.append(directionLabel, document.createTextNode(checkpoint.direction));
+      note.append(observation, direction);
+      details.append(summary, note);
+      row.append(details);
+      latestCheckpoint = details;
+    }
+    return row;
+  });
+  $('history-list').replaceChildren(...rows);
+  $('history-empty').hidden = entries.length > 0;
+  if (latestCheckpoint) latestCheckpoint.open = true;
+  return latestCheckpoint;
+}
+
+function closeHint() {
+  if (!elements.hint.open || hintClosing) return;
+  hintClosing = true;
+  cancelAnimationFrame(hintOpenFrame);
+  elements.hint.classList.remove('is-active');
+  elements.call.dataset.assistance = 'false';
+  const transitionDuration = (element) => Math.max(...getComputedStyle(element).transitionDuration
+    .split(',').map(duration => parseFloat(duration) * 1000));
+  const duration = Math.max(transitionDuration(elements.call), transitionDuration(elements.hint));
+  hintCloseTimer = setTimeout(() => elements.hint.close(), duration);
+}
+
+elements.hintButton.addEventListener('click', () => {
+  if (elements.hint.open) return;
+  pauseScene();
+  hintClosing = false;
+  const entries = assistanceHistory();
+  const hint = dialogue === scenario ? getHint(entries, index) : {
+    title: 'Что вы хотите обсудить?',
+    intro: dialogue.description,
+    directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
+    note: '',
+  };
+  $('direction-heading').textContent = hint.title;
+  $('hint-intro').textContent = hint.intro;
+  $('hint-note').textContent = hint.note;
+  $('hint-directions').replaceChildren(...hint.directions.map((text) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  const latestCheckpoint = renderAssistanceHistory(entries);
+  const content = elements.hint.querySelector('.hint-content');
+  content.scrollTop = 0;
+  elements.hint.showModal();
+  // Resolve the transparent starting state before opening the foreground layer.
+  void elements.hint.offsetWidth;
+  elements.call.dataset.assistance = 'true';
+  hintOpenFrame = requestAnimationFrame(() => {
+    elements.hint.classList.add('is-active');
+    if (latestCheckpoint) {
+      const row = latestCheckpoint.closest('li');
+      const offset = row.getBoundingClientRect().top - content.getBoundingClientRect().top;
+      content.scrollTop = Math.max(0, offset - 20);
+    }
+  });
+  publishState();
+});
+$('close-hint-button').addEventListener('click', closeHint);
+$('continue-button').addEventListener('click', closeHint);
+elements.hint.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeHint();
+});
+elements.hint.addEventListener('close', () => {
+  clearTimeout(hintCloseTimer);
+  hintClosing = false;
+  elements.hint.classList.remove('is-active');
+  elements.call.dataset.assistance = 'false';
+  if (phase === 'idle') frozenSceneAnimations = [];
+  else resumeScene();
+  publishState();
+  layoutConversation();
+});
+elements.exit.addEventListener('click', () => {
+  pauseClock();
+  elements.pause.showModal();
+  publishState();
+});
+$('resume-button').addEventListener('click', () => elements.pause.close());
+elements.pause.addEventListener('close', () => {
+  if (phase !== 'idle') resumeClock();
+  publishState();
+});
+
+function closeConversation() {
+  clearClock();
+  clearTimeout(hintCloseTimer);
+  cancelAnimationFrame(hintOpenFrame);
+  paused = true;
+  phase = 'idle';
+  practiceReply.close();
+  if (elements.pause.open) elements.pause.close();
+  if (elements.hint.open) elements.hint.close();
+  frozenSceneAnimations = [];
+  elements.call.dataset.paused = 'true';
+  elements.call.dataset.assistance = 'false';
+  dialogue = scenario;
+  index = 0;
+  actorEmotion = 'Neutral';
+  delete elements.call.dataset.case;
+  delete elements.review.dataset.case;
+  publishState();
+}
+
+function showHome() {
+  spaces.show(dialogue === scenario ? 'chooser' : 'practice');
+}
+
+function restart({ ready = false } = {}) {
+  clearClock();
+  clearTimeout(hintCloseTimer);
+  cancelAnimationFrame(hintOpenFrame);
+  frozenSceneAnimations = [];
+  elements.call.dataset.assistance = 'false';
+  if (elements.pause.open) elements.pause.close();
+  if (elements.hint.open) elements.hint.close();
+  paused = false;
+  index = 0;
+  actorEmotion = 'Neutral';
+  dialogueSession += 1;
+  history = [];
+  lastPracticeReply = undefined;
+  elements.archive.replaceChildren();
+  practiceStage.present(null, null, { animate: false });
+  elements.speaker.textContent = dialogue.label;
+  elements.partner.textContent = dialogue.speaker;
+  elements.conversation.setAttribute('aria-label', `История разговора. ${dialogue.label}`);
+  beginTurn(ready);
+  requestAnimationFrame(layoutConversation);
+}
+
+function openCatalogCase(item, focus) {
+  const title = item.title.replace('\n', ' ');
+  dialogue = {
+    ...item,
+    label: title,
+    turns: [
+      { line: item.opening, reply: item.reply },
+      ...item.followUps,
+      { line: item.closing, reply: null },
+    ],
+    review: { title, paragraphs: [item.description], takeaway: item.takeaway },
+  };
+  elements.call.dataset.case = item.id;
+  elements.review.dataset.case = item.id;
+  restart({ ready: standReplay === 'send' && dialogueSession === 0 });
+  if (focus) elements.exit.focus({ preventScroll: true });
+}
+
+async function startQuiz(returnTo = 'chooser', fromCards = false) {
+  quizReturn = returnTo;
+  quizFromOnboarding = fromCards;
+  spaces.show('quiz', { background: fromCards ? 'intro' : undefined });
+  quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
+  if (fromCards) {
+    await onboardingController.turnToOffer();
+    spaces.clearBackdrop('quiz');
+    quiz.finishArrival();
+  }
+}
+$('reset-button').addEventListener('click', restart);
+$('restart-button').addEventListener('click', () => {
+  spaces.show('case');
+  restart();
+  elements.exit.focus({ preventScroll: true });
+});
+$('back-to-home-button').addEventListener('click', showHome);
+$('pause-home-button').addEventListener('click', showHome);
+$('reflect-review-button').addEventListener('click', () => spaces.reviewInReflection(dialogue.label));
+
+elements.reviewButton.addEventListener('click', () => {
+  const { title, paragraphs, takeaway } = dialogue.review;
+  const heading = $('review-title');
+  heading.textContent = title;
+  $('review-summary').replaceChildren(...paragraphs.map((text) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    return paragraph;
+  }));
+  $('review-takeaway').textContent = takeaway;
+  phase = 'review';
+  spaces.show('review');
+  publishState();
+  heading.focus({ preventScroll: true });
+});
+
+export function mountApp(model) {
+  spaces = mountSpaces({
+    model, casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
+    onStartQuiz: () => startQuiz('profile'),
+    onResumeIntro() {
+      spaces.show('intro');
+      onboardingController.show(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0);
+      $('onboarding-next').focus({ preventScroll: true });
+    },
+  });
+  document.fonts.addEventListener('loadingdone', layoutConversation);
+  quiz = mountProfileQuiz({
+    async onReturnToCards() {
+      spaces.show('intro', { background: 'quiz' });
+      await onboardingController.returnFromOffer();
+      spaces.clearBackdrop('intro');
+    },
+    onFinish(portrait, panel) {
+      if (quizFromOnboarding) updateOnboardingProgress('complete');
+      if (portrait) {
+        savePortrait(portrait);
+        spaces.setPortrait(portrait);
+      }
+      const sourceArtwork = panel?.querySelector('.quiz-chart > svg');
+      onboardingController.reset();
+      spaces.show(quizReturn, { focus: false, sourceArtwork });
+    },
+    onExit() {
+      if (quizReturn === 'profile') spaces.focusProfile();
+      else $('mode-open').focus({ preventScroll: true });
+    },
+  });
+  spaces.setPortrait(preview === 'portrait' && !savedPortrait ? {
+    metrics: { u: 83, eq: 79, sg: 69, tp: 58, sm: 71, au: 87 },
+    pronouns: '',
+  } : savedPortrait);
+  spaces.setIntroProgress(onboardingProgress?.status);
+  onboardingController = mountOnboarding({
+    onComplete: () => startQuiz('chooser', true),
+    onSkip(step) {
+      if (onboardingProgress?.status !== 'complete') updateOnboardingProgress('skipped', step);
+      onboardingController.reset();
+      spaces.show();
+    },
+  });
+  if (homePreview) {
+    const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
+    spaces.show(destination, { focus: false, catalog: preview === 'cases' });
+  } else if (preview === 'portrait') {
+    spaces.show('profile', { focus: false });
+  } else if (preview === 'dialogue') {
+    const item = CASE_CATEGORIES[0].cases.find(({ id }) => id === INTRO_CASE_ID);
+    spaces.show('case', { item, focus: false });
+  } else if (preview === 'intro') {
+    spaces.show('intro');
+    onboardingController.show();
+  } else if (preview === 'quiz') {
+    startQuiz();
+  } else if (preview === 'first-practice') {
+    spaces.show('case');
+    restart();
+  } else if (onboardingProgress) {
+    spaces.show(undefined, { focus: false });
+  } else {
+    spaces.show('intro');
+    onboardingController.show();
+  }
+  publishState();
+  if (standReplay) void playStandReplay(standReplay, spaces);
+  document.fonts.ready.then(layoutConversation);
+}
