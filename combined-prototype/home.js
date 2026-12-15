@@ -1,4 +1,4 @@
-import { createCardCarousel } from './card-carousel.js';
+import { createCardCarousel, wrapCarouselOffset } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 
@@ -71,13 +71,13 @@ export function mountHome({ onStartCase }) {
 
   function resizeCards() {
     cardWidth = cards[0]?.offsetWidth ?? 0;
-    spacing = cardWidth + 10;
+    spacing = cardWidth + 8;
     carousel.repaint();
   }
 
   function paint(index, phase) {
     cards.forEach((card, item) => {
-      const offset = item - index - phase;
+      const offset = wrapCarouselOffset(item - index - phase, cards.length);
       const distance = Math.abs(offset);
       const near = Math.min(distance, 1);
       const side = Math.sign(offset);
@@ -112,6 +112,7 @@ export function mountHome({ onStartCase }) {
     },
     wheel: true,
     lockAxis: true,
+    loop: true,
     glideDuration: 570,
   });
 

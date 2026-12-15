@@ -29,7 +29,8 @@ export function mountTalkStage(screen, transcript) {
     if (!latest || transcript.hidden || screen.hidden) return;
     const halfHeight = latest.offsetHeight / 2;
     const end = transcript.offsetTop + transcript.clientHeight;
-    const wanted = screen.clientHeight * .475 - (focus ? 0 : 68);
+    const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;
+    const wanted = screen.clientHeight * focusY - (focus ? 0 : 68);
     const center = Math.min(wanted, end - halfHeight - 10);
     transcript.style.setProperty('--talk-history-inset', `${end - center - halfHeight}px`);
     transcript.style.setProperty('--talk-history-extent', `${archive?.offsetHeight ?? 0}px`);

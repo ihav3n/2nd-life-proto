@@ -13,7 +13,7 @@
 .reflection-entity {
   top: var(--mode-art-center);
   width: min(91%, 335px, 40dvh);
-  opacity: .84;
+  opacity: .67;
 }
 .reflection-interior {
   top: 50%;
@@ -27,18 +27,18 @@
 }
 .reflection-welcome-copy {
   position: absolute;
-  top: 57%;
+  top: var(--talk-focus-y);
   left: 50%;
-  width: min(100% - var(--scene-gutter) * 2, 35ch);
+  width: calc(100% - var(--scene-gutter) * 2);
   transform: translate(-50%, -50%);
 }
 .reflection-welcome-copy .talk-line {
-  color: var(--text);
-  text-wrap: balance;
+  font-size: var(--talk-focus-size);
 }
+.reflection-welcome-copy .talk-author { color: var(--secondary); }
 .reflection-start {
   position: absolute;
-  top: 69%;
+  top: var(--talk-reply-y);
   left: 50%;
   transform: translateX(-50%);
 }
@@ -89,8 +89,3 @@
 .reflection-transcript:focus-visible { outline-offset: -2px; }
 .reflection-greeting-question { margin-top: 8px; }
 .reflection-footer { min-height: 44px; }
-
-@media (max-height: 680px) {
-  .reflection-welcome-copy { top: 58%; }
-  .reflection-start { top: 72%; }
-}

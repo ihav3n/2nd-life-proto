@@ -1,4 +1,9 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const wrap = (value, length) => ((value % length) + length) % length;
+
+export function wrapCarouselOffset(offset, length) {
+  return wrap(offset + length / 2, length) - length / 2;
+}
 
 const rubberband = (distance, dimension, constant = 0.55) => (
   (distance * dimension * constant) / (dimension + constant * Math.abs(distance))
@@ -28,6 +33,7 @@ export function createCardCarousel({
   wheel = false,
   lockAxis = false,
   multiStep = false,
+  loop = false,
   commitDistance,
 }) {
   if (!stage || typeof getCount !== 'function' || typeof paint !== 'function') {
@@ -59,6 +65,9 @@ export function createCardCarousel({
 
   const count = () => Math.max(0, Number(getCount()) || 0);
   const bounded = (value) => clamp(value, 0, Math.max(0, count() - 1));
+  const isLooping = () => loop && count() > 1;
+  const selectedIndex = (value) => isLooping() ? wrap(value, count()) : bounded(value);
+  const travelTo = (offset) => isLooping() ? offset : bounded(index + offset) - index;
   const width = () => Math.max(1, Number(getWidth?.(pointerSurface)) || stage.clientWidth || 1);
   const setMoving = (value) => {
     if (moving === value) return;
@@ -74,7 +83,7 @@ export function createCardCarousel({
   }
 
   function finishAt(targetIndex) {
-    const nextIndex = bounded(targetIndex);
+    const nextIndex = selectedIndex(targetIndex);
     const changed = nextIndex !== index;
     index = nextIndex;
     phase = 0;
@@ -120,7 +129,7 @@ export function createCardCarousel({
   }
 
   function animateTo(targetPhase, initialSpeed = 0, deliberate = false, travelDuration = glideDuration) {
-    const target = bounded(index + targetPhase) - index;
+    const target = travelTo(targetPhase);
     const targetIndex = index + target;
     if (glideTarget === targetIndex && !reducedMotion.matches) return;
     stopMotion();
@@ -160,19 +169,19 @@ export function createCardCarousel({
   }
 
   function moveBy(direction, { deliberate = false } = {}) {
-    const step = Math.sign(direction);
-    const nextIndex = bounded(index + step);
-    if (!step || count() < 2 || nextIndex === index) return;
+    const step = travelTo(Math.sign(direction));
+    if (!step || count() < 2) return;
     onInput?.();
     setMoving(true);
-    animateTo(nextIndex - index, 0, deliberate);
+    animateTo(step, 0, deliberate);
   }
 
   function moveTo(nextIndex, travelDuration) {
     if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
     if (nextIndex === index && Math.abs(phase) < .001) return;
     onInput?.();
-    animateTo(nextIndex - index, speed, false, travelDuration);
+    const offset = nextIndex - index;
+    animateTo(isLooping() ? wrapCarouselOffset(offset, count()) : offset, speed, false, travelDuration);
   }
 
   function reset(nextIndex = 0) {
@@ -182,7 +191,7 @@ export function createCardCarousel({
     wheelTimer = 0;
     wheelLocked = false;
     wheelAccumulation = 0;
-    const boundedIndex = bounded(Number(nextIndex) || 0);
+    const boundedIndex = selectedIndex(Number(nextIndex) || 0);
     const changed = boundedIndex !== index;
     index = boundedIndex;
     phase = 0;
@@ -246,7 +255,8 @@ export function createCardCarousel({
     const minPhase = multiStep ? -index : Math.max(-1, -index);
     const lastOffset = count() - 1 - index;
     const maxPhase = multiStep ? lastOffset : Math.min(1, lastOffset);
-    if (rawPhase < minPhase) phase = minPhase + rubberband(rawPhase - minPhase, 1);
+    if (isLooping()) phase = rawPhase;
+    else if (rawPhase < minPhase) phase = minPhase + rubberband(rawPhase - minPhase, 1);
     else if (rawPhase > maxPhase) phase = maxPhase + rubberband(rawPhase - maxPhase, 1);
     else phase = rawPhase;
     releaseVelocity = -(event.clientX - pointerLastX) / Math.max(1, now - pointerLastTime) * 1000 / width();
@@ -329,7 +339,7 @@ export function createCardCarousel({
     } else if (Math.abs(projected) >= 0.5) {
       direction = Math.sign(projected);
     }
-    const target = multiStep ? Math.round(projected) || direction : direction;
+    const target = multiStep || isLooping() ? Math.round(projected) || direction : direction;
     animateTo(target, target ? clampedVelocity : 0, false, duration);
   }
 
@@ -343,7 +353,7 @@ export function createCardCarousel({
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const direction = event.key === 'ArrowRight' ? 1 : -1;
-    if (bounded(index + direction) === index) return;
+    if (!travelTo(direction)) return;
     event.preventDefault();
     moveBy(direction);
   }
