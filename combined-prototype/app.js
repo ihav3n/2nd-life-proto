@@ -189,8 +189,9 @@ function sendPracticeReply(draft, before) {
   lastPracticeReply = makeTalkMessage('Вы', draft);
   phase = 'responding';
   render();
-  practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft });
-  schedule(() => { index += 1; beginTurn(); }, 410);
+  const recedeDuration = 560;
+  practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft, recedeDuration });
+  schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
 }
 
 const practiceReply = mountDemoReply({

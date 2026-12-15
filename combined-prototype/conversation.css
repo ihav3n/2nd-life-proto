@@ -55,11 +55,25 @@
   gap: clamp(14px, 2.4dvh, 23px);
 }
 .talk-exchange {
-  justify-content: flex-end;
-  min-height: calc(100% + var(--talk-history-extent, 0px));
-  padding-block: 12px var(--talk-history-inset, 12px);
+  min-height: 100%;
 }
 .talk-live, .talk-archive { width: 100%; }
+.talk-live {
+  position: relative;
+  flex: none;
+  height: var(--talk-pane-height, auto);
+  padding-block: clamp(8px, 1.5dvh, 14px) 10px;
+}
+.talk-screen:not([data-composing]) .talk-live [data-talk-role='focus'] {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--talk-focus-center, 50%);
+  translate: 0 -50%;
+  max-height: var(--talk-focus-room, 100%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
 .talk-archive:empty { display: none; }
 .talk-archive { transition: opacity 190ms ease-out, visibility 0s; }
 .talk-scroll:not([data-reading-history]) .talk-archive {
@@ -71,13 +85,13 @@
 .talk-screen[data-composing] .talk-exchange {
   height: 100%;
   min-height: 0;
-  padding-block: clamp(8px, 1.5dvh, 14px) 10px;
 }
 .talk-screen[data-composing] .talk-archive { display: none; }
 .talk-screen[data-composing] .talk-live {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   flex: 1;
+  height: 100%;
   min-height: 0;
   gap: clamp(8px, 1.5dvh, 14px);
 }

@@ -25,21 +25,25 @@ export function mountTalkStage(screen, transcript) {
   }
 
   function align(pin = true) {
-    const latest = focus ?? previous;
-    if (!latest || transcript.hidden || screen.hidden) return;
+    if ((!focus && !previous) || transcript.hidden || screen.hidden) return;
     if (screen.hasAttribute('data-composing')) {
       transcript.scrollTop = 0;
       showArchive();
       return;
     }
-    const halfHeight = latest.offsetHeight / 2;
-    const end = transcript.offsetTop + transcript.clientHeight;
-    const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;
-    const wanted = screen.clientHeight * focusY - (focus ? 0 : 68);
-    const center = Math.min(wanted, end - halfHeight - 10);
-    transcript.style.setProperty('--talk-history-inset', `${end - center - halfHeight}px`);
-    transcript.style.setProperty('--talk-history-extent', `${archive?.offsetHeight ?? 0}px`);
-    screen.style.setProperty('--talk-current-bottom', `${center + halfHeight}px`);
+    const paneHeight = transcript.clientHeight;
+    live.style.setProperty('--talk-pane-height', `${paneHeight}px`);
+    if (focus) {
+      const start = previous ? previous.offsetTop + previous.offsetHeight + 10 : 10;
+      const end = paneHeight - 10;
+      live.style.setProperty('--talk-focus-room', `${Math.max(1, end - start)}px`);
+      const halfHeight = focus.offsetHeight / 2;
+      const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;
+      const wanted = screen.clientHeight * focusY - transcript.offsetTop;
+      const center = Math.min(end - halfHeight, Math.max(start + halfHeight, wanted));
+      live.style.setProperty('--talk-focus-center', `${center}px`);
+      screen.style.setProperty('--talk-current-bottom', `${transcript.offsetTop + center + halfHeight}px`);
+    }
     if (pin) transcript.scrollTop = transcript.scrollHeight;
     showArchive();
   }
@@ -69,7 +73,7 @@ export function mountTalkStage(screen, transcript) {
     }
   }
 
-  function present(next, context, { before = snapshot(), fromDraft, animate = true } = {}) {
+  function present(next, context, { before = snapshot(), fromDraft, recedeDuration = 0, animate = true } = {}) {
     motion.forEach(animation => animation.cancel());
     motion = [];
     focus = next;
@@ -80,11 +84,11 @@ export function mountTalkStage(screen, transcript) {
     live.replaceChildren(...items);
     align();
     if (!animate || reducedMotion.matches || transcript.hidden || screen.hidden) return;
-    const ease = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
+    const styles = getComputedStyle(screen);
+    const ease = styles.getPropertyValue('--dialogue-ease').trim();
     const scene = screen.getBoundingClientRect();
 
-    for (const [node, { rect, copy }] of before) {
-      if (items.includes(node) || node === fromDraft) continue;
+    function fly({ rect, copy }, frames, duration, easing = ease) {
       copy.removeAttribute('id');
       copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
       copy.setAttribute('aria-hidden', 'true');
@@ -93,15 +97,40 @@ export function mountTalkStage(screen, transcript) {
       copy.style.left = `${rect.left - scene.left}px`;
       copy.style.width = `${rect.width}px`;
       screen.append(copy);
-      const flight = copy.animate([
-        { transform: 'none', opacity: .88 },
-        { transform: 'translateY(-34px) scale(.86)', opacity: 0 },
-      ], { duration: 250, easing: ease, fill: 'both' });
+      const flight = copy.animate(frames, { duration, easing, fill: 'both' });
       flight.finished.then(() => copy.remove(), () => copy.remove());
       motion.push(flight);
     }
 
+    for (const [node, source] of before) {
+      if (items.includes(node) || node === fromDraft) continue;
+      fly(source, [
+        { transform: 'none', opacity: .88 },
+        { transform: 'translateY(-34px) scale(.86)', opacity: 0 },
+      ], 250);
+    }
+
+    const travellingDraft = recedeDuration && context && before.get(fromDraft);
+    if (travellingDraft) {
+      const destination = context.getBoundingClientRect();
+      const { rect } = travellingDraft;
+      const rise = destination.top + destination.height / 2 - rect.top - rect.height / 2;
+      fly(travellingDraft, [
+        { transform: 'translateY(0px) perspective(680px) translateZ(0px)', opacity: 1 },
+        { transform: `translateY(${rise * .7}px) perspective(680px) translateZ(-460px)`, opacity: .64, offset: .62 },
+        { transform: `translateY(${rise}px) perspective(680px) translateZ(-1260px)`, opacity: 0 },
+      ], recedeDuration, styles.getPropertyValue('--drop-flight-ease').trim());
+    }
+
     for (const node of items) {
+      if (travellingDraft && node === context) {
+        motion.push(node.animate([
+          { opacity: 0 },
+          { opacity: 0, offset: .56 },
+          { opacity: 1 },
+        ], { duration: recedeDuration, easing: 'linear' }));
+        continue;
+      }
       const source = before.get(node) ?? (node === context ? before.get(fromDraft) : undefined);
       if (!source) {
         motion.push(node.animate([
