@@ -1,6 +1,7 @@
 .reflection-screen {
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
   grid-template-rows: minmax(0, 1fr) auto;
+  overflow: clip;
   touch-action: pan-y pinch-zoom;
 }
 .reflection-entity, .reflection-interior {

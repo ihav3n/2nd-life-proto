@@ -363,7 +363,17 @@ void main() {
   float lightAbove = smoothstep(.04, .52, chartPlane.y) * (1.0 - .4 * smoothstep(.52, .82, chartPlane.y));
   float interiorExposure = mix(.62, .94, lightAbove);
   float exposure = mix(1.0, interiorExposure, smoothstep(.49, 1.0, uDive));
-  fragColor = vec4(reactiveLight(outCol) * alpha * exposure, alpha);
+  vec3 lightColor = reactiveLight(outCol);
+  float insideColor = smoothstep(.55, 1.0, uDive);
+  if (insideColor > .001) {
+    // Keep the ray's brightness and give the scattered light the drop's hue.
+    const vec3 luma = vec3(.2126, .7152, .0722);
+    vec3 scatter = linearToSrgb(oklabToLinear(uLab[1]));
+    float brightness = dot(lightColor, luma);
+    vec3 tinted = scatter * brightness / max(.001, dot(scatter, luma));
+    lightColor = mix(lightColor, tinted, insideColor * (.68 - .36 * smoothstep(.61, .94, brightness)));
+  }
+  fragColor = vec4(lightColor * alpha * exposure, alpha);
   if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;
 

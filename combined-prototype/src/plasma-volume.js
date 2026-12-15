@@ -130,8 +130,8 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
       float farLight=exp(-farFold*farFold/.035-dot(pool,pool));
       vec3 pocket=(position-vec3(-.12,.32,-.44))*vec3(3.2,3.0,4.0);
       float scattered=exp(-dot(pocket,pocket));
-      vec3 nearGlow=mix(coolLayer,hot,.72)*nearLight*4.2;
-      vec3 farGlow=mix(pigment,hot,.74)*(farLight*4.0+scattered*3.6);
+      vec3 nearGlow=mix(coolLayer,hot,.50)*nearLight*4.2;
+      vec3 farGlow=mix(pigment,hot,.55)*(farLight*4.0+scattered*3.6);
       vec3 ambient=mix(source,pigment,.18)*.46;
       source=mix(source,ambient+nearGlow+farGlow,inside);
       density*=mix(1.0,.17+nearLight*.48+farLight*.43+scattered*.31,inside);
