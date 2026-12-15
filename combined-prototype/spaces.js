@@ -343,9 +343,10 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onRes
     show,
     revealView,
     focusProfile,
-    setIntroLimited(limited) {
-      resumeIntro.hidden = !limited;
-      practice.setIntroLimited(limited);
+    setIntroProgress(status) {
+      resumeIntro.hidden = !status;
+      resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с Uptou';
+      practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(portrait) {
       profile.toggleAttribute('data-no-portrait', !portrait);

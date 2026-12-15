@@ -42,12 +42,12 @@ let dialogue = scenario;
 let quizReturn = 'chooser';
 let quizFromOnboarding = false;
 const savedPortrait = loadPortrait();
-let onboardingProgress = loadOnboardingProgress() ?? (savedPortrait ? { status: 'complete', step: 0 } : null);
+let onboardingProgress = loadOnboardingProgress();
 
 function updateOnboardingProgress(status, step = onboardingProgress?.step ?? 0) {
   onboardingProgress = { status, step };
   saveOnboardingProgress(onboardingProgress);
-  spaces.setIntroLimited(status === 'skipped');
+  spaces.setIntroProgress(status);
 }
 
 
@@ -626,7 +626,7 @@ const spaces = mountSpaces({
   onStartQuiz: () => startQuiz('profile'),
   onResumeIntro() {
     spaces.hide();
-    onboardingController.show(onboardingProgress?.step);
+    onboardingController.show(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0);
     $('onboarding-next').focus({ preventScroll: true });
   },
 });
@@ -648,11 +648,11 @@ const quiz = mountProfileQuiz({
   },
 });
 spaces.setPortrait(savedPortrait);
-spaces.setIntroLimited(onboardingProgress?.status === 'skipped');
+spaces.setIntroProgress(onboardingProgress?.status);
 const onboardingController = mountOnboarding({
   onComplete: () => startQuiz('chooser', true),
   onSkip(step) {
-    updateOnboardingProgress('skipped', step);
+    if (onboardingProgress?.status !== 'complete') updateOnboardingProgress('skipped', step);
     onboardingController.hide();
     spaces.show();
   },
