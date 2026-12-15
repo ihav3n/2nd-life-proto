@@ -1,5 +1,6 @@
 import { svgElement } from './case-motifs.js';
 
+// The axis order determines both the outline and how the color travels during reveal.
 const axes = [
   ['u', 152, 26, 83, '#ff54a2'],
   ['eq', 285, 150, 88, '#7896ff'],
@@ -13,76 +14,133 @@ export const profileMetricColor = (key) => palette.get(key);
 
 let chartId = 0;
 
+const chords = [[0, 3], [5, 1], [5, 2]];
+// Each patch leans along one of the visible connections. Different spreads leave space between them.
+const heatDirections = [
+  { toward: 3, spread: .26 },
+  { toward: 5, spread: .13 },
+  { toward: 5, spread: .38 },
+  { toward: 0, spread: .28 },
+  { toward: 3, spread: .30 },
+  { toward: 2, spread: .24 },
+];
+
+function makeHeatPatch(point, anchor, spread, index, paint) {
+  const shape = svgElement('g', {
+    'data-portrait-patch': index,
+    'data-x': point.x,
+    'data-y': point.y,
+    fill: paint,
+  });
+  const dx = anchor.x - point.x;
+  const dy = anchor.y - point.y;
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  const radius = 30 + point.score * .14;
+  const x = point.x + dx * spread;
+  const y = point.y + dy * spread;
+  const shoulder = Math.min(63, radius * 1.05 + Math.hypot(dx, dy) * spread * .32);
+  shape.append(
+    svgElement('ellipse', {
+      cx: x, cy: y, rx: shoulder, ry: radius * .9, opacity: .60,
+      transform: `rotate(${angle} ${x} ${y})`,
+    }),
+    svgElement('ellipse', {
+      cx: point.x, cy: point.y, rx: radius * 1.13, ry: radius * .85,
+      transform: `rotate(${angle} ${point.x} ${point.y})`,
+    }),
+  );
+  return shape;
+}
+
 export function makeProfileChart(metrics) {
   const prefix = `portrait-${chartId++}`;
   const points = axes.map(([key, x, y, reference, color]) => {
-    const scale = metrics ? metrics[key] / reference : 1;
-    return { x: 152 + (x - 152) * scale, y: 153 + (y - 153) * scale, color };
+    const score = metrics?.[key] ?? reference;
+    return {
+      x: 152 + (x - 152) * score / reference,
+      y: 153 + (y - 153) * score / reference,
+      color,
+      score,
+    };
   });
+
   const svg = svgElement('svg', { viewBox: '-14 -14 332 332', fill: 'none' });
   const defs = svgElement('defs');
-  const blur = svgElement('filter', { id: `${prefix}-bloom`, x: '-35%', y: '-35%', width: '170%', height: '170%' });
-  blur.append(svgElement('feGaussianBlur', { stdDeviation: 8 }));
-  defs.append(blur);
-  const glow = svgElement('g', { filter: `url(#${prefix}-bloom)` });
-  const outline = svgElement('g', { stroke: '#fff', 'stroke-opacity': .78, 'stroke-width': .75 });
+  const heat = svgElement('g', {});
+  const outline = svgElement('g', { stroke: '#fff', 'stroke-opacity': .76, 'stroke-width': .75 });
 
   points.forEach((point, index) => {
     const next = points[(index + 1) % points.length];
-    const coords = { x1: point.x, y1: point.y, x2: next.x, y2: next.y };
-    const id = `${prefix}-color-${index}`;
-    const gradient = svgElement('linearGradient', { ...coords, id, gradientUnits: 'userSpaceOnUse' });
-    gradient.append(svgElement('stop', { 'stop-color': point.color }), svgElement('stop', { offset: 1, 'stop-color': next.color }));
+    const id = `${prefix}-heat-${index}`;
+    const gradient = svgElement('radialGradient', { id });
+    gradient.append(...[
+      [0, .88], [.24, .81], [.54, .51], [.78, .14], [1, 0],
+    ].map(([offset, opacity]) => svgElement('stop', {
+      offset, 'stop-color': point.color, 'stop-opacity': opacity,
+    })));
     defs.append(gradient);
-    glow.append(svgElement('line', { ...coords, stroke: `url(#${id})`, 'stroke-opacity': .78,
-      'stroke-width': 14, 'stroke-linecap': 'round', 'data-portrait-edge': index }));
-    outline.append(svgElement('line', { ...coords, 'data-portrait-edge': index }));
-  });
-  for (const [index, { x, y, color }] of points.entries()) {
-    glow.append(svgElement('circle', { cx: x, cy: y, r: 15, fill: color, 'data-portrait-point': index }));
-  }
-  [[0, 3], [5, 1], [5, 2]].forEach(([from, to]) => {
+    const { toward, spread } = heatDirections[index];
+    heat.append(makeHeatPatch(point, points[toward], spread, index, `url(#${id})`));
     outline.append(svgElement('line', {
-      x1: points[from].x, y1: points[from].y, x2: points[to].x, y2: points[to].y,
-      'stroke-opacity': .46, 'data-portrait-link': '',
+      x1: point.x, y1: point.y, x2: next.x, y2: next.y, 'data-portrait-edge': index,
     }));
   });
-  svg.append(defs, glow, svgElement('circle', { cx: 152, cy: 152, r: 151, stroke: '#fff',
-    'stroke-opacity': .43, 'stroke-width': .65, 'data-portrait-ring': '' }), outline);
-  for (const [index, { x, y, color }] of points.entries()) {
-    svg.append(svgElement('circle', { cx: x, cy: y, r: 4.2, fill: color, stroke: '#fff',
-      'stroke-width': 1.2, 'data-portrait-point': index }));
+
+  for (const [from, to] of chords) {
+    outline.append(svgElement('line', {
+      x1: points[from].x, y1: points[from].y, x2: points[to].x, y2: points[to].y,
+      'stroke-opacity': .38, 'data-portrait-link': '',
+    }));
+  }
+  svg.append(defs, heat, svgElement('circle', {
+    cx: 152, cy: 152, r: 151, stroke: '#fff', 'stroke-opacity': .32,
+    'stroke-width': .65, 'data-portrait-ring': '',
+  }), outline);
+  for (const [index, { x, y }] of points.entries()) {
+    svg.append(svgElement('circle', { cx: x, cy: y, r: 3.8, fill: '#fff', 'data-portrait-point': index }));
   }
   return svg;
 }
 
 export function revealProfileChart(chart) {
-  const easing = 'cubic-bezier(.38,0,.34,1)';
-  const edgeStart = 180;
-  const edgeDuration = 260;
-  const stagger = 78;
-  const linkStart = edgeStart + stagger * (axes.length - 1) + edgeDuration - 50;
-  const linkDuration = 240;
+  const easing = 'cubic-bezier(.22,.85,.25,1)';
+  const start = 100;
+  const step = 100;
+  const patchDuration = 340;
+  const edgeDuration = 220;
+  const linkStart = start + step * (axes.length - 1) + 145;
+  const linkDuration = 220;
+  const patches = [...chart.querySelectorAll('[data-portrait-patch]')];
 
-  function trace(element, delay, duration) {
-    const length = element.getTotalLength();
+  function fade(element, delay, duration) {
+    return element.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration, easing, fill: 'both' });
+  }
+
+  function trace(edge, index) {
+    const length = edge.getTotalLength();
     const dash = `${length} ${length}`;
-    return element.animate([
+    return edge.animate([
       { opacity: 0, strokeDasharray: dash, strokeDashoffset: length },
-      { offset: .08, opacity: 1 },
+      { offset: .13, opacity: 1 },
       { opacity: 1, strokeDasharray: dash, strokeDashoffset: 0 },
-    ], { delay, duration, easing, fill: 'both' });
+    ], { delay: start + index * step + 45, duration: edgeDuration, easing, fill: 'both' });
   }
 
   const animations = [
-    trace(chart.querySelector('[data-portrait-ring]'), 20, 320),
-    ...[...chart.querySelectorAll('[data-portrait-edge]')].map((edge) => (
-      trace(edge, edgeStart + Number(edge.dataset.portraitEdge) * stagger, edgeDuration)
-    )),
-    ...[...chart.querySelectorAll('[data-portrait-point]')].map((point) => point.animate([
-      { opacity: 0 }, { opacity: 1 },
-    ], { delay: edgeStart + Number(point.dataset.portraitPoint) * stagger, duration: 220, easing, fill: 'both' })),
-    ...[...chart.querySelectorAll('[data-portrait-link]')].map((link) => trace(link, linkStart, linkDuration)),
+    fade(chart.querySelector('[data-portrait-ring]'), 20, 280),
+    ...patches.map((patch, index) => {
+      if (index === 0) return fade(patch, start, patchDuration);
+      const previous = patches[index - 1];
+      const dx = (Number(previous.dataset.x) - Number(patch.dataset.x)) * .38;
+      const dy = (Number(previous.dataset.y) - Number(patch.dataset.y)) * .38;
+      return patch.animate([
+        { opacity: 0, transform: `translate(${dx}px, ${dy}px)` },
+        { opacity: 1, transform: 'none' },
+      ], { delay: start + index * step, duration: patchDuration, easing, fill: 'both' });
+    }),
+    ...[...chart.querySelectorAll('[data-portrait-edge]')].map(trace),
+    ...[...chart.querySelectorAll('[data-portrait-point]')].map((point, index) => fade(point, start + index * step + 90, 160)),
+    ...[...chart.querySelectorAll('[data-portrait-link]')].map((link) => fade(link, linkStart, linkDuration)),
   ];
-  return { animations, duration: linkStart + linkDuration };
+  return { animations, duration: Math.max(linkStart + linkDuration, start + (axes.length - 1) * step + patchDuration) };
 }
