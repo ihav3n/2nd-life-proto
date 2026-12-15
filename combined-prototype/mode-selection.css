@@ -155,17 +155,6 @@
   transform: translateZ(calc(var(--tab-depth, 0) * var(--tab-radius))) rotateY(var(--tab-yaw, 0rad));
   letter-spacing: .035em;
 }
-.space-tabs::after {
-  position: absolute;
-  top: 35px;
-  left: 50%;
-  width: 12px;
-  height: 1px;
-  transform: translateX(-50%);
-  background: #8c8c8c;
-  pointer-events: none;
-  content: '';
-}
 .space-tabs button:focus-visible { outline-offset: -2px; }
 .space-tabs button:focus-visible span { opacity: 1; }
 

@@ -58,7 +58,6 @@
   display: grid;
   min-width: max-content;
   padding: 4px;
-  border: 1px solid #363636;
   border-radius: 6px;
   background: #202020;
 }
@@ -113,12 +112,11 @@
 .preview-frame {
   position: absolute;
   inset: 0 auto auto 0;
-  box-sizing: content-box;
   width: var(--phone-width);
   height: var(--phone-height);
-  padding: 3px;
+  overflow: hidden;
   border-radius: var(--frame-radius);
-  background: #373737;
+  background: #000;
   transform: scale(var(--phone-scale));
   transform-origin: top left;
 }
@@ -127,14 +125,13 @@
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: calc(var(--frame-radius) - 3px);
   background: #000;
   color-scheme: dark;
 }
 .preview-phone-status {
   position: absolute;
-  top: 3px;
-  inset-inline: 3px;
+  top: 0;
+  inset-inline: 0;
   height: 62px;
   pointer-events: none;
   mix-blend-mode: screen;
@@ -159,19 +156,15 @@
   pointer-events: none;
 }
 .preview-island {
-  top: 14px;
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px #ffffff18;
+  top: 11px;
 }
 .preview-notch {
   display: none;
-  top: 3px;
+  top: 0;
   width: 209px;
   height: 30px;
   border-radius: 0 0 17px 17px;
   background: #000;
-  border: 1px solid #ffffff0f;
-  border-block-start: 0;
 }
 .preview-device[data-cutout='notch'] .preview-notch { display: block; }
 .preview-device:not([data-cutout='island']) .preview-island { display: none; }

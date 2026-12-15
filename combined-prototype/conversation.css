@@ -80,9 +80,6 @@
   font-size: 12px;
   letter-spacing: .065em;
   color: var(--text);
-  text-decoration: underline;
-  text-decoration-color: #67676b;
-  text-underline-offset: .45em;
 }
 
 .talk-keyboard-panel {

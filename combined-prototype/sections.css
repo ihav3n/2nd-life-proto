@@ -31,9 +31,6 @@
   padding-inline: 8px;
   font-size: 11px;
   letter-spacing: .05em;
-  text-decoration: underline;
-  text-decoration-color: #67676b;
-  text-underline-offset: .4em;
 }
 .space-back {
   display: grid;
@@ -93,12 +90,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  color: var(--secondary);
 }
+.profile-editor-form fieldset label:has(input:checked) { color: var(--text); }
 .profile-editor-form fieldset input {
+  appearance: none;
   order: 1;
-  width: 16px;
-  height: 16px;
-  accent-color: #fff;
+  width: 12px;
+  height: 12px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: #606060;
+}
+.profile-editor-form fieldset input:checked { background: var(--text); }
+.profile-editor-form fieldset input:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@media (forced-colors: active) {
+  .profile-editor-form fieldset input { appearance: auto; }
 }
 .profile-editor-form button { flex: none; margin-top: auto; }
 .profile-chart {
@@ -168,10 +175,8 @@
   flex: none;
   display: grid;
   gap: 5px;
-  padding: 12px 25px 4px;
+  padding: 16px 25px 4px;
   border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
   background: transparent;
   color: #fff;
   text-align: center;

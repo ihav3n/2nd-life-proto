@@ -23,7 +23,6 @@ const scenes = [
   ['profile', 'Профиль'],
   ['portrait', 'Пример портрета'],
 ];
-const framePadding = 3;
 const stagePadding = 14;
 
 export function mountDesktopPreview() {
@@ -129,11 +128,9 @@ export function mountDesktopPreview() {
 
   function layout() {
     const { width, height, cutout } = devices.get(device);
-    const totalWidth = width + framePadding * 2;
-    const totalHeight = height + framePadding * 2;
     const fit = Math.max(.22, Math.min(
-      (scroll.clientWidth - stagePadding * 2) / totalWidth,
-      (scroll.clientHeight - stagePadding * 2) / totalHeight,
+      (scroll.clientWidth - stagePadding * 2) / width,
+      (scroll.clientHeight - stagePadding * 2) / height,
       1,
     ));
     const scale = zoom === null ? fit : zoom / 100;
@@ -141,8 +138,8 @@ export function mountDesktopPreview() {
     phone.style.setProperty('--phone-width', `${width}px`);
     phone.style.setProperty('--phone-height', `${height}px`);
     phone.style.setProperty('--phone-scale', String(scale));
-    phone.style.width = `${totalWidth * scale}px`;
-    phone.style.height = `${totalHeight * scale}px`;
+    phone.style.width = `${width * scale}px`;
+    phone.style.height = `${height * scale}px`;
     get('.preview-dimensions').value = `${width} × ${height}`;
     fitOption.textContent = `Авто · ${Math.round(fit * 100)}%`;
     syncFrameInsets();

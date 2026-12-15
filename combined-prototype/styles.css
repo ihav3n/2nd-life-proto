@@ -21,7 +21,6 @@
   --text: #efeeec;
   --secondary: #b6b4b8;
   --quiet: #96949c;
-  --line: #2a292d;
   --surface: #151518;
   --scene-display: clamp(29px, 8.3vw, 35px);
   --action-fill: #eeece8;
@@ -67,15 +66,15 @@ h1, h2, p { margin: 0; }
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 50%;
   padding: 0;
   background: transparent;
   color: var(--text);
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition: background-color 160ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .icon-button:hover { background: #141414; border-color: #505050; }
+  .icon-button:hover { background: #141414; }
 }
 .text-button {
   padding: 0;
@@ -166,12 +165,18 @@ dialog::backdrop { background: #000; }
 .conversation-review { margin-top: 36px; }
 .conversation-review > h2, .section-label { color: var(--secondary); font-size: .8125rem; line-height: 1.5; letter-spacing: .015em; font-weight: 400; margin-bottom: 22px; }
 .history-empty { font-size: 1rem; line-height: 1.5; color: var(--secondary); }
-.history-list { list-style: none; padding: 0 0 0 3px; margin: 0; }
-.history-list > li { position: relative; padding: 0 0 30px 24px; border-left: 1px solid rgb(255 255 255 / 12%); }
-.history-list > li::before { content: ''; position: absolute; top: 6px; left: -3px; width: 5px; height: 5px; border-radius: 50%; background: #505054; }
-.history-list > li[data-checkpoint]::before { background: #d8d8dc; }
-.history-list > li:last-child { padding-bottom: 0; border-color: transparent; }
+.history-list { display: grid; gap: 30px; list-style: none; padding: 0; margin: 0; }
 .history-speaker { display: block; color: var(--secondary); font-size: .8125rem; line-height: 1.4; margin-bottom: 8px; }
+.history-list > li[data-checkpoint] .history-speaker::before {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: .17em;
+  content: '';
+}
 .history-text { font-size: 1rem; line-height: 1.5; color: var(--text); overflow-wrap: break-word; }
 .history-text mark { color: inherit; background: none; text-decoration: underline; text-decoration-color: #8d8d94; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .checkpoint { margin-top: 12px; }
@@ -183,7 +188,7 @@ dialog::backdrop { background: #000; }
 .checkpoint-note p { font-size: .9375rem; line-height: 1.55; color: #b6b6bd; }
 .checkpoint-note .checkpoint-next { margin-top: 14px; }
 .checkpoint-next > span { display: block; color: var(--secondary); font-size: .75rem; line-height: 1.5; letter-spacing: .01em; margin-bottom: 4px; }
-.hint-direction { margin-top: 38px; padding-top: 26px; border-top: 1px solid var(--line); }
+.hint-direction { margin-top: 48px; }
 .hint-direction .section-label { margin-bottom: 12px; }
 .hint-direction h2 { font-size: 1.25rem; line-height: 1.4; letter-spacing: -.01em; font-weight: 400; }
 .hint-intro { margin-top: 16px; font-size: .9375rem; line-height: 1.55; color: var(--secondary); }

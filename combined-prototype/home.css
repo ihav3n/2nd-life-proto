@@ -28,7 +28,6 @@
   gap: 20px;
 }
 .home-category {
-  position: relative;
   min-height: 42px;
   padding: 4px 0;
   border: 0;
@@ -39,15 +38,6 @@
   text-transform: uppercase;
 }
 .home-category[aria-pressed='true'] { color: var(--text); }
-.home-category[aria-pressed='true']::after {
-  position: absolute;
-  bottom: 1px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: currentColor;
-  content: '';
-}
 .home-category:focus-visible { outline-offset: 3px; }
 
 .case-carousel {
