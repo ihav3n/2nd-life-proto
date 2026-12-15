@@ -360,20 +360,18 @@ void main() {
           * (uGrain * 0.1 + 1.0 / 255.0);
 
   outCol = clamp(outCol, 0.0, 1.0);
-  float lightAbove = smoothstep(.04, .52, chartPlane.y) * (1.0 - .4 * smoothstep(.52, .82, chartPlane.y));
-  float interiorExposure = mix(.62, .94, lightAbove);
-  float exposure = mix(1.0, interiorExposure, smoothstep(.49, 1.0, uDive));
-  vec3 lightColor = reactiveLight(outCol);
-  float insideColor = smoothstep(.55, 1.0, uDive);
-  if (insideColor > .001) {
-    // Keep the ray's brightness and give the scattered light the drop's hue.
-    const vec3 luma = vec3(.2126, .7152, .0722);
-    vec3 scatter = linearToSrgb(oklabToLinear(uLab[1]));
-    float brightness = dot(lightColor, luma);
-    vec3 tinted = scatter * brightness / max(.001, dot(scatter, luma));
-    lightColor = mix(lightColor, tinted, insideColor * (.68 - .36 * smoothstep(.61, .94, brightness)));
+  fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
+  float daylight = smoothstep(.57, .90, uDive);
+  if (daylight > .001) {
+    // Inside the drop, transmitted daylight lights the medium from behind.
+    // The ray-marched folds still set where the light concentrates.
+    vec3 sky = mix(vec3(1.0), linearToSrgb(oklabToLinear(uLab[1])), .68);
+    vec3 pearl = vec3(1.0, .989, .958);
+    float radiance = dot(outCol * alpha, vec3(.2126, .7152, .0722));
+    float scattered = smoothstep(.07, .76, radiance);
+    vec3 interior = mix(sky, pearl, .13 + .79 * scattered);
+    fragColor = mix(fragColor, vec4(interior, 1.0), daylight);
   }
-  fragColor = vec4(lightColor * alpha * exposure, alpha);
   if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;
 

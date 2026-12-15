@@ -209,6 +209,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       reflectionDepth = from + (to - from) * progress;
       artwork.setDive(reflectionDepth);
       reflectionScreen.style.setProperty('--reflection-depth', String(reflectionDepth));
+      shell.toggleAttribute('data-reflection-lit', reflectionDepth >= .76);
       draw?.(progress);
     }
 

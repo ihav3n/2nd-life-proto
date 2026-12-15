@@ -126,6 +126,20 @@ export function mountDesktopPreview() {
     root.dataset.previewDevice = cutout;
   }
 
+  const statusAppearance = new MutationObserver(syncFrameStatus);
+  function syncFrameStatus() {
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
+  }
+
+  function connectFrameStatus() {
+    syncFrameInsets();
+    statusAppearance.disconnect();
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit'] });
+    syncFrameStatus();
+  }
+
   function layout() {
     const { width, height, cutout } = devices.get(device);
     const fit = Math.max(.22, Math.min(
@@ -148,7 +162,7 @@ export function mountDesktopPreview() {
   devicePicker.value = device;
   scenePicker.value = scene;
   zoomPicker.value = zoom === null ? 'fit' : String(zoom);
-  frame.addEventListener('load', syncFrameInsets);
+  frame.addEventListener('load', connectFrameStatus);
   layout();
   loadScene();
   new ResizeObserver(layout).observe(scroll);
