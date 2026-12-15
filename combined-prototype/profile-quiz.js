@@ -16,11 +16,11 @@ const resultSummaries = {
 const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
-export function mountProfileInvitation(container, headingId) {
+export function mountProfileInvitation(container, headingId, { empty = false } = {}) {
   const content = document.getElementById('profile-invitation-template').content.cloneNode(true);
   const heading = content.querySelector('h1');
   heading.id = headingId;
-  content.querySelector('.quiz-chart').append(makeProfileChart());
+  content.querySelector('.quiz-chart').append(makeProfileChart(empty ? null : undefined));
   container.append(content);
   return heading;
 }

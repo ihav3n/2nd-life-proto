@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from '../presets/color-drop-2.json';
+import { profileAxes } from '../profile-chart.js';
 
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
@@ -20,9 +21,9 @@ function interpolate(from, to, progress) {
 
 export const dialogueArtwork = { id: 'practice', colors: preset.palette };
 
-function SceneOrb({ model, dialogue, palette }) {
+function SceneOrb({ model, dialogue, palette, portrait }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
-  return <Orb size="100%" {...preset.settings} paletteLab={palette} lighting={preset.lighting}
+  return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} lighting={preset.lighting}
     rotation={preset.rotation} reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
@@ -30,6 +31,7 @@ function SceneOrb({ model, dialogue, palette }) {
 export function createModeArtwork(layer, model) {
   const poses = new WeakMap();
   const paletteLab = new Float32Array(12);
+  const portrait = { amount: 0, scores: new Float32Array(6), hasData: false };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const material = document.createElement('span');
   material.className = 'mode-material';
@@ -37,7 +39,7 @@ export function createModeArtwork(layer, model) {
   const root = createRoot(material);
   let dialogue = false;
   function paintOrb() {
-    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} />);
+    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait} />);
   }
   paintOrb();
   const publishPresence = () => {
@@ -77,7 +79,8 @@ export function createModeArtwork(layer, model) {
     const [angle, x, y, ...radii] = value.silhouette;
     const horizontal = radii.slice(0, 4).map((radius) => radius + '%').join(' ');
     const vertical = radii.slice(4).map((radius) => radius + '%').join(' ');
-    material.style.setProperty('--orb-shape', `rotate(${angle}deg) scale(${x}, ${y})`);
+    const outside = 1 - portrait.amount;
+    material.style.setProperty('--orb-shape', `rotate(${angle * outside}deg) scale(${1 + (x - 1) * outside}, ${1 + (y - 1) * outside})`);
     material.style.setProperty('--orb-outline', `${horizontal} / ${vertical}`);
     for (let index = 0; index < 4; index += 1) {
       const color = value.colors.slice(index * 3, index * 3 + 3).map(Math.round);
@@ -120,6 +123,17 @@ export function createModeArtwork(layer, model) {
   return {
     material,
     setMode,
+    setPortraitMetrics(metrics) {
+      portrait.hasData = Boolean(metrics);
+      portrait.scores.set(profileAxes.map(([key]) => (metrics?.[key] ?? 0) / 100));
+    },
+    morphPortrait(amount) {
+      if (portrait.amount === amount) return;
+      portrait.amount = amount;
+      material.style.setProperty('--portrait-morph', String(amount));
+      material.dataset.portraitPlane = String(amount);
+      if (current) paint(current);
+    },
     setDialogue(active) {
       if (dialogue === active) return;
       dialogue = active;

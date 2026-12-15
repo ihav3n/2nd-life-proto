@@ -29,7 +29,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const profileLast = byId('profile-last');
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
-  const profileEmptyTitle = mountProfileInvitation(byId('profile-empty-card'), 'profile-empty-title');
+  const profileEmptyTitle = mountProfileInvitation(byId('profile-empty-card'), 'profile-empty-title', { empty: true });
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
@@ -45,6 +45,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   let lastCase;
   let portraitPreview;
   let sectionPreview = false;
+  let profilePreview = false;
+  let morphAmount = 0;
+  let morphFrame = 0;
   let arrival = [];
 
   function focusProfile() {
@@ -58,7 +61,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practice: ['.catalog-header', '.case-carousel'],
       profile: ['.profile-heading', '.profile-chart', '.profile-empty, .profile-metrics', '.profile-last'],
       'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
-      reflection: ['.reflection-header', '.reflection-transcript', '.reflection-footer'],
+      reflection: ['.reflection-transcript', '.reflection-footer'],
       case: ['.call-header', '.utterance'],
       review: ['.eyebrow', '.review-content', '.review-actions'],
     }[destination];
@@ -102,14 +105,16 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     portraitPreview = undefined;
   }
 
-  function render(destination, { focus = true, item, caseId, background }) {
+  function render(destination, { focus = true, item, caseId, background, catalog }) {
     const from = scene.current;
     sectionPreview = false;
     clearPortraitPreview();
     if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
-    if (from === 'chooser') chooser.hide();
-    if (from === 'practice') practice.hide();
+    if (from === 'chooser') { chooser.hide(); practice.hide(); }
     if (from === 'reflection') reflection.hide();
+    profilePreview = false;
+    profile.removeAttribute('data-profile-preview');
+    profile.style.removeProperty('--profile-preview');
     scene.show(destination, background);
     resizeProfileEditor();
     tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
@@ -120,13 +125,14 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     if (destination === 'chooser') {
-      chooser.show(selectedMode, focus);
+      chooser.show('practice', focus);
+      practice.show(false, caseId);
+      if (catalog) chooser.toShelf(true);
       return;
     }
     if (modeIndex(destination) !== -1) select(destination);
     if (!tabs.hidden) sectionWheel.reset(modeIndex(selectedMode));
 
-    if (destination === 'practice') practice.show(focus, caseId);
     if (destination === 'profile') {
       profileLast.hidden = !lastCase;
       byId('profile-last-title').textContent = lastCase?.title ?? '';
@@ -150,8 +156,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   function artworkAnchor(name) {
-    if (name === 'chooser') return shell.querySelector('.mode-art');
-    if (name === 'practice') return practiceAnchor;
+    if (name === 'chooser') return chooser.scrollFraction() > .99 ? practiceAnchor : shell.querySelector('.mode-art');
     if (name === 'reflection') return reflectionAnchor;
     if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
     if (name === 'case') return caseAnchor;
@@ -159,9 +164,77 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     return null;
   }
 
+  function morph(to, animate = false) {
+    cancelAnimationFrame(morphFrame);
+    const from = morphAmount;
+    function frame(value) {
+      morphAmount = value;
+      artwork.morphPortrait(value);
+    }
+    if (!animate || reducedMotion.matches || Math.abs(to - from) < .001) {
+      frame(to);
+      return;
+    }
+    const start = performance.now();
+    const update = (now) => {
+      const t = Math.min(1, (now - start) / 400);
+      frame(from + (to - from) * (t * t * (3 - 2 * t)));
+      if (t < 1) morphFrame = requestAnimationFrame(update);
+    };
+    morphFrame = requestAnimationFrame(update);
+  }
+
+  function boxBetween(a, b, t) {
+    const mix = (x, y) => x + (y - x) * t;
+    return {
+      left: mix(a.left, b.left), top: mix(a.top, b.top),
+      width: mix(a.width, b.width), height: mix(a.height, b.height),
+    };
+  }
+
+  function followPractice(position) {
+    if (scene.current !== 'chooser') return;
+    const scroller = byId('practice-scroll');
+    const hero = shell.querySelector('.mode-art').getBoundingClientRect();
+    const shelf = practiceAnchor.getBoundingClientRect();
+    const scrollY = scroller.scrollTop;
+    const distance = byId('home-screen').offsetTop - byId('mode-stage').offsetTop;
+    const start = { ...hero.toJSON(), top: hero.top + scrollY };
+    const end = { ...shelf.toJSON(), top: shelf.top + scrollY - distance };
+    const scrollProgress = chooser.scrollFraction();
+    const practicePose = boxBetween(start, end, scrollProgress);
+    const t = Math.max(0, Math.min(1, 1 - position));
+    if (t > .001) {
+      scene.preview('profile');
+      profilePreview = true;
+      profile.setAttribute('data-profile-preview', '');
+      profile.style.setProperty('--profile-preview', String(t));
+      shell.setAttribute('data-live-portrait', '');
+      morph(t);
+      const chart = artworkAnchor('profile').getBoundingClientRect();
+      stage.follow(boxBetween(practicePose, chart, t));
+    } else {
+      if (profilePreview) {
+        profilePreview = false;
+        scene.clearBackdrop('chooser');
+        profile.removeAttribute('data-profile-preview');
+        profile.style.removeProperty('--profile-preview');
+      }
+      shell.removeAttribute('data-live-portrait');
+      morph(0);
+      stage.follow(practicePose, 1 - scrollProgress * .18);
+    }
+  }
+
   function show(destination = 'chooser', options = {}) {
     const previous = scene.current;
+    if (destination === 'practice') {
+      destination = 'chooser';
+      options = { ...options, reset: true, catalog: Boolean(options.catalog || options.caseId) };
+    }
     if (previous === destination && !options.caseId && !options.item && !options.reset) return;
+    const arrivedWithSwipe = destination === 'profile' && profilePreview;
+    const leavingPortrait = previous === 'profile' ? morphAmount : 0;
 
     const sourceArtwork = options.sourceArtwork ||
       (previous === 'profile' && !portraitPreview && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('svg') : null);
@@ -170,10 +243,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     arrival = [];
     sectionWheel.cancel();
     render(destination, options);
+    if (leavingPortrait && destination === 'chooser') morph(leavingPortrait);
 
     const anchor = artworkAnchor(destination);
-    const destinationArt = destination === 'profile' ? anchor.querySelector('svg') : null;
-    if (destinationArt && options.sourceArtwork) {
+    if (destination === 'profile' && options.sourceArtwork) {
+      shell.removeAttribute('data-live-portrait');
+      morph(0);
       // The result itself slides into its spot in the profile.
       anchor.replaceChildren(options.sourceArtwork);
       stage.show(null, { animate: false });
@@ -185,22 +260,23 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
       stage.show(anchor, {
         from: origin,
-        sourceArtwork: destinationArt || !anchor ? null : sourceArtwork,
-        destinationArt,
+        sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
         immersion: destination === 'reflection',
-        animate: Boolean(previous || sourceArtwork),
+        animate: !arrivedWithSwipe && Boolean(previous || sourceArtwork),
       });
+      if (destination === 'profile') shell.setAttribute('data-live-portrait', '');
+      else shell.removeAttribute('data-live-portrait');
+      morph(destination === 'profile' ? 1 : 0, !arrivedWithSwipe && Boolean(previous));
     }
-    if (anchor && previous) {
+    if (anchor && previous && !arrivedWithSwipe && !['profile', 'chooser', 'reflection'].includes(destination)) {
       revealView(destination, { delay: destination === 'reflection' ? 135 : 90, duration: 205, stagger: 18, distance: 0, anchor });
     }
   }
 
-  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode });
+  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode, onPosition: followPractice, onScroll: followPractice });
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     onArtworkLayout: () => stage.sync(true),
-    onBack: () => show('chooser'),
     onPractice: () => show('practice'),
     getLastCase: () => lastCase,
   });
@@ -208,6 +284,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
+  byId('profile-retake').addEventListener('click', onStartQuiz);
   viewport?.addEventListener('resize', resizeProfileEditor);
   profileNameInput.addEventListener('focus', resizeProfileEditor);
   profileNameInput.addEventListener('blur', resizeProfileEditor);
@@ -252,7 +329,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (distance === 0) {
         if (sectionPreview && scene.current !== 'profile') paintModeArtwork(artwork.setMode, position);
         sectionPreview = false;
-        if (portraitPreview) stage.show(null, { animate: false });
+        if (portraitPreview) morph(1);
         clearPortraitPreview();
         return;
       }
@@ -261,6 +338,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         portraitPreview = anchor;
         anchor.setAttribute('data-mode-preview', '');
         anchor.style.setProperty('--mode-preview', String(Math.min(1, distance * 2.8)));
+        morph(Math.max(0, 1 - distance));
         stage.show(anchor, { animate: false });
       }
       paintModeArtwork(artwork.setMode, position);
@@ -305,7 +383,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(portrait) {
+      artwork.setPortraitMetrics(portrait?.metrics);
       profile.toggleAttribute('data-no-portrait', !portrait);
+      byId('profile-scale').hidden = !portrait;
       profileChart.hidden = !portrait;
       byId('profile-metrics').hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);

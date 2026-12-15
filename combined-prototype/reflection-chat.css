@@ -45,7 +45,7 @@
 
 .reflection-transcript { overflow-anchor: none; }
 .reflection-transcript:focus-visible { outline-offset: -2px; }
-.reflection-message { flex: none; }
+.reflection-message { flex: none; inline-size: 100%; }
 .reflection-message:not(:last-child) .talk-line { color: var(--secondary); }
 .reflection-message--user {
   max-width: 86%;
@@ -71,3 +71,9 @@
   text-align: left;
 }
 .reflection-actions button:focus-visible { outline-offset: 3px; }
+
+.reflection-screen { grid-template-rows: minmax(0, 1fr) auto; }
+.reflection-message--user { align-self: center; text-align: center; }
+.reflection-actions { justify-content: center; }
+.reflection-actions button { text-align: center; }
+.reflection-screen:focus { outline: none; }

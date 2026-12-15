@@ -8,6 +8,7 @@ import { previewScene } from './preview-environment.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
 import { mountConversationViewport } from './conversation-viewport.js';
+import { mountTestKeyboard } from './test-keyboard.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
@@ -436,7 +437,7 @@ function restart() {
   elements.speaker.textContent = dialogue.label;
   $('practice-partner').textContent = dialogue.speaker;
   elements.conversation.setAttribute('aria-label', dialogue.label);
-  const backLabel = dialogue === scenario ? 'К выбору режима' : 'К списку кейсов';
+  const backLabel = dialogue === scenario ? 'К выбору режима' : 'К практике';
   $('pause-home-button').textContent = backLabel;
   $('back-to-home-button').textContent = backLabel;
   beginTurn();
@@ -520,6 +521,10 @@ export function mountApp(model) {
     if (!elements.call.hidden) layoutConversation();
     else spaces.layoutArtwork();
   });
+  mountTestKeyboard($('space-shell'), [elements.input, $('reflection-input')], () => {
+    if (!elements.call.hidden) layoutConversation();
+    else spaces.layoutArtwork();
+  });
   document.fonts.addEventListener('loadingdone', layoutConversation);
   quiz = mountProfileQuiz({
     async onReturnToCards() {
@@ -557,7 +562,7 @@ export function mountApp(model) {
   });
   if (homePreview) {
     const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
-    spaces.show(destination, { focus: false });
+    spaces.show(destination, { focus: false, catalog: preview === 'cases' });
   } else if (preview === 'portrait') {
     spaces.show('profile', { focus: false });
   } else if (preview === 'dialogue') {

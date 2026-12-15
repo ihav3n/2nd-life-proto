@@ -23,6 +23,9 @@
   --quiet: #96949c;
   --line: #2a292d;
   --surface: #151518;
+  --scene-display: clamp(29px, 8.3vw, 35px);
+  --scene-line: clamp(18px, 5vw, 22px);
+  --scene-body: 16px;
   --action-fill: #eeece8;
   --scene-gutter: clamp(20px, 6vw, 28px);
   --scene-top: max(24px, calc(var(--safe-top) + 10px));
@@ -239,3 +242,5 @@ noscript { display: block; padding: 30px; }
   visibility: hidden;
 }
 .call[data-paused="true"] *, .call[data-paused="true"] *::before, .call[data-paused="true"] *::after { animation-play-state: paused !important; }
+
+.review, .review-insight { text-align: center; }

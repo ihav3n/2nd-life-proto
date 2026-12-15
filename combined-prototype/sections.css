@@ -9,8 +9,8 @@
 }
 .profile-heading { max-width: calc(100% - 48px); padding-top: 12px; }
 .profile-heading h1 {
-  font: 400 clamp(30px, 9.2vw, 38px)/1.05 var(--font);
-  letter-spacing: -.045em;
+  font: 400 var(--scene-display)/1.1 var(--font);
+  letter-spacing: -.019em;
   overflow-wrap: anywhere;
 }
 .profile-heading h1:focus, .space-conversation-header h1:focus { outline: none; }
@@ -164,4 +164,28 @@
   .profile-metrics dd { font-size: 19px; }
   .profile-metrics dt { margin-top: 2px; }
   .profile-last strong { font-size: 15px; line-height: 18px; }
+}
+
+.profile-screen[data-profile-preview] { opacity: var(--profile-preview); pointer-events: none; }
+.profile-edit-button {
+  padding: 0 0 0 8px;
+  min-height: 44px;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+.profile-retake { font-size: 12px; align-self: flex-start; }
+.profile-editor-form .profile-retake { margin-top: 0; margin-bottom: 14px; }
+.profile-heading { max-width: calc(100% - 112px); text-align: center; align-self: center; }
+.profile-scale { color: var(--quiet); font-size: 12px; text-align: center; }
+.profile-metrics { text-align: center; }
+.portrait-axis-label { font: 400 8px var(--speaker-font); }
+.space-shell[data-live-portrait]:has(.mode-material canvas) .profile-screen [data-portrait-field] {
+  visibility: hidden;
+}
+.space-shell[data-live-portrait] .mode-material:not(:has(canvas))::before {
+  opacity: calc(1 - var(--portrait-morph, 0));
+  border-radius: var(--orb-outline);
+}
+@media (max-height: 680px) {
+  .profile-scale { font-size: 11px; }
 }

@@ -4,6 +4,7 @@ import { createColorTransition, defaultTransition, transitionGLSL } from './colo
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
+import { portraitFieldGLSL } from './portrait-field.js';
 import { defaultRotation, createCloudRotationUniforms, createCloudView } from './cloud-rotation.js';
 
 /**
@@ -46,6 +47,7 @@ export interface OrbProps {
   colors?: string[];
   /** Four OkLab stops controlled by a live carousel pose. */
   paletteLab?: Float32Array;
+  portrait?: { amount: number; scores: Float32Array; hasData: boolean };
   /** Lightness contrast around the midpoint. */
   contrast?: number;
   /** Seconds for one full, seamless loop. */
@@ -171,6 +173,7 @@ out vec4 fragColor;
 ${transitionGLSL}
 ${reactionsGLSL}
 ${plasmaVolumeGLSL}
+${portraitFieldGLSL}
 
 const float TAU = 6.28318530718;
 const float RAD = 0.62;         // leave room for the more fluid, asymmetric silhouette
@@ -278,8 +281,11 @@ vec3 emotionalLinear(vec3 lab){return emotionalLinearLayer(lab,smoothstep(.56,.7
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
+  vec2 chartPlane = uv;
+  if (uPortrait >= .999) { fragColor = portraitField(chartPlane); return; }
   uv = reactToInput(uv);
   uv = colorMorph(uv);
+  if (uPortrait > .001) uv = portraitWarp(uv);
   // Bound the inverse warp even at maximum deformation. Reserve space for
   // both the largest possible lobe and its halo throughout the whole loop.
   float strength = 0.07 * max(uWobble, 0.0);
@@ -354,6 +360,7 @@ void main() {
 
   outCol = clamp(outCol, 0.0, 1.0);
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
+  if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;
 
 /**
@@ -421,7 +428,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -441,6 +448,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   rotationRef.current = rotation;
   const lightingRef = useRef(lighting);
   lightingRef.current = lighting;
+  const portraitRef = useRef(portrait);
+  portraitRef.current = portrait;
   const paletteLabRef = useRef(paletteLab);
   paletteLabRef.current = paletteLab;
   const reactionsRef = useRef(reactions);
@@ -517,6 +526,9 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       spec: at("uSpec"),
       turb: at("uTurb"),
       colorMotion: at('uColorMotion'),
+      portrait: at('uPortrait'),
+      portraitScores: at('uPortraitScores[0]'),
+      hasPortrait: at('uHasPortrait'),
     };
 
     const colorTransition = createColorTransition();
@@ -595,6 +607,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         const lab = frame.palette.flatMap(([l, c, h]: number[]) => [l, c * Math.cos(h), c * Math.sin(h)]);
         gl.uniform3fv(u.lab, new Float32Array(lab));
         gl.uniform4fv(u.colorMotion, frame.motion);
+      }
+      const map = portraitRef.current;
+      gl.uniform1f(u.portrait, map?.amount ?? 0);
+      if (map && map.amount > 0) {
+        gl.uniform1fv(u.portraitScores, map.scores);
+        gl.uniform1f(u.hasPortrait, Number(map.hasData));
       }
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);

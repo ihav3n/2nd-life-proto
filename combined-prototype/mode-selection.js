@@ -2,23 +2,23 @@ import { createCardCarousel } from './card-carousel.js';
 
 export const modes = [
   {
-    id: 'profile', title: 'Профиль', action: 'Открыть профиль', description: 'Ваш портрет и прошлые разговоры',
+    id: 'profile', title: 'Профиль', action: 'Профиль', description: '',
     colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
   },
   {
-    id: 'practice', title: 'Практика', action: 'Выбрать кейс', description: 'Тренажёр сложных разговоров',
+    id: 'practice', title: 'Практика', action: 'Практика', description: 'Прокрутите вниз, чтобы выбрать кейс',
     colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
   },
   {
-    id: 'reflection', title: 'Рефлексия', action: 'Начать разговор', description: 'Разговор о том, что волнует',
+    id: 'reflection', title: 'Рефлексия', action: 'Рефлексия', description: '',
     colors: ['#222c94', '#4e62ed', '#bbdefd', '#29399f'],
   },
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
 export const tabTravelWidth = (tabs) => Math.max(120, tabs.clientWidth * .43);
-export const tabGlideDuration = 480;
+export const tabGlideDuration = 345;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const chooserGlideDuration = 480;
+const chooserGlideDuration = tabGlideDuration;
 
 export function paintModeArtwork(paint, position) {
   const offset = clamp(position, 0, modes.length - 1);
@@ -31,6 +31,7 @@ function makeSlide(mode) {
   const slide = document.createElement('article');
   slide.className = 'mode-slide';
   slide.dataset.mode = mode.id;
+  if (mode.id !== 'practice') return { ...mode, slide };
   const copy = document.createElement('div');
   copy.className = 'mode-copy';
   const title = document.createElement('h1');
@@ -42,9 +43,11 @@ function makeSlide(mode) {
   return { ...mode, slide };
 }
 
-export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paintArtwork }) {
+export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paintArtwork, onPosition, onScroll }) {
   const screen = document.getElementById('mode-selection');
   const stage = document.getElementById('mode-stage');
+  const scroll = document.getElementById('practice-scroll');
+  const shelf = document.getElementById('home-screen');
   const openTarget = document.getElementById('mode-open');
   const track = document.getElementById('mode-slides');
   const announcement = document.getElementById('mode-announcement');
@@ -57,9 +60,10 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
 
   let selected = modeIndex('practice');
   let moving = false;
+  let position = 1;
   function paint(index, phase) {
     if (screen.hidden) return;
-    const position = reducedMotion.matches ? index : index + phase;
+    position = reducedMotion.matches ? index : index + phase;
     paintModeArtwork(paintArtwork, position);
     slides.forEach(({ slide }, item) => {
       const offset = item - position;
@@ -67,6 +71,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
       slide.style.setProperty('--copy-x', `${clamp(offset, -1, 1) * 24}px`);
     });
     paintTabs(position);
+    onPosition(position);
   }
 
   function select(index) {
@@ -74,26 +79,29 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     if (screen.hidden) return;
     const { id, title, action, description } = slides[index];
     screen.dataset.mode = id;
-    announcement.textContent = `${title}. ${description}`;
-    openTarget.setAttribute('aria-label', action);
+    announcement.textContent = description ? `${title}. ${description}` : title;
+    openTarget.setAttribute('aria-label', id === 'practice' ? 'Прокрутить к кейсам' : action);
     slides.forEach(({ slide }, item) => slide.setAttribute('aria-hidden', String(item !== index)));
     onSelection(id);
   }
 
   function open() {
-    if (!moving) onOpen(slides[selected].id);
+    if (moving) return;
+    if (slides[selected].id === 'practice') toShelf();
+    else onOpen(slides[selected].id);
   }
 
   function selectMode(id) {
     const index = modeIndex(id);
-    if (index === selected && id !== 'practice' && !moving) open();
+    if (index === selected && id === 'practice') toStart();
+    else if (index === selected && !moving) open();
     else carousel.moveTo(index, tabGlideDuration);
   }
 
   const carousel = createCardCarousel({
     stage,
     gestureSurfaces: [stage, tabs],
-    keyboardTarget: screen,
+    keyboardTarget: stage,
     getCount: () => screen.hidden ? 0 : slides.length,
     getWidth: (surface) => surface === tabs ? tabTravelWidth(tabs) : Math.max(230, stage.clientWidth * .75),
     getDragDuration: (surface) => surface === tabs ? tabGlideDuration : chooserGlideDuration,
@@ -121,18 +129,32 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
       if (tab) selectMode(tab.dataset.space);
       else if (openTarget.contains(target)) open();
     },
-    onSwipeUp(target) {
-      if (!tabs.contains(target)) open();
-    },
     wheel: true,
     lockAxis: true,
     commitDistance: .26,
   });
 
   openTarget.addEventListener('click', (event) => { if (event.detail === 0) open(); });
+  function toShelf(instant = false) {
+    scroll.scrollTo({ top: shelf.offsetTop - stage.offsetTop, behavior: instant || reducedMotion.matches ? 'instant' : 'smooth' });
+  }
+  function toStart() {
+    scroll.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  }
+  let scrollFrame = 0;
+  scroll.addEventListener('scroll', () => {
+    if (screen.hidden || scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      if (!screen.hidden) onScroll(position);
+    });
+  }, { passive: true });
+
   return {
-    selectMode,
+    selectMode, toShelf,
+    scrollFraction() { return clamp(scroll.scrollTop / Math.max(1, shelf.offsetTop - stage.offsetTop), 0, 1); },
     show(id, focus) {
+      scroll.scrollTo({ top: 0, behavior: 'instant' });
       carousel.reset(modeIndex(id));
       select(carousel.getIndex());
       if (focus) openTarget.focus({ preventScroll: true });

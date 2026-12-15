@@ -100,15 +100,14 @@
       </section>
       </section>
       <section class="mode-selection space-view" id="mode-selection" data-scene-panel="chooser" aria-label="Выбор режима" hidden>
-        <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Смахните в сторону для выбора, вверх для входа">
+        <div class="practice-scroll" id="practice-scroll" tabindex="0" aria-label="Практика и каталог кейсов">
+        <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Листайте режимы в стороны, прокрутите вниз к кейсам">
           <div class="mode-slides" id="mode-slides"></div>
           <button class="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
+          <button class="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>Продолжить знакомство</button>
         </div>
-        <button class="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>Продолжить знакомство</button>
         <span class="sr-only" id="mode-announcement" aria-live="polite"></span>
-      </section>
-
-      <section class="home-screen space-view" id="home-screen" data-scene-panel="practice" aria-label="Практика" hidden>
+        <section class="home-screen" id="home-screen" aria-label="Каталог практики">
         <div class="practice-glow" id="practice-glow" aria-hidden="true"></div>
         <header class="catalog-header">
           <h1>Практика</h1>
@@ -120,16 +119,17 @@
         <div class="case-carousel" id="case-carousel" role="region" aria-roledescription="карусель" aria-label="Кейсы. Листайте в стороны" tabindex="0"></div>
         <span class="sr-only" id="case-pagination" aria-live="polite"></span>
       </section>
+        </div>
+      </section>
 
       <section class="profile-screen space-view" id="profile-screen" data-scene-panel="profile" aria-label="Профиль" hidden>
         <header class="profile-heading">
           <h1 id="profile-title" tabindex="-1">Саша</h1>
           <p id="profile-pronouns" hidden></p>
         </header>
-        <button class="space-back profile-edit-button" id="profile-edit-button" type="button" aria-label="Настройки профиля">
-          <svg width="20" height="18" viewBox="0 0 20 18" fill="none" aria-hidden="true"><path d="M3 3h14M3 9h14M3 15h14" stroke="currentColor" stroke-linecap="round"/></svg>
-        </button>
+        <button class="text-button profile-edit-button" id="profile-edit-button" type="button">Редактировать</button>
         <div class="profile-chart" id="profile-chart" aria-hidden="true"></div>
+        <p class="profile-scale" id="profile-scale" hidden>Теплее и дальше от центра — выше показатель</p>
         <dl class="profile-metrics" id="profile-metrics" hidden>
           <div><dt>Уверенность</dt><dd data-metric="u"></dd></div>
           <div><dt>Креативность</dt><dd data-metric="tp"></dd></div>
@@ -168,18 +168,13 @@
             <label><input type="radio" name="pronouns" value="они/их" />они/их</label>
             <label><input type="radio" name="pronouns" value="" checked />Не указывать</label>
           </fieldset>
+          <button class="text-button profile-retake" id="profile-retake" type="button">Пройти тест заново</button>
           <button class="primary-button" type="submit">Сохранить</button>
         </form>
       </section>
 
-      <section class="reflection-screen talk-screen space-view" id="reflection-screen" data-scene-panel="reflection" aria-labelledby="reflection-title" hidden>
+      <section class="reflection-screen talk-screen space-view" id="reflection-screen" data-scene-panel="reflection" aria-label="Рефлексия" tabindex="-1" hidden>
         <div class="reflection-entity" id="reflection-entity" aria-hidden="true"></div>
-        <header class="talk-header reflection-header" id="reflection-header">
-          <button class="space-back" id="reflection-back" type="button" aria-label="К выбору режима">
-            <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true"><path d="M18 8H3m5-5L3 8l5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div class="talk-identity"><h1 id="reflection-title" tabindex="-1">Рефлексия</h1></div>
-        </header>
         <div class="reflection-transcript talk-scroll" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора">
           <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
         </div>

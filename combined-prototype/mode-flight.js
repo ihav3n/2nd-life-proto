@@ -135,6 +135,16 @@ export function createArtworkStage(layer, material) {
     }, () => {});
   }
 
+  function follow(rect, opacity = 1) {
+    if (!rect?.width) return;
+    stop();
+    anchor = null;
+    showingOrb = true;
+    material.hidden = false;
+    material.style.transform = pose(rect);
+    material.style.opacity = String(opacity);
+  }
+
   function moveArtwork(artwork, from, to) {
     const target = to.getBoundingClientRect();
     if (reducedMotion.matches || !from?.rect.width || !target.width) return;
@@ -152,7 +162,7 @@ export function createArtworkStage(layer, material) {
   }
 
   return {
-    capture, show, sync, moveArtwork,
+    capture, show, sync, follow, moveArtwork,
     isOrbVisible: () => !material.hidden && Number(getComputedStyle(material).opacity) > .05,
   };
 }

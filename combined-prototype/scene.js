@@ -21,6 +21,16 @@ export function createScene(root) {
       root.hidden = false;
       paint();
     },
+    preview(background) {
+      if (backdrop === background || current === background) return;
+      if (backdrop) panels.get(backdrop).hidden = true;
+      backdrop = background;
+      if (backdrop) {
+        const panel = panels.get(backdrop);
+        panel.hidden = false;
+        panel.inert = true;
+      }
+    },
     clearBackdrop(name) {
       if (current !== name || !backdrop) return;
       backdrop = undefined;

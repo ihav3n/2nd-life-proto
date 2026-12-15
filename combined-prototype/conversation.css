@@ -1,5 +1,5 @@
 .space-shell[data-conversation-keyboard] { height: var(--conversation-height); }
-.space-shell[data-conversation-keyboard] :is(.space-tabs, .mode-device-indicator) { visibility: hidden; }
+.space-shell[data-conversation-keyboard] :is(.space-tabs, .mode-device-indicator) { display: none; }
 
 .talk-screen {
   --talk-bottom: max(34px, calc(env(safe-area-inset-bottom) + 10px));
@@ -52,8 +52,8 @@
 }
 .talk-line {
   color: var(--text);
-  font: 400 clamp(18px, 4.8vw, 22px)/1.34 var(--font);
-  letter-spacing: -.012em;
+  font: 400 var(--scene-line)/1.45 var(--font);
+  letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -126,3 +126,65 @@
   padding-block: 8px 12px;
 }
 .space-shell[data-conversation-keyboard] .talk-header { min-height: 44px; }
+
+.talk-scroll, .talk-line, .talk-author { text-align: center; }
+.practice-exchange, .reflection-messages { align-items: center; }
+.talk-composer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 78px;
+  padding: 3px 4px 0;
+  border-radius: 0;
+  background: none;
+}
+.talk-composer:focus-within { box-shadow: none; }
+.talk-composer textarea {
+  min-height: 44px;
+  padding: 8px 0;
+  text-align: center;
+  font: 400 var(--scene-line)/1.4 var(--font);
+}
+.talk-composer textarea:focus-visible { box-shadow: inset 0 -1px #8d8798; }
+.talk-composer textarea::placeholder { color: #a7a4af; font-size: 15px; }
+.talk-send { width: 44px; height: 44px; min-height: 44px; background: #e4dbe8; }
+.talk-send:disabled { background: transparent; color: var(--quiet); }
+.talk-example { display: block; margin-inline: auto; }
+.space-shell[data-test-keyboard] .talk-screen { --talk-bottom: 10px; }
+.space-shell[data-test-keyboard] :is(.mode-device-indicator, .space-tabs) { display: none; }
+
+.space-shell[data-test-keyboard] .talk-composer {
+  position: absolute;
+  top: 50%;
+  inset-inline: var(--scene-gutter);
+  transform: translateY(-42%);
+}
+.space-shell[data-test-keyboard] .talk-scroll { max-height: min(27dvh, 236px); }
+.test-keyboard {
+  display: grid;
+  gap: 5px;
+  padding: 8px 5px 5px;
+  margin-top: 8px;
+  border-radius: 13px;
+  background: #14131a;
+}
+.test-keyboard > div { display: flex; justify-content: center; gap: 4px; }
+.test-keyboard button {
+  flex: 1;
+  min-width: 0;
+  min-height: clamp(24px, 4.65dvh, 37px);
+  padding: 0 2px;
+  border: 0;
+  border-radius: 5px;
+  background: #24232d;
+  color: #f0eef5;
+  font: 400 clamp(10px, 3.25vw, 14px)/1 var(--font);
+}
+.test-keyboard button[data-key='done'] { flex-grow: 2; background: #393948; }
+.test-keyboard button.test-key-wide { flex-grow: 5; }
+.test-keyboard button:active, .test-keyboard button[aria-pressed='true'] { background: #606175; }
+.test-keyboard button:focus-visible { outline-offset: 0; }
+@media (max-height: 680px) {
+  .space-shell[data-test-keyboard] .talk-composer textarea { min-height: 36px; }
+  .space-shell[data-test-keyboard] .test-keyboard { padding-top: 6px; gap: 4px; }
+}

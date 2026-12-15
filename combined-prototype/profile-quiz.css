@@ -208,3 +208,6 @@
 }
 .quiz-offer-nav { opacity: var(--offer-controls-opacity, 1); }
 .quiz-offer .intro-footer { opacity: var(--offer-controls-opacity, 1); }
+
+.quiz-prompt { justify-items: center; text-align: center; }
+.quiz-option { text-align: center; }

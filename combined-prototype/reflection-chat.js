@@ -14,10 +14,33 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLastCase }) {
+function revealLine(line) {
+  const full = line.textContent;
+  const visual = document.createElement('span');
+  visual.setAttribute('aria-hidden', 'true');
+  const announcement = document.createElement('span');
+  announcement.className = 'sr-only';
+  announcement.textContent = full;
+  const characters = Array.from(full);
+  const height = line.getBoundingClientRect().height;
+  line.style.minHeight = `${height}px`;
+  line.replaceChildren(visual, announcement);
+  const started = performance.now();
+  const duration = Math.min(1150, characters.length * 22);
+  function frame(now) {
+    const end = Math.min(characters.length, Math.ceil((now - started) / duration * characters.length));
+    visual.textContent = characters.slice(0, end).join('');
+    if (end < characters.length) requestAnimationFrame(frame);
+    else {
+      line.textContent = full;
+      line.style.removeProperty('min-height');
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+export function mountReflectionChat({ onArtworkLayout, onPractice, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
-  const header = document.getElementById('reflection-header');
-  const title = document.getElementById('reflection-title');
   const transcript = document.getElementById('reflection-transcript');
   const messages = document.getElementById('reflection-messages');
   const actions = document.getElementById('reflection-actions');
@@ -45,7 +68,7 @@ export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLa
   function paint() {
     const typing = document.activeElement === input;
     screen.dataset.state = ambient ? 'ambient' : typing ? 'typing' : started ? 'messages' : 'greeting';
-    header.inert = transcript.inert = composer.inert = actions.inert = ambient;
+    transcript.inert = composer.inert = actions.inert = ambient;
     actions.hidden = started || typing;
     if (typing) scrollToLatest();
     send.disabled = !input.value.trim();
@@ -57,7 +80,7 @@ export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLa
     ambient = value;
     if (ambient) input.blur();
     paint();
-    if (focus) (ambient ? background : title).focus({ preventScroll: true });
+    if (focus) (ambient ? background : screen).focus({ preventScroll: true });
   }
 
   function appendMessages(...entries) {
@@ -66,20 +89,18 @@ export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLa
     paint();
     scrollToLatest();
     if (reducedMotion.matches) return;
-    const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
-    entries.forEach((entry, index) => entry.animate([
-      { opacity: 0, transform: 'translateY(6px)' },
-      { opacity: 1, transform: 'none' },
-    ], { delay: index * 65, duration: 230, easing, fill: 'backwards' }));
+    const incoming = entries.at(-1)?.querySelector('.talk-line');
+    if (!incoming || entries.at(-1).classList.contains('reflection-message--user')) return;
+    revealLine(incoming);
   }
 
   function sendMessage(text, reply) {
     input.value = '';
-    if (document.activeElement === send) input.focus({ preventScroll: true });
+    if (document.activeElement === input) input.blur();
+    if (document.activeElement === send) screen.focus({ preventScroll: true });
     appendMessages(makeMessage('Вы', text, true), makeMessage('uptou', reply));
   }
 
-  document.getElementById('reflection-back').addEventListener('click', onBack);
   background.addEventListener('click', (event) => setAmbient(!ambient, event.detail === 0));
   input.addEventListener('input', paint);
   input.addEventListener('focus', () => {
@@ -123,7 +144,7 @@ export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLa
       return;
     }
     sendMessage(event.currentTarget.firstChild.textContent.trim(), `Последняя практика — «${lastCase.title}». К какому моменту разговора хочется вернуться?`);
-    title.focus({ preventScroll: true });
+    screen.focus({ preventScroll: true });
   });
 
   return {
@@ -136,6 +157,6 @@ export function mountReflectionChat({ onArtworkLayout, onBack, onPractice, getLa
     hide() {
       if (screen.hidden) return;
       input.blur();
-      },
+    },
   };
 }

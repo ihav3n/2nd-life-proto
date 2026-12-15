@@ -1,14 +1,19 @@
 import { svgElement } from './case-motifs.js';
 
-// The axis order determines both the outline and how the color travels during reveal.
-const axes = [
-  ['u', 152, 26, 83],
-  ['eq', 285, 150, 88],
-  ['sg', 201, 244, 69],
-  ['tp', 137, 238, 58],
-  ['sm', 61, 210, 71],
-  ['au', 20, 124, 89],
+// The same clockwise order is used by the live shape and the readable radar.
+export const profileAxes = [
+  ['u', 'Уверенность', 83], ['eq', 'EQ', 74], ['sg', 'Гибкость', 69],
+  ['tp', 'Креативность', 58], ['sm', 'Стратегия', 71], ['au', 'Аутентичность', 87],
 ];
+const center = 152;
+const axisRadius = 129;
+
+export function profilePoint(index, score) {
+  const angle = -Math.PI / 2 + index * Math.PI / 3;
+  const radius = axisRadius * Math.max(0, Math.min(100, score)) / 100;
+  return { x: center + radius * Math.cos(angle), y: center + radius * Math.sin(angle), score };
+}
+
 const thermalPalette = [
   [0, 3, 7, 18],
   [.18, 8, 18, 40],
@@ -37,7 +42,6 @@ export const profileMetricColor = (score) => `rgb(${heatColor(scoreTemperature(s
 let chartId = 0;
 let demoHeatUrl;
 
-const chords = [[0, 3], [5, 1], [5, 2]];
 const margin = -36;
 const fieldSize = 376;
 
@@ -77,9 +81,8 @@ function heatImage(points) {
     for (let column = 0; column < canvas.width; column += 1) {
       const px = margin + (column + .5) * step;
       const py = margin + (row + .5) * step;
-      // The slight bend keeps the temperature contours soft where several lobes meet.
-      const x = px + 6 * Math.sin(py * .043 + px * .013);
-      const y = py + 5 * Math.sin(px * .035 - py * .02);
+      const x = px;
+      const y = py;
       let heat = 0;
       let weight = 0;
       let strength = 0;
@@ -102,8 +105,7 @@ function heatImage(points) {
       if (opacity === 0) continue;
       const intensity = scoreTemperature(strength / weight);
       const falloff = smoothstep(.29, 1.25, heat);
-      const overlap = .14 * smoothstep(1.12, 2.2, heat);
-      const [r, g, b] = heatColor(Math.min(1, falloff * intensity + overlap));
+      const [r, g, b] = heatColor(falloff * intensity);
       const offset = (row * canvas.width + column) * 4;
       pixels.data[offset] = r;
       pixels.data[offset + 1] = g;
@@ -118,22 +120,41 @@ function heatImage(points) {
 
 export function makeProfileChart(metrics) {
   const prefix = `portrait-${chartId++}`;
-  const points = axes.map(([key, x, y, reference]) => {
-    const score = metrics?.[key] ?? reference;
-    return {
-      x: 152 + (x - 152) * score / reference,
-      y: 153 + (y - 153) * score / reference,
-      score,
-    };
-  });
-
+  const empty = metrics === null;
+  const points = profileAxes.map(([key, , sample], index) => profilePoint(index, metrics?.[key] ?? sample));
   const svg = svgElement('svg', { viewBox: '-14 -14 332 332', fill: 'none' });
-  // Both entry screens share the same sample portrait.
-  const heatUrl = metrics ? heatImage(points) : (demoHeatUrl ??= heatImage(points));
-  if (heatUrl) svg.append(svgElement('image', {
-    href: heatUrl, x: margin, y: margin, width: fieldSize, height: fieldSize, 'data-portrait-field': '',
-  }));
+  if (!empty) {
+    const heatUrl = metrics ? heatImage(points) : (demoHeatUrl ??= heatImage(points));
+    if (heatUrl) svg.append(svgElement('image', {
+      href: heatUrl, x: margin, y: margin, width: fieldSize, height: fieldSize, 'data-portrait-field': '',
+    }));
+  }
   svg.dataset.portraitId = prefix;
+  svg.dataset.empty = String(empty);
+  const grid = svgElement('g', { stroke: '#fff', 'stroke-width': .65 });
+  for (const score of [50, 100]) {
+    const ring = profileAxes.map((_, index) => profilePoint(index, score));
+    grid.append(svgElement('polygon', {
+      points: ring.map(({ x, y }) => `${x},${y}`).join(' '),
+      'stroke-opacity': score === 100 ? .35 : .18,
+      ...(score === 50 ? { 'stroke-dasharray': '2 3' } : { 'data-portrait-ring': '' }),
+    }));
+  }
+  profileAxes.forEach(([, name], index) => {
+    const edge = profilePoint(index, 100);
+    const dx = edge.x - center;
+    const dy = edge.y - center;
+    const x = center + dx * 1.16;
+    const y = center + dy * 1.105 + (index === 0 ? -1 : index === 3 ? 9 : 0);
+    grid.append(svgElement('line', { x1: center, y1: center, x2: edge.x, y2: edge.y, 'stroke-opacity': .16 }));
+    const label = svgElement('text', { x, y, fill: '#b5b3bc', stroke: 'none',
+      'text-anchor': Math.abs(dx) < 1 ? 'middle' : dx > 0 ? 'end' : 'start',
+      class: 'portrait-axis-label' });
+    label.textContent = name.toUpperCase();
+    grid.append(label);
+  });
+  svg.append(grid);
+  if (empty) return svg;
   const outline = svgElement('g', { stroke: '#fff', 'stroke-opacity': .76, 'stroke-width': .75 });
 
   points.forEach((point, index) => {
@@ -143,16 +164,7 @@ export function makeProfileChart(metrics) {
     }));
   });
 
-  for (const [from, to] of chords) {
-    outline.append(svgElement('line', {
-      x1: points[from].x, y1: points[from].y, x2: points[to].x, y2: points[to].y,
-      'stroke-opacity': .38, 'data-portrait-link': '',
-    }));
-  }
-  svg.append(svgElement('circle', {
-    cx: 152, cy: 152, r: 151, stroke: '#fff', 'stroke-opacity': .32,
-    'stroke-width': .65, 'data-portrait-ring': '',
-  }), outline);
+  svg.append(outline);
   for (const [index, { x, y }] of points.entries()) {
     svg.append(svgElement('circle', { cx: x, cy: y, r: 3.8, fill: '#fff', 'data-portrait-point': index }));
   }
@@ -195,7 +207,7 @@ export function revealProfileChart(chart) {
   const start = 100;
   const step = 100;
   const edgeDuration = 220;
-  const linkStart = start + step * (axes.length - 1) + 145;
+  const linkStart = start + step * (profileAxes.length - 1) + 145;
   const linkDuration = 220;
   const points = [...chart.querySelectorAll('[data-portrait-point]')];
 
