@@ -10,14 +10,16 @@ const axes = [
   ['au', 20, 124, 89],
 ];
 const thermalPalette = [
-  [0, 7, 18, 54],
-  [.18, 16, 49, 127],
-  [.36, 34, 79, 181],
-  [.50, 93, 34, 133],
-  [.63, 173, 31, 65],
-  [.77, 220, 54, 25],
-  [.90, 245, 114, 22],
-  [1, 255, 194, 70],
+  [0, 3, 7, 18],
+  [.18, 8, 18, 40],
+  [.36, 22, 38, 77],
+  [.48, 80, 31, 94],
+  [.60, 170, 34, 55],
+  [.68, 223, 60, 24],
+  [.75, 242, 122, 22],
+  [.83, 250, 190, 33],
+  [.93, 255, 220, 49],
+  [1, 255, 230, 76],
 ];
 
 function heatColor(value) {
@@ -96,11 +98,11 @@ function heatImage(points) {
         strength += source.score * influence;
       }
 
-      const opacity = smoothstep(.18, .90, heat);
+      const opacity = smoothstep(.10, 1.05, heat);
       if (opacity === 0) continue;
       const intensity = scoreTemperature(strength / weight);
       const falloff = smoothstep(.29, 1.25, heat);
-      const overlap = .085 * smoothstep(1.05, 2.1, heat);
+      const overlap = .14 * smoothstep(1.12, 2.2, heat);
       const [r, g, b] = heatColor(Math.min(1, falloff * intensity + overlap));
       const offset = (row * canvas.width + column) * 4;
       pixels.data[offset] = r;

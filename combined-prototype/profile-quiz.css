@@ -46,7 +46,7 @@
   text-align: center;
   user-select: none;
 }
-.quiz-chart { inline-size: min(75%, 220px, 31dvh); }
+.quiz-chart { position: relative; inline-size: min(75%, 220px, 31dvh); }
 .quiz-chart svg { display: block; width: 100%; overflow: visible; }
 .quiz-offer-card h1, .quiz-result h1, .quiz-prompt h1 {
   color: #fff;
@@ -103,12 +103,6 @@
   padding-top: clamp(18px, 3.8dvh, 32px);
   padding-bottom: 3px;
 }
-.quiz-question-ghost {
-  position: absolute;
-  inset-inline: 0;
-  pointer-events: none;
-  scrollbar-width: none;
-}
 .quiz-prompt {
   flex: 1 0 auto;
   display: grid;
@@ -132,6 +126,7 @@
   color: #a6a6a6;
   font: 400 14px/1.46 var(--speaker-font);
   text-wrap: pretty;
+  text-transform: uppercase;
 }
 .quiz-result header p {
   margin: 12px 0 0;
@@ -183,7 +178,7 @@
 }
 .quiz-result-metrics > div { display: flex; gap: 4px; justify-content: space-between; align-items: baseline; }
 .quiz-result-metrics dt { font: 400 13px/1.25 var(--font); color: #c3c3c6; }
-.quiz-result-metrics dd { margin: 0; font: 400 11px/1.4 var(--speaker-font); color: #eee; }
+.quiz-result-metrics dd { margin: 0; font: 400 11px/1.4 var(--speaker-font); color: #eee; text-transform: uppercase; }
 .quiz-result-metrics dd::before {
   display: inline-block;
   width: 5px;

@@ -4,7 +4,7 @@
 }
 
 .reflection-screen {
-  --reflection-bottom: max(42px, calc(env(safe-area-inset-bottom) + 12px));
+  --reflection-bottom: calc(var(--space-tab-bottom) + 50px);
   --reflection-gutter: clamp(20px, 6vw, 28px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -25,17 +25,17 @@
 .reflection-entity {
   position: absolute;
   z-index: -1;
-  top: 32%;
+  top: 43%;
   left: 50%;
-  width: min(94%, 365px, 43dvh);
+  width: min(100%, 389px);
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  opacity: .8;
+  transform: translate(-50%, -50%) scale(2.55);
+  opacity: .52;
   pointer-events: none;
   transition: opacity 240ms var(--dialogue-ease);
 }
-.reflection-screen:is([data-state='messages'], [data-state='typing']) .reflection-entity { opacity: .47; }
-.reflection-screen[data-state='ambient'] .reflection-entity { opacity: 1; }
+.reflection-screen:is([data-state='messages'], [data-state='typing']) .reflection-entity { opacity: .33; }
+.reflection-screen[data-state='ambient'] .reflection-entity { opacity: .88; }
 
 .reflection-header, .reflection-transcript, .reflection-actions, .reflection-reply {
   transition: opacity 210ms ease, visibility 0s;
@@ -98,12 +98,14 @@
   text-wrap: pretty;
   text-shadow: 0 1px 8px #000;
 }
+.reflection-message:not(.reflection-message--user) { text-transform: uppercase; }
 .reflection-message:last-child { color: #f2f2f6; }
 .reflection-message--user { font: 400 var(--reply-size)/1.35 var(--font); color: #d3d5e0; }
 .reflection-message-speaker {
   margin-bottom: 8px;
   color: #b3bbd7;
   font: 400 12px/16px var(--speaker-font);
+  text-transform: uppercase;
 }
 .reflection-greeting-question { margin-top: 12px; }
 
@@ -121,6 +123,7 @@
   background: none;
   color: #c4c9e1;
   font: 400 13px/18px var(--speaker-font);
+  text-transform: uppercase;
 }
 .reflection-actions button:focus-visible { outline-offset: 3px; }
 
@@ -160,4 +163,4 @@
 .space-shell[data-reflection-keyboard] .reflection-reply { gap: 4px; }
 .space-shell[data-reflection-keyboard] .reflection-reply .primary-button { min-height: 42px; padding-block: 8px; }
 .space-shell[data-reflection-keyboard] .reflection-messages { padding-block: 8px 12px; }
-.space-shell[data-reflection-keyboard] .mode-device-indicator { display: none; }
+.space-shell[data-reflection-keyboard] :is(.mode-device-indicator, .space-tabs) { visibility: hidden; }

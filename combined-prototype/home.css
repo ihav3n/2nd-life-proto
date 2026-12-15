@@ -74,6 +74,7 @@
   color: #a0a0a0;
   font: 400 11px/15px var(--speaker-font);
   letter-spacing: .04em;
+  text-transform: uppercase;
 }
 .case-motif {
   position: absolute;
@@ -105,6 +106,7 @@
   font: 400 13px/19px var(--speaker-font);
   letter-spacing: -.015em;
   text-wrap: balance;
+  text-transform: uppercase;
 }
 .primary-button.case-start {
   position: absolute;

@@ -8,14 +8,16 @@ export function revealSpaceElements(elements, { delay = 0, duration = 320, stagg
   ));
 }
 
-export function playModeTravel({ material, from, to, targetOpacity, sourceOpacity, dialogue, onFinish }) {
+export function playModeTravel({ material, from, to, targetOpacity, sourceOpacity, destinationArt, immersion, heatmap, onFinish }) {
   const bounds = to.getBoundingClientRect();
   if (!from.width || !bounds.width || !material?.animate) return null;
-  const x = from.left + from.width / 2 - (bounds.left + bounds.width / 2);
-  const y = from.top + from.height / 2 - (bounds.top + bounds.height / 2);
+  const viewScale = bounds.width / to.offsetWidth;
+  const x = (from.left + from.width / 2 - (bounds.left + bounds.width / 2)) / viewScale;
+  const y = (from.top + from.height / 2 - (bounds.top + bounds.height / 2)) / viewScale;
   const scale = from.width / bounds.width;
-  const duration = 460;
-  const easing = getComputedStyle(to).getPropertyValue('--dialogue-ease').trim();
+  const duration = immersion ? 540 : 460;
+  const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
+    : getComputedStyle(to).getPropertyValue('--dialogue-ease').trim();
   const movement = material.animate([
     { transform: `translate(${x}px, ${y}px) scale(${scale})` },
     { transform: 'none' },
@@ -25,12 +27,12 @@ export function playModeTravel({ material, from, to, targetOpacity, sourceOpacit
     { opacity: sourceOpacity }, { opacity: targetOpacity },
   ], { duration, easing, fill: 'both' });
   const animations = [movement, opacity];
-  if (dialogue) {
-    const delay = duration * .64;
+  if (destinationArt) {
+    const delay = duration * (heatmap ? .36 : .50);
     const handoff = { delay, duration: duration - delay, easing, fill: 'both' };
     animations.push(
       material.animate([{ opacity: 1 }, { opacity: 0 }], handoff),
-      dialogue.animate([{ opacity: 0 }, { opacity: 1 }], handoff),
+      destinationArt.animate([{ opacity: 0 }, { opacity: 1 }], handoff),
     );
   }
 

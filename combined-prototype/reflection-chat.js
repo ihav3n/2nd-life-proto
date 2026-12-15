@@ -13,7 +13,7 @@ function makeMessage(speaker, text, isUser = false) {
   return message;
 }
 
-export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPractice, onAmbientChange, getLastCase }) {
+export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPractice, getLastCase }) {
   const screen = document.getElementById('reflection-screen');
   const header = document.getElementById('reflection-header');
   const title = document.getElementById('reflection-title');
@@ -64,7 +64,6 @@ export function mountReflectionChat({ shell, mode, placeArtwork, onBack, onPract
     ambient = value;
     if (ambient) input.blur();
     paint();
-    onAmbientChange(ambient);
     if (focus) (ambient ? background : title).focus({ preventScroll: true });
   }
 

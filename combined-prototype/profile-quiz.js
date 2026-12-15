@@ -15,7 +15,6 @@ const resultSummaries = {
 };
 const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
-const questionTurnDuration = 600;
 
 export function mountProfileInvitation(container, headingId) {
   const content = document.getElementById('profile-invitation-template').content.cloneNode(true);
@@ -114,7 +113,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish }) {
           portrait = scoreProfile(choices, pronouns ?? '');
           await completeQuiz();
         } else {
-          await moveQuestion(index + 1, 1);
+          await moveQuestion(index + 1);
         }
       });
       return button;
@@ -180,95 +179,47 @@ export function mountProfileQuiz({ onReturnToCards, onFinish }) {
     footer.inert = false;
   }
 
-  async function turnQuestion(direction, update) {
-    // Leave the outgoing question in place while the next one rotates into view.
-    const previous = questionBody.cloneNode(true);
-    previous.classList.add('quiz-question-ghost');
-    previous.setAttribute('aria-hidden', 'true');
-    previous.inert = true;
-    previous.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
-    previous.style.top = `${questionBody.offsetTop}px`;
-    previous.style.height = `${questionBody.clientHeight}px`;
-    questions.append(previous);
-    previous.scrollTop = questionBody.scrollTop;
-
-    update();
-    const duration = questionTurnDuration;
-    const easing = 'cubic-bezier(.42,0,.42,1)';
-    const retreat = previous.animate([
-      { opacity: 1, transform: 'perspective(760px) translate3d(0,0,0) rotateY(0)' },
-      { offset: .34, opacity: .79, transform: `perspective(760px) translate3d(${direction * -7}%,0,-60px) rotateY(${direction * 11}deg)` },
-      { offset: .84, opacity: 0, transform: `perspective(760px) translate3d(${direction * -32}%,0,-120px) rotateY(${direction * 30}deg)` },
-      { opacity: 0 },
-    ], { duration, easing, fill: 'forwards' });
-    const approach = questionBody.animate([
-      { opacity: 0, transform: `perspective(760px) translate3d(${direction * 32}%,0,-135px) rotateY(${direction * -34}deg)` },
-      { offset: .28, opacity: .17 },
-      { offset: .68, opacity: .90, transform: `perspective(760px) translate3d(${direction * 9}%,0,-40px) rotateY(${direction * -11}deg)` },
-      { opacity: 1, transform: 'perspective(760px) translate3d(0,0,0) rotateY(0)' },
-    ], { duration, easing });
-    try {
-      await Promise.all([retreat.finished, approach.finished]);
-    } finally {
-      previous.remove();
-    }
-  }
-
-  async function transition(panel, direction, heading, update) {
+  async function transition(panel, heading, update) {
     if (busy) return;
     setBusy(true);
     const panels = { offer, questions };
-    const questionTurn = panel === 'questions' && screen.dataset.panel === 'questions';
-    const outgoing = panels[screen.dataset.panel];
-    const incoming = panels[panel];
-    const duration = questionTurn ? questionTurnDuration : 760;
-    if (questionTurn) {
-      if (reducedMotion.matches) update();
-      else await turnQuestion(direction, update);
-      setBusy(false);
-      heading.focus({ preventScroll: true });
-      return;
-    }
-    if (!reducedMotion.matches) {
-      const easing = getComputedStyle(screen).getPropertyValue('--space-flight-ease').trim();
-      const animation = outgoing.animate([
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: `perspective(850px) translate3d(${-direction * 50}px, 0, -120px) rotateY(${direction * 17}deg)` },
-      ], { duration: duration * .36, easing, fill: 'both' });
-      await animation.finished;
-      animation.cancel();
-    }
-    update?.();
-    showPanel(panel);
-    if (!reducedMotion.matches) {
-      if (panel === 'questions') {
-        revealSpaceElements([motif, title, context, answers], { delay: 60, duration: 260 });
+    const stayingInQuestions = panel === 'questions' && screen.dataset.panel === 'questions';
+    const outgoing = stayingInQuestions ? questionBody : panels[screen.dataset.panel];
+    const incoming = stayingInQuestions ? questionBody : panels[panel];
+
+    try {
+      if (!reducedMotion.matches) {
+        const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
+        const exit = outgoing.animate([{ opacity: 1 }, { opacity: 0 }], {
+          delay: stayingInQuestions ? 35 : 0, duration: 75, easing, fill: 'both',
+        });
+        await exit.finished.catch(() => {});
+        update?.();
+        showPanel(panel);
+        exit.cancel();
+        await incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 145, easing,
+        }).finished.catch(() => {});
+      } else {
+        update?.();
+        showPanel(panel);
       }
-      await incoming.animate([
-        { opacity: 0, transform: `perspective(850px) translate3d(${direction * 65}px, 0, -150px) rotateY(${direction * -21}deg)` },
-        { opacity: 1, transform: 'none' },
-      ], { duration: duration * .64, easing: 'cubic-bezier(.16,1,.3,1)' }).finished;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
     heading.focus({ preventScroll: true });
   }
 
-  function moveQuestion(index, direction) {
-    const update = () => drawQuestion(index);
-    if (screen.dataset.panel !== 'questions') {
-      update();
-      return transition('questions', direction, title);
-    }
-    step = index;
-    return transition('questions', direction, title, update);
+  function moveQuestion(index) {
+    return transition('questions', title, () => drawQuestion(index));
   }
 
-  byId('quiz-start').addEventListener('click', () => moveQuestion(-1, 1));
+  byId('quiz-start').addEventListener('click', () => moveQuestion(-1));
   byId('quiz-back').addEventListener('click', () => {
     if (busy) return;
-    if (step !== -1) moveQuestion(step - 1, -1);
+    if (step !== -1) moveQuestion(step - 1);
     else if (fromProfile) leave(null);
-    else transition('offer', -1, offerTitle);
+    else transition('offer', offerTitle);
   });
   byId('quiz-done').addEventListener('click', () => leave(portrait));
   offerBack.addEventListener('click', returnToCards);

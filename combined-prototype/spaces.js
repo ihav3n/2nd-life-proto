@@ -7,6 +7,11 @@ import { mountReflectionChat } from './reflection-chat.js';
 import { playModeTravel, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork } from './src/ModeEntity.jsx';
 
+const profileHeatMode = {
+  ...modes[modeIndex('profile')],
+  colors: ['#172951', '#c73229', '#ffce32', '#602548'],
+};
+
 const byId = (id) => document.getElementById(id);
 
 export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
@@ -47,7 +52,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     (profileEmpty.hidden ? profileName : profileEmptyTitle).focus({ preventScroll: true });
   }
 
-  function revealView(destination, options) {
+  function revealView(destination, options = {}) {
+    const { anchor, ...motion } = options;
     const selectors = {
       chooser: ['.mode-slide[aria-hidden="false"] .mode-copy', '.mode-enter', '.space-tabs'],
       practice: ['.home-categories', '.case-carousel'],
@@ -59,7 +65,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     const panel = destination === 'case' ? casePanel : shell;
     arrival.forEach((animation) => animation.cancel());
     arrival = revealSpaceElements(selectors.map((selector) =>
-      [...panel.querySelectorAll(selector)].find((element) => element.getClientRects().length)), options);
+      [...panel.querySelectorAll(selector)].find((element) => element.getClientRects().length
+        && (!anchor || !element.contains(anchor)))), motion);
   }
 
   function paintTabs(position) {
@@ -67,12 +74,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
       const offset = index - position;
       const distance = Math.abs(offset);
       const angle = offset * .85;
-      const depth = 1 - Math.cos(angle);
       button.style.setProperty('--tab-x', `${Math.sin(angle) * 145}%`);
-      button.style.setProperty('--tab-y', `${depth * 26}px`);
-      button.style.setProperty('--tab-z', `${depth * -96}px`);
-      button.style.setProperty('--tab-yaw', `${-angle * 39}deg`);
-      button.style.setProperty('--tab-roll', `${Math.sin(angle) * 9}deg`);
+      button.style.setProperty('--tab-width', String(.56 + .34 * Math.max(0, Math.cos(angle))));
       button.style.setProperty('--tab-opacity', String(Math.max(0, 1 - distance * .36 - Math.max(0, distance - 1) * 1.28)));
       button.style.visibility = distance < 1.5 ? 'visible' : 'hidden';
     });
@@ -106,7 +109,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     view = destination;
     shell.dataset.view = destination;
     shell.hidden = destination === 'case';
-    tabs.hidden = ['reflection', 'case', 'profile-edit'].includes(destination);
+    tabs.hidden = ['case', 'profile-edit'].includes(destination);
 
     if (destination === 'case') {
       openCase(item, focus);
@@ -164,40 +167,37 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     root.style.removeProperty('--space-direction');
   }
 
-  function modeRoute(from, to) {
-    const room = from === 'chooser' ? to : from;
-    if ((from === 'chooser' || to === 'chooser') && ['practice', 'reflection'].includes(room)) {
-      if (selectedMode !== room) return null;
-      const chooserAnchor = shell.querySelector(`.mode-slide[data-mode="${room}"] .mode-art`);
-      const roomAnchor = room === 'practice' ? practiceAnchor : reflectionAnchor;
-      return {
-        source: from === 'chooser' ? chooserAnchor : roomAnchor,
-        target: to === 'chooser' ? chooserAnchor : roomAnchor,
-        mode: modes[modeIndex(room)],
-      };
-    }
-    if (from === 'practice' && to === 'case') {
-      return { source: practiceAnchor, target: caseAnchor, mode: practiceMode };
-    }
-    if (from === 'case' && to === 'practice') {
-      return { source: caseAnchor, target: practiceAnchor, mode: practiceMode };
-    }
+  function artworkAnchor(view) {
+    if (view === 'chooser') return shell.querySelector('.mode-art');
+    if (view === 'practice') return practiceAnchor;
+    if (view === 'reflection') return reflectionAnchor;
+    if (view === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
+    if (view === 'case') return caseAnchor;
     return null;
   }
 
-  function travelWithArtwork({ target, mode }, from, sourceOpacity, destination, options) {
-    if (!from?.width || !target?.animate) return false;
-    render(destination, options);
+  function modeRoute(from, to) {
+    const source = artworkAnchor(from);
+    if (!source || !artworkAnchor(to) || from === to) return null;
+    const modeId = to === 'chooser' ? selectedMode : to === 'case' ? 'practice' : to;
+    const mode = to === 'profile' ? profileHeatMode : modes[modeIndex(modeId)];
+    return mode ? { source, mode } : null;
+  }
 
+  function travelWithArtwork({ mode }, from, sourceOpacity, destination, options) {
+    if (!from?.width) return false;
+    render(destination, options);
+    const target = artworkAnchor(destination);
     const material = placeArtwork(target, mode);
-    const dialogue = destination === 'case' ? target.querySelector('.dialogue-entity') : null;
+    const destinationArt = destination === 'case' ? target.querySelector('.dialogue-entity')
+      : destination === 'profile' ? target.querySelector('svg') : null;
     const restore = () => {
-      if (destination === 'case' && material.parentElement === caseAnchor) {
-        placeArtwork(practiceAnchor, practiceMode);
-      }
+      if (destinationArt && material.parentElement === target) artworkAnchor('chooser').append(material);
     };
     const travel = playModeTravel({
-      material, from, to: target, sourceOpacity, targetOpacity: getComputedStyle(target).opacity, dialogue,
+      material, from, to: target, sourceOpacity, targetOpacity: getComputedStyle(target).opacity, destinationArt,
+      immersion: destination === 'reflection',
+      heatmap: destination === 'profile',
       onFinish() {
         restore();
         modeTravel = undefined;
@@ -210,7 +210,10 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
           restore();
         },
       };
-      revealView(destination, { delay: 130, duration: 230, stagger: 26, distance: 0 });
+      revealView(destination, {
+        delay: destination === 'reflection' ? 200 : 130,
+        duration: 230, stagger: 26, distance: 0, anchor: target,
+      });
     } else {
       restore();
     }
@@ -294,10 +297,6 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     placeArtwork,
     onBack: () => show('chooser'),
     onPractice: () => show('practice'),
-    onAmbientChange(ambient) {
-      tabs.hidden = !ambient;
-      if (ambient) sectionWheel.reset(modeIndex('reflection'));
-    },
     getLastCase: () => lastCase,
   });
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });

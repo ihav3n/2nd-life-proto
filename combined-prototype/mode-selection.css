@@ -22,33 +22,53 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.mode-slides { perspective: 850px; perspective-origin: 50% 44%; }
 .mode-stage.is-dragging, .mode-stage.is-dragging .mode-open { cursor: grabbing; }
-.mode-slide { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+.mode-slide { position: absolute; inset: 0; pointer-events: none; }
 .mode-art {
   position: absolute;
-  top: calc(var(--entity-center) - var(--entity-lift, 0%));
+  top: 43%;
   left: 50%;
-  width: min(var(--entity-size), var(--entity-width), var(--entity-height));
+  width: min(96%, 378px, 45dvh);
   aspect-ratio: 1;
-  opacity: var(--entity-opacity, 0);
-  transform: translate3d(calc(-50% + var(--entity-x, 0px)), -50%, var(--entity-z, 0px))
-    rotateY(var(--entity-turn, 0deg)) scale(var(--entity-scale, 1));
+  transform: translate(-50%, -50%);
 }
+
+@property --orb-color-1 { syntax: '<color>'; initial-value: #be0d80; inherits: true; }
+@property --orb-color-2 { syntax: '<color>'; initial-value: #f02f9e; inherits: true; }
+@property --orb-color-3 { syntax: '<color>'; initial-value: #ffdb32; inherits: true; }
+@property --orb-color-4 { syntax: '<color>'; initial-value: #483087; inherits: true; }
+
 .mode-material {
   position: absolute;
   inset: 0;
   display: block;
   pointer-events: none;
   transform-origin: center;
+  --orb-shape: rotate(-16deg) scale(1.07, .96);
+  --orb-outline: 53% 47% 44% 56% / 41% 37% 63% 59%;
+  transition: --orb-color-1 460ms ease, --orb-color-2 460ms ease,
+    --orb-color-3 460ms ease, --orb-color-4 460ms ease;
 }
-.mode-material canvas { display: block; }
+.mode-material[data-mode='profile'] {
+  --orb-shape: rotate(-32deg) scale(.90, .82);
+  --orb-outline: 49% 51% 66% 34% / 61% 64% 36% 39%;
+}
+.mode-material[data-mode='reflection'] {
+  --orb-shape: rotate(12deg) scale(.94, 1.13);
+  --orb-outline: 43% 57% 47% 53% / 61% 45% 55% 39%;
+}
+.mode-material canvas, .mode-material::before {
+  display: block;
+  transform: var(--orb-shape);
+  transition: transform 460ms var(--dialogue-ease), border-radius 460ms var(--dialogue-ease);
+}
 .mode-material:not(:has(canvas))::before {
   content: '';
   position: absolute;
   inset: 18%;
-  border-radius: 53% 47% 44% 56% / 41% 37% 63% 59%;
-  background: var(--entity-fallback);
+  border-radius: var(--orb-outline);
+  background: linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
+    var(--orb-color-3) 50%, var(--orb-color-1) 76%);
   filter: blur(clamp(7px, 2.2vw, 14px));
 }
 .mode-copy {
@@ -62,7 +82,7 @@
   transform: translateX(var(--copy-x, 0px));
 }
 .mode-copy h1 { font-size: 22px; line-height: 26px; letter-spacing: -.015em; }
-.mode-copy p { color: #a3a3a3; font: 400 13px/20px var(--speaker-font); text-wrap: balance; }
+.mode-copy p { color: #a3a3a3; font: 400 13px/20px var(--speaker-font); text-wrap: balance; text-transform: uppercase; }
 .mode-open, .mode-enter {
   position: absolute;
   z-index: 1;
@@ -87,8 +107,6 @@
   bottom: var(--space-tab-bottom);
   left: 0;
   height: 44px;
-  perspective: 420px;
-  perspective-origin: 50% 50%;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -111,12 +129,11 @@
   color: #fff;
   font: 400 14px/16px var(--speaker-font);
   text-transform: uppercase;
-  transform: translate3d(calc(-50% + var(--tab-x, 0%)), var(--tab-y, 0px), var(--tab-z, 0px))
-    rotateY(var(--tab-yaw, 0deg)) rotateZ(var(--tab-roll, 0deg));
+  transform: translateX(calc(-50% + var(--tab-x, 0%)));
   opacity: var(--tab-opacity, 1);
   touch-action: pan-y;
 }
-.space-tabs button span { transform: scaleX(.86); letter-spacing: .035em; }
+.space-tabs button span { transform: scaleX(var(--tab-width, .9)); letter-spacing: .035em; }
 .space-tabs button:focus-visible { opacity: 1; outline-offset: -2px; }
 
 .mode-device-indicator {
@@ -136,7 +153,6 @@
 @media (max-height: 680px) {
   .space-shell { --space-tab-bottom: max(43px, calc(env(safe-area-inset-bottom) + 12px)); }
   .mode-enter { bottom: calc(var(--space-tab-bottom) + 40px); }
-  .mode-art { --entity-lift: 2%; }
   .mode-copy { top: 63%; gap: 12px; }
 }
 @supports (-webkit-touch-callout: none) {

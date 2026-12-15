@@ -1,41 +1,29 @@
 import { createCardCarousel } from './card-carousel.js';
-import { createOnboardingScene } from './onboarding-camera.js';
 
 export const modes = [
   {
     id: 'profile', title: 'Профиль', action: 'Открыть профиль', description: 'Ваш портрет и прошлые разговоры',
-    size: 365, center: 364, pose: [-1.3, .15], colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
-    fallback: 'linear-gradient(135deg, #25262a 30%, #a4a8b0 56%, #2f3035 76%)',
+    colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
   },
   {
     id: 'practice', title: 'Практика', action: 'Выбрать кейс', description: 'Тренажёр сложных разговоров',
-    size: 370, center: 364, pose: [-.8, .38], colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
-    fallback: 'linear-gradient(137deg, #7b33d8 16%, #d92b92 42%, #fac65a 56%, #a01771 74%)',
+    colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
   },
   {
     id: 'reflection', title: 'Рефлексия', action: 'Начать разговор', description: 'Разговор о том, что волнует',
-    size: 430, center: 389, pose: [.65, .55], colors: ['#222c94', '#4e62ed', '#bbdefd', '#29399f'],
-    fallback: 'linear-gradient(135deg, #2534b7 28%, #a6ccff 51%, #303eb9 72%)',
+    colors: ['#222c94', '#4e62ed', '#bbdefd', '#29399f'],
   },
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
 export const tabTravelWidth = (tabs) => Math.max(120, tabs.clientWidth * .43);
-export const tabGlideDuration = 880;
+export const tabGlideDuration = 480;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const chooserGlideDuration = 1160;
+const chooserGlideDuration = 480;
 
 function makeSlide(mode) {
   const slide = document.createElement('article');
   slide.className = 'mode-slide';
   slide.dataset.mode = mode.id;
-  const art = document.createElement('div');
-  art.className = 'mode-art';
-  art.setAttribute('aria-hidden', 'true');
-  art.style.setProperty('--entity-center', `${mode.center / 844 * 100}%`);
-  art.style.setProperty('--entity-size', `${mode.size}px`);
-  art.style.setProperty('--entity-width', `${mode.size / 390 * 100}vw`);
-  art.style.setProperty('--entity-height', `${mode.size / 844 * 100}dvh`);
-
   const copy = document.createElement('div');
   copy.className = 'mode-copy';
   const title = document.createElement('h1');
@@ -43,8 +31,8 @@ function makeSlide(mode) {
   title.textContent = mode.action;
   description.textContent = mode.description;
   copy.append(title, description);
-  slide.append(art, copy);
-  return { ...mode, slide, art };
+  slide.append(copy);
+  return { ...mode, slide };
 }
 
 export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, placeArtwork }) {
@@ -56,42 +44,21 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
   const announcement = document.getElementById('mode-announcement');
   const slides = modes.map(makeSlide);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  track.replaceChildren(...slides.map(({ slide }) => slide));
+  const art = document.createElement('div');
+  art.className = 'mode-art';
+  art.setAttribute('aria-hidden', 'true');
+  track.replaceChildren(art, ...slides.map(({ slide }) => slide));
 
   let selected = modeIndex('practice');
   let moving = false;
-  let scene;
-
-  function measureScene() {
-    const width = stage.clientWidth;
-    if (!width) return;
-    const perspective = Number.parseFloat(getComputedStyle(track).perspective);
-    scene = createOnboardingScene({
-      count: slides.length,
-      viewportWidth: width,
-      cardWidth: width * .55,
-      cardHeight: 0,
-      perspective,
-      overviewCenterY: 0,
-      closeDepth: perspective,
-    });
-  }
-
   function paint(index, phase) {
-    if (screen.hidden || !scene) return;
+    if (screen.hidden) return;
     const position = reducedMotion.matches ? index : index + phase;
-    const camera = scene.camera(position, 0);
-    slides.forEach(({ slide, art }, item) => {
+    const nearest = clamp(Math.round(position), 0, modes.length - 1);
+    placeArtwork(art, modes[nearest]);
+    slides.forEach(({ slide }, item) => {
       const offset = item - position;
-      const distance = Math.abs(offset);
-      const near = Math.min(distance, 1);
-      const { x, z, yaw } = scene.project(item, camera);
-      art.style.setProperty('--entity-x', `${x}px`);
-      art.style.setProperty('--entity-z', `${z}px`);
-      art.style.setProperty('--entity-turn', `${yaw}deg`);
-      art.style.setProperty('--entity-scale', String(1 - near * .15));
-      art.style.setProperty('--entity-opacity', String(Math.max(0, 1 - near * .55 - Math.max(0, distance - 1) * .9)));
-      slide.style.setProperty('--copy-opacity', String(Math.max(0, 1 - distance * 2.15)));
+      slide.style.setProperty('--copy-opacity', String(Math.max(0, 1 - Math.abs(offset) * 2.15)));
       slide.style.setProperty('--copy-x', `${clamp(offset, -1, 1) * 24}px`);
     });
     paintTabs(position);
@@ -150,17 +117,10 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
 
   openTarget.addEventListener('click', (event) => { if (event.detail === 0) open(); });
   enter.addEventListener('click', (event) => { if (event.detail === 0) open(); });
-  new ResizeObserver(() => {
-    measureScene();
-    carousel.repaint();
-  }).observe(stage);
-
   return {
     selectMode(id) { carousel.moveTo(modeIndex(id), tabGlideDuration); },
     show(id, focus) {
       screen.hidden = false;
-      measureScene();
-      slides.forEach((slide) => placeArtwork(slide.art, slide));
       carousel.reset(modeIndex(id));
       select(carousel.getIndex());
       if (focus) openTarget.focus({ preventScroll: true });

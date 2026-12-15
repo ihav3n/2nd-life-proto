@@ -30,7 +30,7 @@ html[data-space-motion] :is(.space-view, .call[data-case], .review[data-case]):n
 html[data-space-motion] .space-tabs:not([hidden]) { view-transition-name: space-tabs; }
 html[data-space-motion] .mode-device-indicator { view-transition-name: space-indicator; }
 html[data-space-motion~='entity'] :is(
-  .mode-selection:not([hidden]) .mode-slide[aria-hidden='false'] .mode-art,
+  .mode-selection:not([hidden]) .mode-art,
   .home-screen:not([hidden]) .practice-glow,
   .call[data-case]:not([hidden]) .presence
 ) { view-transition-name: space-entity; }

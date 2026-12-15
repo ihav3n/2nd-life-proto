@@ -101,6 +101,7 @@
   color: #b1b1b6;
   font: 400 var(--card-copy-size)/var(--card-copy-leading) var(--speaker-font);
   text-wrap: balance;
+  text-transform: uppercase;
 }
 
 .intro-footer {
