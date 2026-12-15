@@ -5,7 +5,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: var(--scene-top) var(--scene-gutter) var(--talk-bottom);
-  overflow: hidden;
+  overflow: clip;
 }
 .talk-screen[data-composing] { --talk-bottom: max(23px, env(safe-area-inset-bottom)); }
 .talk-header {
@@ -36,21 +36,45 @@
 .talk-scroll {
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   text-align: center;
 }
-.talk-exchange, .reflection-messages {
+.talk-exchange, .talk-live, .talk-archive {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(18px, 3dvh, 30px);
+  gap: clamp(14px, 2.4dvh, 23px);
 }
 .talk-exchange {
   justify-content: flex-end;
-  min-height: 100%;
-  padding-block: 16px 21px;
+  min-height: calc(100% + var(--talk-history-extent, 0px));
+  padding-block: 12px var(--talk-history-inset, 12px);
 }
+.talk-live, .talk-archive { width: 100%; }
+.talk-archive:empty { display: none; }
+.talk-scroll:not([data-reading-history]) .talk-archive { visibility: hidden; }
+.talk-message {
+  width: 100%;
+  text-align: center;
+  transform-origin: center;
+}
+.talk-message[data-talk-role='focus'] .talk-line {
+  font-size: clamp(15px, 4.2vw, 18px);
+}
+.talk-message[data-talk-role='previous'] .talk-line {
+  color: var(--secondary);
+  font-size: clamp(10px, 2.9vw, 12px);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.talk-message[data-talk-role='previous'] .talk-author { margin-bottom: 4px; }
+.talk-flight { position: absolute; z-index: 4; pointer-events: none; }
+.talk-draft .talk-line:empty::after { content: ''; display: inline-block; height: .9em; border-inline-start: 1px solid currentColor; }
 .talk-author {
   margin: 0 0 8px;
   color: var(--quiet);
@@ -70,7 +94,6 @@
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-.practice-sent .talk-line { color: var(--secondary); }
 .talk-dock { min-width: 0; }
 .call-footer { min-height: 44px; display: grid; align-items: end; }
 .talk-composer { text-align: center; }
@@ -81,36 +104,39 @@
   letter-spacing: .065em;
   color: var(--text);
 }
+.talk-composer > .talk-reply {
+  position: absolute;
+  top: max(60%, calc(var(--talk-current-bottom, 50%) + 16px));
+  left: 50%;
+  transform: translateX(-50%);
+}
 
 .talk-keyboard-panel {
-  width: min(100%, 365px, 55dvh);
-  margin-inline: auto;
+  margin-inline: calc(-1 * var(--scene-gutter));
 }
 .talk-keyboard-toolbar {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) 60px;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: 5px;
+  padding-inline: var(--scene-gutter);
   margin-bottom: 5px;
-}
-.talk-keyboard-toolbar > span {
-  color: var(--quiet);
-  font: 400 10px/1.4 var(--speaker-font);
-  letter-spacing: .055em;
-  text-transform: uppercase;
 }
 .talk-cancel { justify-self: start; padding-inline: 4px; font-size: 11px; }
 .talk-send {
-  width: 44px;
-  height: 44px;
+  min-width: 104px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   justify-self: end;
-  padding: 0;
+  padding-inline: 14px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 999px;
   color: #141412;
   background: var(--action-fill);
+  font: 400 11px/1.35 var(--speaker-font);
+  letter-spacing: .045em;
+  text-transform: uppercase;
   transition: background-color 140ms ease, transform 140ms var(--dialogue-ease);
 }
 .talk-send:disabled { background: #222; color: var(--quiet); }
@@ -118,11 +144,11 @@
 .talk-keyboard {
   display: block;
   width: 100%;
-  aspect-ratio: 1206 / 870;
+  height: min(72.14vw, 318px, 40dvh);
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 20px;
+  border-radius: 16px 16px 0 0;
   background: #242424;
   text-align: start;
 }
@@ -138,8 +164,3 @@
 .talk-keyboard:active:not([aria-disabled]) img { opacity: .8; }
 .talk-keyboard[aria-disabled='true'] { cursor: default; }
 .talk-composer button:focus-visible { outline-offset: -2px; }
-
-@media (max-height: 680px) {
-  .talk-exchange { padding-block: 10px 12px; }
-  .talk-keyboard-panel { width: min(100%, 49dvh); }
-}

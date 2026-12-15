@@ -13,7 +13,7 @@ function makeCard(item, start, introLimited) {
   const copy = document.createElement('div');
   copy.className = 'case-copy';
   const title = document.createElement('h2');
-  title.textContent = item.title;
+  title.textContent = item.title.replace('\n', ' ');
   const description = document.createElement('p');
   description.textContent = locked ? 'Завершите первый разговор, чтобы открыть этот кейс.' : item.description;
   copy.append(title, description);

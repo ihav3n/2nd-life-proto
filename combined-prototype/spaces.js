@@ -1,7 +1,7 @@
 import { mountHome } from './home.js';
 import { createCardCarousel } from './card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
-import { makeProfileChart, profileMetricColor } from './profile-chart.js';
+import { makeProfileChart } from './profile-chart.js';
 import { mountProfileInvitation } from './profile-quiz.js';
 import { mountReflectionChat } from './reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
@@ -361,8 +361,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const reflection = mountReflectionChat({
     onDive: moveInsideReflection,
     onConversationChange: (inside) => reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия'),
-    onPractice: () => show('practice'),
-    getLastCase: () => lastCase,
   });
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
@@ -465,6 +463,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   return {
     show,
+    reviewInReflection(title) {
+      show('reflection');
+      reflection.review(title);
+    },
     focusProfile,
     layoutArtwork: () => stage.sync(true),
     setIntroProgress(status) {
@@ -483,8 +485,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileChart.replaceChildren(makeProfileChart(portrait.metrics));
       for (const value of profile.querySelectorAll('[data-metric]')) {
         const score = portrait.metrics[value.dataset.metric];
-        value.textContent = `${score}%`;
-        value.parentElement.style.setProperty('--metric', profileMetricColor(score));
+        const unit = document.createElement('span');
+        unit.className = 'profile-score-unit';
+        unit.textContent = '%';
+        value.replaceChildren(String(score), unit);
       }
       profilePronouns.textContent = portrait.pronouns ?? '';
       profilePronouns.hidden = !profilePronouns.textContent;

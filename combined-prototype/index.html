@@ -111,8 +111,8 @@
         <header class="catalog-header">
           <h1>Практика</h1>
           <nav class="home-categories" aria-label="Категория практики">
-            <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Отношения</button>
-            <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Бизнес</button>
+            <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Личная</button>
+            <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Деловая</button>
           </nav>
         </header>
         <div class="case-carousel" id="case-carousel" role="region" aria-roledescription="карусель" aria-label="Кейсы. Листайте в стороны" tabindex="0"></div>
@@ -131,10 +131,10 @@
         <p class="profile-scale" id="profile-scale" hidden>Теплее и дальше от центра — выше показатель</p>
         <dl class="profile-metrics" id="profile-metrics" hidden>
           <div><dt>Уверенность</dt><dd data-metric="u"></dd></div>
-          <div><dt>Креативность</dt><dd data-metric="tp"></dd></div>
           <div><dt>EQ</dt><dd data-metric="eq"></dd></div>
-          <div><dt>Стратегия</dt><dd data-metric="sm"></dd></div>
           <div><dt>Гибкость</dt><dd data-metric="sg"></dd></div>
+          <div><dt>Креативность</dt><dd data-metric="tp"></dd></div>
+          <div><dt>Стратегия</dt><dd data-metric="sm"></dd></div>
           <div><dt>Аутентичность</dt><dd data-metric="au"></dd></div>
         </dl>
         <section class="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
@@ -181,18 +181,16 @@
         </div>
         <div class="reflection-transcript talk-scroll" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора" hidden>
           <div class="talk-exchange">
-            <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
-            <div class="talk-draft" id="reflection-draft" hidden>
-              <p class="talk-author">Вы</p>
-              <p class="talk-line" aria-live="polite"></p>
+            <div class="talk-archive" aria-label="Предыдущие сообщения"></div>
+            <div class="talk-live" role="log" aria-label="Текущие реплики">
+              <div class="talk-message talk-draft" id="reflection-draft" hidden>
+                <p class="talk-author">Вы</p>
+                <p class="talk-line" aria-live="polite"></p>
+              </div>
             </div>
           </div>
         </div>
         <footer class="reflection-footer talk-dock" hidden>
-          <div class="reflection-actions" id="reflection-actions">
-            <button type="button" data-reflection-action="vent">Хочу выговориться</button>
-            <button type="button" data-reflection-action="practice">Разобрать последнюю практику</button>
-          </div>
           <div class="talk-composer" id="reflection-composer"></div>
         </footer>
       </section>
@@ -218,17 +216,15 @@
         <div id="presence" class="presence" aria-hidden="true"></div>
         <div class="conversation talk-scroll" id="conversation" aria-label="Разговор">
           <div class="talk-exchange">
-            <div class="utterance" id="utterance">
-              <h2 class="talk-author" id="practice-partner">Собеседник</h2>
-              <p class="talk-line" id="mother-line" aria-live="polite" aria-atomic="true"></p>
-            </div>
-            <div class="practice-sent" id="sent-clip" hidden>
-              <h2 class="talk-author">Вы</h2>
-              <p class="talk-line" id="sent-line"></p>
-            </div>
-            <div class="talk-draft" id="practice-draft" hidden>
-              <p class="talk-author">Вы</p>
-              <p class="talk-line" aria-live="polite"></p>
+            <div class="talk-live">
+              <div class="talk-message utterance" id="utterance">
+                <h2 class="talk-author" id="practice-partner">Собеседник</h2>
+                <p class="talk-line" id="mother-line" aria-live="polite" aria-atomic="true"></p>
+              </div>
+              <div class="talk-message talk-draft" id="practice-draft" hidden>
+                <p class="talk-author">Вы</p>
+                <p class="talk-line" aria-live="polite"></p>
+              </div>
             </div>
           </div>
         </div>
@@ -251,6 +247,7 @@
       </div>
       <div class="review-actions">
         <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
+        <button class="text-button" id="reflect-review-button" type="button">Разобрать в рефлексии</button>
         <button class="text-button" id="back-to-home-button" type="button">Выйти из практики</button>
       </div>
       </section>
@@ -298,16 +295,13 @@
       </dialog>
     </main>
     <template id="demo-reply-template">
-      <button class="text-button talk-reply" type="button">Ответить</button>
+      <button class="text-button talk-reply" type="button">Написать</button>
       <div class="talk-keyboard-panel" hidden>
         <div class="talk-keyboard-toolbar">
           <button class="text-button talk-cancel" type="button">Отмена</button>
-          <span>Пример ответа</span>
-          <button class="talk-send" type="button" disabled aria-label="Отправить ответ">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+          <button class="talk-send" type="button" disabled>Отправить</button>
         </div>
-        <button class="talk-keyboard" type="button" aria-label="Напечатать пример ответа"><img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" /></button>
+        <button class="talk-keyboard" type="button" aria-label="Напечатать ответ"><img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" /></button>
       </div>
     </template>
     <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>

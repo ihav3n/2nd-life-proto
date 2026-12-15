@@ -46,7 +46,7 @@
   --case-width: min(82%, 350px);
   position: relative;
   width: 100%;
-  height: min(100%, 410px);
+  height: min(100%, 322px);
   align-self: center;
   overflow: hidden;
   perspective: 920px;
@@ -62,8 +62,8 @@
   width: var(--case-width);
   padding: clamp(14px, 4.7vw, 22px);
   display: grid;
-  grid-template-rows: clamp(63px, 29%, 108px) minmax(0, 1fr);
-  gap: clamp(10px, 2dvh, 18px);
+  grid-template-rows: clamp(61px, 28%, 85px) minmax(0, 1fr);
+  gap: clamp(8px, 1.6dvh, 15px);
   border: 1px solid #fff;
   border-radius: 2px;
   color: var(--text);
@@ -84,12 +84,14 @@
 }
 .case-card-content {
   min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(15px, 3.2dvh, 26px);
 }
 .case-copy {
-  align-self: center;
+  width: 100%;
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
@@ -101,7 +103,8 @@
   font: 400 clamp(19px, 5.65vw, 24px)/1.12 var(--font);
   letter-spacing: -.019em;
   text-wrap: balance;
-  white-space: pre-line;
+  max-width: 23ch;
+  margin-inline: auto;
 }
 .case-copy p {
   margin-top: 10px;
@@ -109,13 +112,15 @@
   font: 400 12px/1.55 var(--speaker-font);
   text-transform: uppercase;
   text-wrap: pretty;
+  max-width: 34ch;
+  margin-inline: auto;
 }
-.primary-button.case-start { min-height: 46px; background: #fff; }
+.primary-button.case-start { flex: none; width: min(100%, 224px); min-height: 44px; background: #fff; }
 .primary-button.case-start:focus-visible { outline-offset: -4px; outline-color: #222; }
 
 @media (max-height: 680px) {
   .catalog-header { gap: 4px; }
-  .case-card-content { gap: 7px; }
+  .case-card-content { gap: 12px; }
   .case-copy p { margin-top: 7px; }
   .primary-button.case-start { min-height: 44px; }
 }

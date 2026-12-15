@@ -6,10 +6,10 @@
   aspect-ratio: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  opacity: .8;
+  opacity: .58;
 }
 .call[data-composing] .presence {
   top: 28%;
   width: min(76%, 288px, 43dvh);
-  opacity: .52;
+  opacity: .38;
 }

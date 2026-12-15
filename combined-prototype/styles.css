@@ -109,7 +109,6 @@ h1, h2, p { margin: 0; }
 
 .stream-character { visibility: hidden; }
 .stream-character.is-visible { visibility: visible; }
-.practice-sent { animation: appear 180ms ease-out both; }
 .hint-note:empty { display: none; }
 .primary-button {
   display: block;

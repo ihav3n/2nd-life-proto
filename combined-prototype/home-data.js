@@ -2,7 +2,7 @@ export const INTRO_CASE_ID = 'private-messages';
 
 export const CASE_CATEGORIES = [
   {
-    id: 'relationships', label: 'Отношения', cases: [
+    id: 'relationships', label: 'Личная', cases: [
       { id: INTRO_CASE_ID, title: 'Личная\nпереписка', motif: 'eye', speaker: 'Партнёр',
         description: 'Партнёр снова переслал ваше голосовое сестре. Вы уже просили этого не делать.',
         opening: 'Я только сестре переслал твоё голосовое. Она же никому не расскажет.',
@@ -42,7 +42,7 @@ export const CASE_CATEGORIES = [
     ],
   },
   {
-    id: 'business', label: 'Бизнес', cases: [
+    id: 'business', label: 'Деловая', cases: [
       { id: 'coworker-conflict', title: 'Конфликт\nс коллегой', motif: 'folds', speaker: 'Коллега',
         description: 'Коллега изменил срок без предупреждения. Теперь на проверку не хватает двух дней.',
         opening: 'Я уже сказал команде, что мы сдадим в среду. Два дня на проверку точно нужны?',

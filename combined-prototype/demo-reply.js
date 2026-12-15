@@ -1,6 +1,6 @@
 import { playTypedLine } from './typing.js';
 
-export function mountDemoReply({ screen, composer, draft, getExample, onSubmit, onLayout }) {
+export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
   composer.append(document.getElementById('demo-reply-template').content.cloneNode(true));
   const opener = composer.querySelector('.talk-reply');
   const panel = composer.querySelector('.talk-keyboard-panel');
@@ -12,15 +12,18 @@ export function mountDemoReply({ screen, composer, draft, getExample, onSubmit, 
 
   function open() {
     if (!panel.hidden) return;
+    const before = snapshot();
     screen.setAttribute('data-composing', '');
     opener.hidden = true;
     panel.hidden = false;
+    draft.hidden = false;
     keyboard.focus({ preventScroll: true });
-    onLayout();
+    onLayout('open', before);
   }
 
-  function close(restoreFocus = false) {
+  function close(restoreFocus = false, notify = true) {
     if (panel.hidden) return;
+    const before = snapshot();
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';
@@ -33,7 +36,8 @@ export function mountDemoReply({ screen, composer, draft, getExample, onSubmit, 
     opener.hidden = false;
     screen.removeAttribute('data-composing');
     if (restoreFocus) opener.focus({ preventScroll: true });
-    onLayout();
+    if (notify) onLayout('close', before);
+    return before;
   }
 
   opener.addEventListener('click', open);
@@ -58,14 +62,13 @@ export function mountDemoReply({ screen, composer, draft, getExample, onSubmit, 
         if (document.activeElement === keyboard) send.focus({ preventScroll: true });
       },
     });
-    onLayout();
+    onLayout('type');
   });
   send.addEventListener('click', () => {
     if (send.disabled || !answer) return;
     const reply = answer;
     const keepFocus = send.matches(':focus-visible');
-    close();
-    onSubmit(reply);
+    onSubmit(reply, close(false, false));
     if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
   });
 

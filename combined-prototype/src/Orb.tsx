@@ -369,7 +369,14 @@ void main() {
     vec3 pearl = vec3(1.0, .989, .958);
     float radiance = dot(outCol * alpha, vec3(.2126, .7152, .0722));
     float scattered = smoothstep(.07, .76, radiance);
-    vec3 interior = mix(sky, pearl, .13 + .79 * scattered);
+    vec2 fromCenter = (chartPlane - vec2(.02, .10)) * vec2(1.48, 1.0);
+    float reach = length(fromCenter);
+    float bearing = atan(fromCenter.y, fromCenter.x + .00001);
+    float lobe = .64 + .24 * cos(bearing * 3.0 - uPhase) + .12 * cos(bearing * 5.0 + uPhase * 2.0);
+    float outwardLight = exp(-reach * reach * 3.1) * (.58 + .42 * lobe);
+    float vignette = smoothstep(.43, .96, reach);
+    vec3 interior = mix(sky, pearl, clamp(.11 + .66 * scattered + .25 * outwardLight, 0.0, 1.0));
+    interior = mix(interior, sky * vec3(.92, .98, 1.0), vignette * .33);
     fragColor = mix(fragColor, vec4(interior, 1.0), daylight);
   }
   if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));

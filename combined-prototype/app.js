@@ -8,6 +8,7 @@ import { previewScene } from './preview-environment.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
 import { mountDemoReply } from './demo-reply.js';
+import { makeTalkMessage, mountTalkStage } from './talk-stage.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
@@ -16,7 +17,8 @@ const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview)
 const elements = {
   call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
   practiceComposer: $('practice-composer'), exit: $('exit-practice'),
-  sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
+  utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
+  reviewButton: $('review-button'), review: $('review'),
   hint: $('hint-dialog'), hintButton: $('hint-button'),
   pause: $('pause-dialog'), conversation: $('conversation'),
 };
@@ -31,7 +33,7 @@ let clockTask = null;
 let remaining = 0;
 let due = 0;
 let paused = true;
-let replyDraft = '';
+let lastPracticeReply;
 let frozenSceneAnimations = [];
 let hintCloseTimer = null;
 let hintClosing = false;
@@ -44,6 +46,7 @@ let quizReturn = 'chooser';
 let quizFromOnboarding = false;
 const savedPortrait = loadPortrait();
 let onboardingProgress = loadOnboardingProgress();
+const practiceStage = mountTalkStage(elements.call, elements.conversation);
 
 function updateOnboardingProgress(status, step = onboardingProgress?.step ?? 0) {
   onboardingProgress = { status, step };
@@ -113,19 +116,17 @@ function render() {
   elements.call.dataset.phase = phase;
   elements.call.dataset.paused = String(paused);
   elements.practiceComposer.hidden = phase !== 'user';
-  elements.sentClip.hidden = phase !== 'responding';
   elements.reviewButton.hidden = phase !== 'complete';
   elements.hintButton.hidden = phase === 'complete';
   elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
   elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
-  if (phase === 'responding') elements.sent.textContent = replyDraft;
   requestAnimationFrame(layoutConversation);
   publishState();
 }
 
 function layoutConversation() {
   if (elements.call.hidden) return;
-  elements.conversation.scrollTop = elements.conversation.scrollHeight;
+  practiceStage.align();
   spaces.layoutArtwork();
 }
 
@@ -166,36 +167,43 @@ function streamLine(text, complete) {
 }
 
 function beginTurn() {
+  const before = practiceStage.snapshot();
   phase = 'speaking';
-  replyDraft = '';
   practiceReply.close();
   const { line, reply } = dialogue.turns[index];
   history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
   render();
   streamLine(line, reply === null);
+  practiceStage.present(elements.utterance, lastPracticeReply, { before });
 }
 
-function sendPracticeReply(draft) {
+function sendPracticeReply(draft, before) {
   if (phase !== 'user' || paused || elements.hint.open || elements.pause.open) return;
-  replyDraft = draft;
   if (dialogue === scenario) {
-    actorEmotion = getReplyReaction(index, replyDraft).emotionId;
+    actorEmotion = getReplyReaction(index, draft).emotionId;
   } else {
     spaces.recordCase(dialogue);
   }
-  history.push({ speaker: 'user', text: replyDraft });
+  history.push({ speaker: 'user', text: draft });
+  lastPracticeReply = makeTalkMessage('Вы', draft);
   phase = 'responding';
   render();
-  schedule(() => { index += 1; beginTurn(); }, 230);
+  practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft });
+  schedule(() => { index += 1; beginTurn(); }, 410);
 }
 
 const practiceReply = mountDemoReply({
   screen: elements.call,
   composer: elements.practiceComposer,
-  draft: $('practice-draft'),
+  draft: elements.draft,
   getExample: () => dialogue.turns[index].reply,
+  snapshot: practiceStage.snapshot,
   onSubmit: sendPracticeReply,
-  onLayout: layoutConversation,
+  onLayout(change, before) {
+    if (change === 'open') practiceStage.present(elements.draft, elements.utterance, { before });
+    if (change === 'close') practiceStage.present(elements.utterance, lastPracticeReply, { before });
+    layoutConversation();
+  },
 });
 
 function pauseScene() {
@@ -367,6 +375,7 @@ function closeConversation() {
   paused = true;
   phase = 'idle';
   practiceReply.close();
+  practiceStage.present(null, null, { animate: false });
   if (elements.pause.open) elements.pause.close();
   if (elements.hint.open) elements.hint.close();
   frozenSceneAnimations = [];
@@ -397,8 +406,9 @@ function restart() {
   actorEmotion = 'Neutral';
   dialogueSession += 1;
   history = [];
+  lastPracticeReply = undefined;
   elements.speaker.textContent = dialogue.label;
-  $('practice-partner').textContent = dialogue.speaker;
+  elements.partner.textContent = dialogue.speaker;
   elements.conversation.setAttribute('aria-label', dialogue.label);
   beginTurn();
   requestAnimationFrame(layoutConversation);
@@ -440,6 +450,7 @@ $('restart-button').addEventListener('click', () => {
 });
 $('back-to-home-button').addEventListener('click', showHome);
 $('pause-home-button').addEventListener('click', showHome);
+$('reflect-review-button').addEventListener('click', () => spaces.reviewInReflection(dialogue.label));
 
 elements.reviewButton.addEventListener('click', () => {
   const { title, paragraphs, takeaway } = dialogue.review;

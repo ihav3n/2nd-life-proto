@@ -1,7 +1,6 @@
 .reflection-screen {
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
   grid-template-rows: minmax(0, 1fr) auto;
-  overflow: clip;
   touch-action: pan-y pinch-zoom;
 }
 .reflection-entity, .reflection-interior {
@@ -87,29 +86,9 @@
 }
 
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
-.reflection-transcript .talk-exchange { padding-block-end: var(--reflection-history-inset, 12px); }
 .reflection-transcript:focus-visible { outline-offset: -2px; }
-.reflection-message { width: 100%; }
-.reflection-message:not(:last-child) .talk-line { color: var(--secondary); }
 .reflection-greeting-question { margin-top: 8px; }
-.reflection-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 14px;
-}
-.reflection-actions button {
-  min-height: 44px;
-  padding: 6px 1px;
-  border: 0;
-  background: none;
-  color: var(--secondary);
-  font: 400 10px/1.4 var(--speaker-font);
-  letter-spacing: .035em;
-  text-align: center;
-  text-transform: uppercase;
-}
-.reflection-actions button:focus-visible { outline-offset: 0; }
+.reflection-footer { min-height: 44px; }
 
 @media (max-height: 680px) {
   .reflection-welcome-copy { top: 58%; }
