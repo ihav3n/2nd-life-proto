@@ -49,6 +49,11 @@ export interface OrbProps {
   paletteLab?: Float32Array;
   portrait?: { amount: number; scores: Float32Array; hasData: boolean };
   camera?: { depth: number };
+  appearance?: { current?: {
+    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow'>>;
+    lighting: typeof defaultLighting;
+    rotation: typeof defaultRotation;
+  } };
   /** Lightness contrast around the midpoint. */
   contrast?: number;
   /** Seconds for one full, seamless loop. */
@@ -447,7 +452,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, appearance, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -471,6 +476,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   portraitRef.current = portrait;
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
+  const appearanceRef = useRef(appearance);
+  appearanceRef.current = appearance;
   const paletteLabRef = useRef(paletteLab);
   paletteLabRef.current = paletteLab;
   const reactionsRef = useRef(reactions);
@@ -544,6 +551,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       shading: at("uShading"),
       shift: at("uShift"),
       soft: at("uSoft"),
+      wobble: at("uWobble"),
       spec: at("uSpec"),
       turb: at("uTurb"),
       colorMotion: at('uColorMotion'),
@@ -556,9 +564,11 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     const colorTransition = createColorTransition();
     let uploadedColors: string[] | null = null;
     const noColorMotion = new Float32Array(4);
+    let uploadedAppearance: NonNullable<OrbProps['appearance']>['current'];
 
     const pushConfig = () => {
-      const c = config.current;
+      uploadedAppearance = appearanceRef.current?.current;
+      const c = uploadedAppearance ? { ...config.current, ...uploadedAppearance.settings } : config.current;
       const stops = c.colors.slice(0, MAX_STOPS);
       if (!paletteLabRef.current && uploadedColors !== c.colors) {
         uploadedColors = c.colors;
@@ -594,7 +604,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.aberr, c.aberration);
       gl.uniform1f(u.grain, c.grain);
       gl.uniform1f(u.soft, c.softness);
-      gl.uniform1f(at("uWobble"), c.wobble);
+      gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);
     };
@@ -617,9 +627,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
 
     const draw = () => {
       const time = clockRef.current?.() ?? performance.now();
-      lens.begin(lightingRef.current, renderWidth, renderHeight);
+      const live = appearanceRef.current?.current;
+      const light = live?.lighting ?? lightingRef.current;
+      lens.begin(light, renderWidth, renderHeight);
+      if (live !== uploadedAppearance) pushConfig();
       pushReactions(time, reduce.matches, reactionsRef.current);
-      pushRotation(time, rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
+      pushRotation(time, live?.rotation ?? rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
       if (paletteLabRef.current) {
         gl.uniform3fv(u.lab, paletteLabRef.current);
         gl.uniform4fv(u.colorMotion, noColorMotion);
@@ -640,7 +653,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      lens.end(lightingRef.current);
+      lens.end(light);
     };
 
     let phase = 0;
@@ -663,7 +676,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       if (pending < FRAME_CAP_MS - dt * 0.5) {
         return;
       }
-      phase = reduce.matches ? 0 : (phase + pending / 1000 / config.current.duration) % 1;
+      const duration = appearanceRef.current?.current?.settings.duration ?? config.current.duration;
+      phase = reduce.matches ? 0 : (phase + pending / 1000 / duration) % 1;
       pending = 0;
       gl.uniform1f(u.phase, phase * TAU);
       draw();

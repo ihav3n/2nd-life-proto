@@ -1,5 +1,5 @@
 import { createCardCarousel } from './card-carousel.js';
-import { modePalettes } from './src/mode-palettes.js';
+import { modePalettes } from './src/mode-appearance.js';
 import { motionTime } from './preview-tuning.js';
 
 export const modes = [

@@ -1,6 +1,6 @@
 import { emotionCatalog } from './src/emotion-map.js';
 import { lightEffectPresets } from './src/light-effects.js';
-import { modePalettes } from './src/mode-palettes.js';
+import { modePalettes, practiceMenuAppearance } from './src/mode-appearance.js';
 import preset from './presets/color-drop-2.json';
 import { dropControls, motionControls, normalizeStandSettings, readStandSettings,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
@@ -43,6 +43,8 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   panel.append(drop, motion);
 
   const save = () => writeStandSettings(settings, frame);
+  const dropDefault = (group, key, fallback) =>
+    (paletteTarget === 'practice' ? practiceMenuAppearance[group]?.[key] : undefined) ?? fallback;
   function header(section, title, group) {
     const row = element('header', undefined, 'stand-heading');
     const reset = element('button', 'Сбросить');
@@ -73,7 +75,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     label.append(caption, value, input);
     container.append(label);
     const refresh = () => {
-      const current = group()[field.key] ?? field.default;
+      const current = group()[field.key] ?? (path[0] === 'drop' ? dropDefault(path[1], field.key, field.default) : field.default);
       input.value = current;
       value.value = numberFormat.format(current) + (field.unit ?? '');
     };
@@ -117,7 +119,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   refreshers.push(refreshPalette);
   paletteSelect.addEventListener('change', () => {
     paletteTarget = paletteSelect.value;
-    refreshPalette();
+    refreshers.forEach(refresh => refresh());
     onScene(paletteTargets.find(target => target.id === paletteTarget).scene);
   });
   const inspection = element('p', undefined, 'stand-inspection');
@@ -154,7 +156,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     save();
     if (emotionSelect.value) {
       paletteTarget = 'dialogue';
-      refreshPalette();
+      refreshers.forEach(refresh => refresh());
       onScene('dialogue');
     }
   });
@@ -216,7 +218,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
       clearInterval(polling);
       if (mode === 'drop') {
         paletteTarget = paletteTargets.find(target => target.scene === scene)?.id ?? 'practice';
-        refreshPalette();
+        refreshers.forEach(refresh => refresh());
       }
       if (mode !== 'view') {
         inspect();

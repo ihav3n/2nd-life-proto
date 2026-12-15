@@ -69,7 +69,8 @@
   border-radius: var(--orb-outline);
   background: linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
     var(--orb-color-3) 50%, var(--orb-color-1) 76%);
-  filter: blur(clamp(7px, 2.2vw, 14px));
+  filter: blur(clamp(7px, 2.2vw, 14px)) saturate(var(--orb-fallback-saturation, 1))
+    brightness(var(--orb-fallback-brightness, 1));
   opacity: calc(1 - var(--reflection-depth, 0));
 }
 .mode-copy {
