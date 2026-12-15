@@ -1,13 +1,21 @@
+.onboarding, .profile-quiz {
+  --intro-width: 440px;
+  --intro-gutter: 20px;
+  --intro-top: max(var(--intro-gutter), env(safe-area-inset-top));
+  --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
+  --intro-card-width: 88%;
+  --intro-card-height: min(calc(100% - 56px), 700px);
+  --intro-perspective: 1000px;
+  --intro-perspective-origin: 50% 46%;
+  width: min(100%, var(--intro-width));
+  height: 100dvh;
+  margin-inline: auto;
+}
 .onboarding {
-  --onboarding-inset: max(22px, var(--inset));
   position: relative;
   display: flex;
-  width: min(100%, 760px);
-  height: 100dvh;
-  min-height: 100svh;
   flex-direction: column;
-  margin: 0 auto;
-  padding: max(22px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
+  padding-block: var(--intro-top) var(--intro-bottom);
   overflow: hidden;
   background: #000;
   color: var(--text);
@@ -20,6 +28,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  opacity: var(--intro-space-opacity, 1);
   pointer-events: none;
 }
 
@@ -32,15 +41,15 @@
   z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
-  perspective: 1000px;
-  perspective-origin: 50% 46%;
+  perspective: var(--intro-perspective);
+  perspective-origin: var(--intro-perspective-origin);
   transform-style: preserve-3d;
   touch-action: none;
 }
 
 .onboarding-track {
   position: absolute;
-  inset: 12px 0 8px;
+  inset: 0;
   overflow: visible;
   transform-style: preserve-3d;
   transform: translateZ(0);
@@ -56,19 +65,26 @@
 .onboarding-track.is-dragging { cursor: grabbing; }
 
 .onboarding-card {
+  display: flex;
+  width: var(--intro-card-width);
+  height: var(--intro-card-height);
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(23px, 5dvh, 40px);
+  padding: 26px;
+  overflow: hidden;
+  color: #f4f4f4;
+  text-align: center;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 6px;
+}
+.onboarding-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  display: flex;
-  width: min(80vw, 560px);
-  height: min(calc(100% - 80px), 760px);
-  min-height: 0;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: clamp(24px, 6vw, 40px);
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 6px;
+
   background: rgb(0 0 0 / var(--card-surface-opacity, .2));
   -webkit-backdrop-filter: blur(26px) saturate(135%);
   backdrop-filter: blur(26px) saturate(135%);
@@ -120,123 +136,69 @@
 .onboarding-card-copy {
   position: relative;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
   opacity: var(--card-copy-opacity, 1);
 }
 .onboarding-card-art {
-  position: absolute;
-  inset: 24px 24px 30%;
-  display: grid;
-  place-items: end center;
-  overflow: hidden;
+  display: block;
+  width: min(53%, 144px);
+  max-height: 120px;
+  overflow: visible;
   opacity: var(--card-art-opacity, .92);
   filter: blur(var(--card-art-blur, 0px));
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 96%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 96%, transparent 100%);
 }
-.onboarding-card-art::before {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 28%, rgb(255 255 255 / 10%) 48%, transparent 68%);
-  background-size: 220% 100%;
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-}
-.onboarding-card-art.is-loading::before {
-  opacity: .55;
-  animation: onboarding-art-loading 1.4s ease-in-out infinite;
-}
-.onboarding-art-mosaic {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
-  opacity: .96;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-@keyframes onboarding-art-loading {
-  from { background-position: 100% 0; }
-  to { background-position: -120% 0; }
-}
-.onboarding-card-art img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
-  z-index: 1;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-.onboarding-card h1 {
-  max-width: 17ch;
-  font-family: var(--heading-font);
-  font-size: clamp(1.9rem, 8vw, 3.15rem);
-  line-height: .9;
-  letter-spacing: -.05em;
-  font-weight: 550;
-  color: #f4f4f4;
+.onboarding-card-copy h1 {
+  max-width: 20ch;
+  font: 400 var(--card-title-size)/var(--card-title-leading) var(--heading-font);
+  letter-spacing: -.02em;
   text-wrap: balance;
 }
-.onboarding-card p {
-  max-width: 34ch;
-  color: #b0b0b4;
-  font-family: var(--speaker-font);
-  font-size: clamp(.72rem, 2.7vw, .8125rem);
-  line-height: 1.55;
-  letter-spacing: 0;
-  text-wrap: pretty;
+.onboarding-card-copy p {
+  max-width: 31ch;
+  color: #b1b1b6;
+  font: 400 var(--card-copy-size)/var(--card-copy-leading) var(--speaker-font);
+  text-wrap: balance;
 }
 
-.onboarding.is-transitioning {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  background: transparent;
-  pointer-events: none;
-}
-.onboarding.is-transitioning .onboarding-card.is-current::after { animation: none; opacity: 0; }
-.onboarding.is-transitioning .onboarding-space { opacity: var(--departure-space-opacity, 1); }
-.onboarding.is-transitioning .onboarding-footer {
-  opacity: var(--departure-ui-opacity, 0);
-  transition: none;
-}
-
-.onboarding-footer {
+.intro-footer {
   position: relative;
   z-index: 2;
   flex: 0 0 auto;
-  padding: 12px var(--onboarding-inset) 0;
+  padding: 12px var(--intro-gutter) 0;
+}
+.onboarding-footer {
   transition: opacity 220ms var(--dialogue-ease);
 }
 .onboarding:not([data-view="focus"]) .onboarding-footer {
   visibility: hidden;
   opacity: 0;
 }
-.onboarding-next { width: 100%; }
 
-@media (max-height: 700px) {
-  .onboarding { padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-  .onboarding-track { inset-block: 8px; }
-  .onboarding-card { height: min(calc(100% - 72px), 620px); padding: 20px; }
-  .onboarding-card-art { inset: 16px 16px 30%; }
+@media (max-height: 680px) {
+  .onboarding, .profile-quiz { --intro-card-height: calc(100% - 44px); }
+  .onboarding-card { gap: 22px; padding: 18px; }
   .onboarding-card-copy { gap: 10px; }
-  .onboarding-footer { padding-top: 8px; }
+  .intro-footer { padding-top: 8px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .onboarding-card:not(.is-current) { opacity: 0 !important; pointer-events: none; }
-  .onboarding-card-art.is-loading::before { animation: none; }
   .onboarding[data-view="focus"] .onboarding-card.is-current::after { animation: none; }
   .onboarding-footer { transition: none; }
+}
+
+.onboarding[data-quiz-space] {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+.onboarding[data-quiz-space] .onboarding-track { pointer-events: none; }
+.onboarding[data-view='quiz'] .onboarding-stage { visibility: hidden; }
+.onboarding[data-view='quiz-travel'] .onboarding-footer {
+  visibility: visible;
+  opacity: var(--onboarding-footer-opacity, 0);
+  transition: none;
 }

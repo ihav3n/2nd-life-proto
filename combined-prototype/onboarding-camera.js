@@ -1,5 +1,6 @@
 const arcStep = .23;
 const mix = (start, end, amount) => start + (end - start) * amount;
+export const CAMERA_GLIDE_DURATION = 1680;
 
 export function toCameraSpace(point, camera) {
   const x = point.x - camera.x;
@@ -11,10 +12,12 @@ export function toCameraSpace(point, camera) {
   };
 }
 
-export function createOnboardingScene({ count, viewportWidth, cardWidth, cardHeight, perspective, overviewCenterY }) {
+export function createOnboardingScene({
+  count, viewportWidth, cardWidth, cardHeight, perspective, overviewCenterY,
+  closeDepth = perspective * .9,
+}) {
   const middle = (count - 1) / 2;
   const radius = cardWidth * 1.08 / arcStep;
-  const closeDepth = perspective * .9;
 
   function locate(position) {
     const offset = position - middle;
@@ -49,11 +52,11 @@ export function createOnboardingScene({ count, viewportWidth, cardWidth, cardHei
   const overviewY = (low + high) / 2;
 
   return {
-    camera(position, overview) {
+    camera(position, overview, withdrawal) {
       const focus = locate(position);
       const phase = position - Math.floor(position);
       // A full step is a single retreat and approach. The spring and the finger share this path.
-      const retreat = Math.sin(Math.PI * phase) ** 2;
+      const retreat = withdrawal ?? Math.sin(Math.PI * phase) ** 2;
       const focusDepth = closeDepth + perspective * .94 * retreat;
       const approach = 1 - overview;
       const fromZ = overviewDepth - focus.z;
@@ -74,7 +77,7 @@ export function createOnboardingScene({ count, viewportWidth, cardWidth, cardHei
       };
     },
     project(index, camera) {
-      const card = cards[index];
+      const card = cards[index] ?? locate(index);
       const { x, y, depth } = toCameraSpace(card, camera);
       return {
         x,

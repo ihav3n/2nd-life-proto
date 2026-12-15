@@ -1,18 +1,17 @@
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from './scenario.js';
 import { createTypingCadence } from './typing.js';
-import { mountHome } from './home.js';
+import { mountSpaces } from './spaces.js';
 import { mountOnboarding } from './onboarding.js';
+import { loadPortrait, savePortrait } from './profile-quiz-data.js';
+import { mountProfileQuiz } from './profile-quiz.js';
+import { revealSpaceElements } from './mode-flight.js';
 
 const $ = (id) => document.getElementById(id);
-const homePreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'home';
-if (!homePreview) {
-  try {
-    localStorage.removeItem('uptou-first-practice-pending');
-    localStorage.removeItem('uptou-first-practice-complete');
-  } catch { /* Onboarding can start when storage is unavailable. */ }
-}
+const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
+const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview');
+const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
 const elements = {
-  onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), mother: $('mother-line'),
+  onboarding: $('onboarding'), call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
   form: $('reply-form'), input: $('reply-text'), inputWrapper: $('reply-input'),
   caret: document.querySelector('.caret'), send: $('send-button'),
   sent: $('sent-line'), sentClip: $('sent-clip'), reviewButton: $('review-button'), review: $('review'),
@@ -37,9 +36,8 @@ let frozenSceneAnimations = [];
 let hintCloseTimer = null;
 let hintClosing = false;
 let hintOpenFrame = null;
-let homeController = null;
-let firstPracticePending = false;
-let firstPracticeStarted = false;
+let dialogue = scenario;
+let quizReturn = 'chooser';
 
 function clearClock() {
   clearTimeout(clock);
@@ -86,11 +84,11 @@ function resumeClock() {
 function publishState() {
   window.dispatchEvent(new CustomEvent('dialogue:state', {
     detail: {
-      scenario: scenario.id,
+      scenario: dialogue.id,
       turn: index,
       phase,
-      speaker: phase === 'user' ? 'user' : phase === 'speaking' ? 'mother' : null,
-      emotion: scenario.turns[index].emotion,
+      speaker: phase === 'user' ? 'user' : phase === 'speaking' ? (dialogue === scenario ? 'mother' : 'actor') : null,
+      emotion: dialogue.turns[index].emotion ?? 'neutral',
       emotionId: actorEmotion,
       session: dialogueSession,
       paused,
@@ -108,11 +106,11 @@ function render() {
   elements.reviewButton.hidden = phase !== 'complete';
   elements.hintButton.hidden = phase === 'complete';
   elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
-  elements.hintButton.classList.toggle('is-relevant', index >= 4 && index <= 5 && phase === 'user');
-  $('pause-home-button').hidden = firstPracticePending;
-  elements.keyboard.inert = phase !== 'user';
-  elements.keyboard.setAttribute('aria-hidden', String(phase !== 'user'));
-  elements.keyboardButton.disabled = phase !== 'user' || replyState !== 'empty';
+  elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
+  const canReply = phase === 'user';
+  elements.keyboard.inert = !canReply;
+  elements.keyboard.setAttribute('aria-hidden', String(!canReply));
+  elements.keyboardButton.disabled = !canReply || replyState !== 'empty';
   elements.input.setAttribute('aria-busy', String(replyState === 'typing'));
 
   if (phase === 'user') {
@@ -166,7 +164,7 @@ function fitReply() {
     fontWeight: computed.fontWeight, lineHeight: String(lineHeightRatio), letterSpacing: `${trackingRatio}em`,
     whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
   });
-  measurement.textContent = scenario.turns[index].reply;
+  measurement.textContent = dialogue.turns[index].reply;
   elements.conversation.append(measurement);
   let fontSize = parseFloat(computed.fontSize);
   measurement.style.fontSize = `${fontSize}px`;
@@ -210,27 +208,24 @@ function splitCharacters(text) {
     : Array.from(text);
 }
 
-function streamMotherLine(turn) {
+function streamLine(text, complete) {
   const finish = () => {
     elements.mother.dataset.streaming = 'false';
     elements.mother.setAttribute('aria-busy', 'false');
-    const readingPause = Math.min(1400, 400 + turn.mother.split(/\s+/).length * 25);
+    const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
     schedule(() => {
-      phase = turn.reply === null ? 'complete' : 'user';
-      if (phase === 'complete' && firstPracticePending) {
-        firstPracticePending = false;
-      }
+      phase = complete ? 'complete' : 'user';
       render();
     }, readingPause);
   };
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    elements.mother.textContent = turn.mother;
+    elements.mother.textContent = text;
     finish();
     return;
   }
 
-  const characters = splitCharacters(turn.mother);
+  const characters = splitCharacters(text);
   const cadence = createTypingCadence(characters, 'speaker');
   const visual = document.createElement('span');
   visual.setAttribute('aria-hidden', 'true');
@@ -245,7 +240,7 @@ function streamMotherLine(turn) {
   // or rewraps as new chunks arrive. Announce the completed sentence once.
   const announcement = document.createElement('span');
   announcement.className = 'sr-only';
-  announcement.textContent = turn.mother;
+  announcement.textContent = text;
   elements.mother.setAttribute('aria-busy', 'true');
   elements.mother.dataset.streaming = 'true';
   elements.mother.replaceChildren(visual, announcement);
@@ -267,17 +262,17 @@ function beginTurn() {
   elements.input.value = '';
   elements.input.style.fontSize = '';
   elements.form.scrollTop = 0;
-  const turn = scenario.turns[index];
-  history.push({ speaker: 'mother', text: turn.mother });
+  const { line, reply } = dialogue.turns[index];
+  history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
   render();
-  streamMotherLine(turn);
+  streamLine(line, reply === null);
 }
 
 elements.keyboardButton.addEventListener('click', () => {
   if (phase !== 'user' || replyState !== 'empty' || paused) return;
   replyState = 'typing';
   render();
-  const characters = splitCharacters(scenario.turns[index].reply);
+  const characters = splitCharacters(dialogue.turns[index].reply);
   const cadence = createTypingCadence(characters, 'user');
   let position = 0;
   const reveal = () => {
@@ -318,7 +313,11 @@ elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (phase !== 'user' || replyState !== 'ready' || elements.hint.open || elements.pause.open) return;
   freezeSentReply();
-  actorEmotion = getReplyReaction(index, replyDraft).emotionId;
+  if (dialogue === scenario) {
+    actorEmotion = getReplyReaction(index, replyDraft).emotionId;
+  } else {
+    spaces.recordCase(dialogue);
+  }
   history.push({ speaker: 'user', text: replyDraft });
   phase = 'responding';
   render();
@@ -345,7 +344,7 @@ function resumeScene() {
 
 function assistanceHistory() {
   return history.map((line, position) => {
-    if (position === history.length - 1 && line.speaker === 'mother'
+    if (position === history.length - 1 && line.speaker !== 'user'
       && phase === 'speaking' && elements.mother.dataset.streaming === 'true') {
       const visibleText = [...elements.mother.querySelectorAll('.stream-character.is-visible')]
         .map(character => character.textContent).join('');
@@ -373,10 +372,10 @@ function renderAssistanceHistory(entries) {
     const row = document.createElement('li');
     const speaker = document.createElement('span');
     speaker.className = 'history-speaker';
-    speaker.textContent = line.speaker === 'mother' ? 'Мама' : 'Вы';
+    speaker.textContent = line.label ?? 'Вы';
     const quote = document.createElement('p');
     quote.className = 'history-text';
-    const checkpoint = getConversationCheckpoint(line);
+    const checkpoint = dialogue === scenario ? getConversationCheckpoint(line) : null;
     appendMarkedQuote(quote, line.text, checkpoint?.mark);
     row.append(speaker, quote);
 
@@ -431,7 +430,12 @@ elements.hintButton.addEventListener('click', () => {
   pauseScene();
   hintClosing = false;
   const entries = assistanceHistory();
-  const hint = getHint(entries, index);
+  const hint = dialogue === scenario ? getHint(entries, index) : {
+    title: 'Что вы хотите обсудить?',
+    intro: dialogue.description,
+    directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
+    note: '',
+  };
   $('direction-heading').textContent = hint.title;
   $('hint-intro').textContent = hint.intro;
   $('hint-note').textContent = hint.note;
@@ -484,23 +488,35 @@ elements.pause.addEventListener('close', () => {
   publishState();
 });
 
-function showHome() {
-  if (firstPracticePending) return;
+function closeConversation() {
   clearClock();
   clearTimeout(hintCloseTimer);
   cancelAnimationFrame(hintOpenFrame);
+  paused = true;
+  phase = 'idle';
   if (elements.pause.open) elements.pause.close();
   if (elements.hint.open) elements.hint.close();
   frozenSceneAnimations = [];
-  paused = true;
-  phase = 'idle';
   elements.call.dataset.paused = 'true';
   elements.call.dataset.assistance = 'false';
   elements.call.hidden = true;
   elements.review.hidden = true;
-  homeController?.show();
-  $('case-carousel').focus({ preventScroll: true });
+  dialogue = scenario;
+  index = 0;
+  actorEmotion = 'Neutral';
+  delete elements.call.dataset.case;
+  delete elements.review.dataset.case;
   publishState();
+}
+
+function showHome() {
+  if (dialogue !== scenario) {
+    if (elements.pause.open) elements.pause.close();
+    spaces.show('practice');
+    return;
+  }
+  closeConversation();
+  spaces.show();
 }
 
 function restart() {
@@ -516,41 +532,43 @@ function restart() {
   actorEmotion = 'Neutral';
   dialogueSession += 1;
   history = [];
-  homeController.hide();
+  elements.speaker.textContent = dialogue.speaker;
+  elements.conversation.setAttribute('aria-label', dialogue.label);
+  const backLabel = dialogue === scenario ? 'К выбору режима' : 'К списку кейсов';
+  $('pause-home-button').textContent = backLabel;
+  $('back-to-home-button').textContent = backLabel;
   elements.review.hidden = true;
   elements.call.hidden = false;
   elements.call.inert = false;
   elements.call.removeAttribute('aria-hidden');
-  elements.call.removeAttribute('data-onboarding-entry');
   window.scrollTo(0, 0);
   beginTurn();
   requestAnimationFrame(layoutConversation);
 }
 
-function prepareFirstPractice() {
-  if (firstPracticeStarted) return false;
-  firstPracticePending = true;
-  clearClock();
-  paused = true;
-  phase = 'idle';
-  elements.call.dataset.paused = 'true';
-  elements.call.dataset.assistance = 'false';
-  elements.call.dataset.onboardingEntry = 'true';
-  elements.call.hidden = false;
-  elements.call.inert = true;
-  elements.call.setAttribute('aria-hidden', 'true');
-  elements.review.hidden = true;
-  layoutConversation();
-  publishState();
-  return true;
+function openCatalogCase(item, focus) {
+  const title = item.title.replace('\n', ' ');
+  dialogue = {
+    ...item,
+    label: title,
+    turns: [
+      { line: item.opening, reply: item.reply },
+      { line: item.closing, reply: null },
+    ],
+    review: { title, paragraphs: [item.description], takeaway: item.takeaway },
+  };
+  elements.call.dataset.case = item.id;
+  elements.review.dataset.case = item.id;
+  restart();
+  if (focus) $('pause-button').focus({ preventScroll: true });
 }
 
-function startFirstPractice() {
-  if (firstPracticeStarted) return;
-  firstPracticePending = true;
-  firstPracticeStarted = true;
-  restart();
-  $('pause-button').focus({ preventScroll: true });
+async function startQuiz(returnTo = 'chooser', fromCards = false) {
+  quizReturn = returnTo;
+  spaces.hide();
+  quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
+  await onboardingController.turnToOffer(fromCards);
+  if (fromCards) quiz.finishArrival();
 }
 $('reset-button').addEventListener('click', restart);
 $('restart-button').addEventListener('click', restart);
@@ -558,11 +576,21 @@ $('back-to-home-button').addEventListener('click', showHome);
 $('pause-home-button').addEventListener('click', showHome);
 
 elements.reviewButton.addEventListener('click', () => {
+  const { title, paragraphs, takeaway } = dialogue.review;
+  const heading = $('review-title');
+  heading.textContent = title;
+  $('review-summary').replaceChildren(...paragraphs.map((text) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    return paragraph;
+  }));
+  $('review-takeaway').textContent = takeaway;
   elements.call.hidden = true;
   elements.review.hidden = false;
+  revealSpaceElements(elements.review.querySelectorAll('.eyebrow, .review-content, .review-actions'));
   phase = 'review';
   publishState();
-  $('review-title').focus({ preventScroll: true });
+  heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 
@@ -577,20 +605,66 @@ new ResizeObserver(sizeReply).observe(elements.inputWrapper);
 new ResizeObserver(layoutConversation).observe(elements.keyboard);
 elements.keyboard.querySelector('img').addEventListener('load', layoutConversation);
 document.fonts.addEventListener('loadingdone', layoutConversation);
-homeController = mountHome({ onStartCase: restart });
-const onboardingController = mountOnboarding({
-  onPreparePractice: prepareFirstPractice,
-  onStartPractice: startFirstPractice,
+const spaces = mountSpaces({
+  casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
+  onStartQuiz: () => startQuiz('profile'),
 });
+const quiz = mountProfileQuiz({
+  onTravel: (position, duration) => onboardingController.travelQuiz(position, duration),
+  onReturnToCards: () => onboardingController.returnFromOffer(),
+  async onFinish(portrait, panel) {
+    if (portrait) {
+      savePortrait(portrait);
+      spaces.setPortrait(portrait);
+    }
+    const destination = quizReturn;
+    const shell = $('space-shell');
+    spaces.show(destination, { focus: false });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shell.inert = true;
+      const ease = getComputedStyle(shell).getPropertyValue('--space-flight-ease').trim();
+      const fadingSpace = elements.onboarding.animate([
+        { opacity: 1 },
+        { offset: .42, opacity: 1, easing: ease },
+        { opacity: 0 },
+      ], { duration: 1050, fill: 'both' });
+      const leaving = panel.animate([
+        { opacity: 1, transform: 'none', easing: ease },
+        { opacity: 0, transform: 'perspective(950px) translate3d(-90px, 0, -300px) rotateY(37deg)' },
+      ], { duration: 680, fill: 'both' });
+      const arriving = shell.animate([
+        { opacity: 0, transform: 'perspective(1000px) translate3d(70px, 0, -240px) rotateY(-15deg)', easing: ease },
+        { opacity: 1, transform: 'none' },
+      ], { delay: 380, duration: 670, fill: 'both' });
+      spaces.revealView(destination, { delay: 585, duration: 300 });
+      await Promise.all([onboardingController.travelQuiz(3, 1050), fadingSpace.finished, leaving.finished, arriving.finished]);
+      onboardingController.hide();
+      fadingSpace.cancel();
+      leaving.cancel();
+      arriving.cancel();
+      shell.inert = false;
+    } else {
+      onboardingController.hide();
+    }
+    if (destination === 'profile') spaces.focusProfile();
+    else $('mode-open').focus({ preventScroll: true });
+  },
+});
+spaces.setPortrait(loadPortrait());
+const onboardingController = mountOnboarding({ onComplete: () => startQuiz('chooser', true) });
 if (homePreview) {
   onboardingController.hide();
   elements.onboarding.hidden = true;
   elements.call.hidden = true;
   elements.review.hidden = true;
-  homeController.show();
+  const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;
+  spaces.show(destination, { focus: false });
+} else if (preview === 'quiz') {
+  startQuiz();
+} else if (preview === 'first-practice') {
+  restart();
 } else {
   onboardingController.show();
-  homeController.hide();
 }
 publishState();
 document.fonts.ready.then(layoutConversation);

@@ -1,5 +1,3 @@
-import entityProfile from './presets/color-drop-2.json';
-
 const vertexSource = `
   attribute vec2 position;
   void main() {
@@ -19,10 +17,10 @@ const fragmentSource = `
   uniform vec2 rotation;
   uniform vec2 timeAndOrigin;
   uniform sampler2D noiseGrid;
-  uniform vec3 entityViolet;
-  uniform vec3 entityRose;
-  uniform vec3 entityPeach;
-  uniform vec3 entityCyan;
+  const vec3 ambientLight = vec3(0.26);
+  const vec3 reflectedLight = vec3(0.47);
+  const vec3 highlightLight = vec3(0.74);
+  const vec3 rimLight = vec3(0.60);
 
   float halo(vec2 uv, vec2 spread, float curve) {
     float x = uv.x / spread.x;
@@ -45,10 +43,10 @@ const fragmentSource = `
     return mix(texture2D(noiseGrid, uv).r, texture2D(noiseGrid, uv + slice / 64.0).r, t.z);
   }
 
-  vec3 prismaticLight(float angle) {
-    vec3 cool = mix(entityViolet, entityCyan, smoothstep(0.08, 0.60, angle));
-    vec3 warm = mix(entityRose, entityPeach, smoothstep(0.78, 1.0, angle) * 0.62);
-    return mix(cool, warm, smoothstep(0.43, 0.84, angle));
+  vec3 layeredLight(float angle) {
+    vec3 farLight = mix(ambientLight, rimLight, smoothstep(0.08, 0.60, angle));
+    vec3 nearLight = mix(reflectedLight, highlightLight, smoothstep(0.78, 1.0, angle) * 0.62);
+    return mix(farLight, nearLight, smoothstep(0.43, 0.84, angle));
   }
 
   vec3 dustVolume(vec3 ray, vec3 background) {
@@ -73,7 +71,7 @@ const fragmentSource = `
       float density = smoothstep(0.48, 0.78, detail) * falloff * smoothstep(0.18, 0.90, distance);
       float edge = smoothstep(0.58, 0.82, detail);
       float lit = 0.50 + 0.50 * sin(p.x * 0.69 - p.y * 0.47 + depth * 0.56 + timeAndOrigin.x * 0.38);
-      vec3 tint = mix(entityViolet, prismaticLight(lit), 0.64) * 0.74;
+      vec3 tint = mix(ambientLight, layeredLight(lit), 0.64) * 0.74;
       scattered += transmission * density * (0.105 + edge * 0.22) * tint;
       transmission *= 1.0 - density * 0.21;
     }
@@ -101,13 +99,13 @@ const fragmentSource = `
       float echo = halo(reflection.xy - vec2(-0.85 - drift, 1.48), vec2(2.8, 0.45), 0.30);
 
       float phase = crest.x * 0.57 - crest.y * 0.66 + timeAndOrigin.x * 0.57 + rotation.x * 1.1;
-      vec3 light = prismaticLight(0.54 + 0.46 * sin(phase + 0.42));
-      vec3 bloom = mix(entityViolet, light, 0.55);
+      vec3 light = layeredLight(0.54 + 0.46 * sin(phase + 0.42));
+      vec3 bloom = mix(ambientLight, light, 0.55);
       vec3 highlight = mix(light, vec3(1.0), 0.30);
       float bounce = sin(reflection.x * 0.49 + reflection.y * 0.42 - timeAndOrigin.x * 0.39);
-      vec3 reflected = mix(entityCyan, entityRose, 0.32 + 0.28 * bounce);
+      vec3 reflected = mix(rimLight, reflectedLight, 0.32 + 0.28 * bounce);
 
-      color = mix(entityViolet, entityCyan, 0.22) * 0.15 * dawn * atmosphere.z;
+      color = mix(ambientLight, rimLight, 0.22) * 0.15 * dawn * atmosphere.z;
       color += bloom * 0.39 * spill * horizon.z;
       color += highlight * 0.61 * pearl * horizon.z;
       color += reflected * 0.31 * echo * reflection.z;
@@ -117,7 +115,7 @@ const fragmentSource = `
       float wash = halo(foreground.xy - vec2(-0.82, 1.9), vec2(3.9, 1.08), 0.49);
       float lowerEdge = smoothstep(0.60, 0.93, point.y);
       float phase = foreground.x * 0.39 - foreground.y * 0.23 + timeAndOrigin.x * 0.48;
-      color = prismaticLight(0.45 + 0.31 * sin(phase)) * 0.16 * wash * lowerEdge * foreground.z;
+      color = layeredLight(0.45 + 0.31 * sin(phase)) * 0.16 * wash * lowerEdge * foreground.z;
     }
     color = clamp(color, 0.0, 1.0);
     float alpha = max(color.r, max(color.g, color.b));
@@ -151,23 +149,6 @@ function bindNoiseGrid(gl) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 }
 
-function bindEntityColors(gl, program) {
-  const swatches = document.createElement('canvas');
-  swatches.width = entityProfile.palette.length;
-  swatches.height = 1;
-  const context = swatches.getContext('2d');
-  entityProfile.palette.forEach((color, stop) => {
-    context.fillStyle = color;
-    context.fillRect(stop, 0, 1, 1);
-  });
-
-  const { data } = context.getImageData(0, 0, swatches.width, 1);
-  ['entityViolet', 'entityRose', 'entityPeach', 'entityCyan'].forEach((name, stop) => {
-    const offset = stop * 4;
-    gl.uniform3f(gl.getUniformLocation(program, name), data[offset] / 255, data[offset + 1] / 255, data[offset + 2] / 255);
-  });
-}
-
 export function createOnboardingLight() {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl', { antialias: false, depth: false });
@@ -188,7 +169,6 @@ export function createOnboardingLight() {
   }
 
   gl.useProgram(program);
-  bindEntityColors(gl, program);
   bindNoiseGrid(gl);
   gl.uniform1i(gl.getUniformLocation(program, 'noiseGrid'), 0);
   const buffer = gl.createBuffer();
