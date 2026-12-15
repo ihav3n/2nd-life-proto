@@ -5,7 +5,8 @@ import profile from '../presets/color-drop-2.json';
 import { isTestFrame } from '../preview-environment.js';
 
 const query = new URLSearchParams(location.search);
-const desktop = matchMedia('(min-width: 860px) and (hover: hover) and (pointer: fine)').matches;
+const hasPointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const desktop = hasPointer && (query.get('desk') === '1' || matchMedia('(min-width: 860px)').matches);
 const devPreview = import.meta.env.DEV && query.has('preview');
 
 if (!query.has('frame') && !query.has('plain') && !devPreview && desktop) {

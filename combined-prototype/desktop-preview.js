@@ -113,6 +113,7 @@ export function mountDesktopPreview() {
 
   function updateUrl() {
     const url = new URL(location.href);
+    url.searchParams.set('desk', '1');
     url.searchParams.set('device', device);
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
