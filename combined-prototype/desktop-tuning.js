@@ -43,8 +43,13 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   panel.append(drop, motion);
 
   const save = () => writeStandSettings(settings, frame);
+  const dropAppearance = () => settings.drop.appearances[paletteTarget];
   const dropDefault = (group, key, fallback) =>
     (paletteTarget === 'practice' ? practiceMenuAppearance[group]?.[key] : undefined) ?? fallback;
+  function showPalette(target) {
+    paletteTarget = target;
+    refreshers.forEach(refresh => refresh());
+  }
   function header(section, title, group) {
     const row = element('header', undefined, 'stand-heading');
     const reset = element('button', 'Сбросить');
@@ -59,12 +64,11 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     section.append(row);
   }
 
-  function range(container, field, path) {
+  function range(container, field, getGroup, getDefault = () => field.default) {
     const label = element('label', undefined, 'stand-range');
     const caption = element('span', field.label);
     const value = element('output');
     const input = element('input');
-    const group = () => path.reduce((object, key) => object[key], settings);
     input.type = 'range';
     input.min = field.min;
     input.max = field.max;
@@ -75,16 +79,20 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     label.append(caption, value, input);
     container.append(label);
     const refresh = () => {
-      const current = group()[field.key] ?? (path[0] === 'drop' ? dropDefault(path[1], field.key, field.default) : field.default);
+      const current = getGroup()[field.key] ?? getDefault();
       input.value = current;
       value.value = numberFormat.format(current) + (field.unit ?? '');
     };
     refreshers.push(refresh);
     input.addEventListener('input', () => {
-      group()[field.key] = input.valueAsNumber;
+      getGroup()[field.key] = input.valueAsNumber;
       save();
       refresh();
     });
+  }
+
+  function dropRange(container, field, group) {
+    range(container, field, () => dropAppearance()[group], () => dropDefault(group, field.key, field.default));
   }
 
   function sectionGroup(section, title, initiallyOpen = false) {
@@ -118,36 +126,35 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   };
   refreshers.push(refreshPalette);
   paletteSelect.addEventListener('change', () => {
-    paletteTarget = paletteSelect.value;
-    refreshers.forEach(refresh => refresh());
+    showPalette(paletteSelect.value);
     onScene(paletteTargets.find(target => target.id === paletteTarget).scene);
   });
   const inspection = element('p', undefined, 'stand-inspection');
   drop.append(paletteField, swatches, inspection);
   const material = sectionGroup(drop, 'Материал', true);
-  dropControls.forEach(field => range(material, field, ['drop', 'settings']));
+  dropControls.forEach(field => dropRange(material, field, 'settings'));
 
   const light = sectionGroup(drop, 'Свет и вращение');
   const [styleField, styleSelect] = labeledSelect('Линза', lightEffectPresets);
   light.append(styleField);
-  refreshers.push(() => { styleSelect.value = settings.drop.lighting.style ?? preset.lighting.style; });
+  refreshers.push(() => { styleSelect.value = dropAppearance().lighting.style ?? preset.lighting.style; });
   styleSelect.addEventListener('change', () => {
-    settings.drop.lighting.style = styleSelect.value;
+    dropAppearance().lighting.style = styleSelect.value;
     save();
   });
-  standLightControls.forEach(field => range(light, field, ['drop', 'lighting']));
+  standLightControls.forEach(field => dropRange(light, field, 'lighting'));
   const rotationField = element('label', undefined, 'stand-check');
   const rotate = element('input');
   rotate.type = 'checkbox';
   rotationField.append(rotate, document.createTextNode('Вращение'));
   light.append(rotationField);
-  refreshers.push(() => { rotate.checked = settings.drop.rotation.enabled ?? preset.rotation.enabled; });
+  refreshers.push(() => { rotate.checked = dropAppearance().rotation.enabled ?? preset.rotation.enabled; });
   rotate.addEventListener('change', () => {
-    settings.drop.rotation.enabled = rotate.checked;
+    dropAppearance().rotation.enabled = rotate.checked;
     save();
   });
-  range(light, { key: 'speed', label: 'Скорость вращения', min: 0, max: 60, step: 1, unit: ' °/с',
-    default: preset.rotation.speed }, ['drop', 'rotation']);
+  dropRange(light, { key: 'speed', label: 'Скорость вращения', min: 0, max: 60, step: 1, unit: ' °/с',
+    default: preset.rotation.speed }, 'rotation');
 
   const [emotionField, emotionSelect] = labeledSelect('Эмоция в диалоге', [{ id: '', label: 'По сценарию' }, ...emotionCatalog]);
   refreshers.push(() => { emotionSelect.value = settings.drop.emotion; });
@@ -155,8 +162,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     settings.drop.emotion = emotionSelect.value;
     save();
     if (emotionSelect.value) {
-      paletteTarget = 'dialogue';
-      refreshers.forEach(refresh => refresh());
+      showPalette('dialogue');
       onScene('dialogue');
     }
   });
@@ -181,7 +187,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   curveSelect.addEventListener('change', () => { settings.motion.curve = curveSelect.value; save(); });
   motion.append(speedField, curveField);
   const timings = sectionGroup(motion, 'Длительность переходов', true);
-  motionControls.forEach(field => range(timings, field, ['motion', 'durations']));
+  motionControls.forEach(field => range(timings, field, () => settings.motion.durations));
 
   function inspect() {
     const shell = frame.contentDocument?.getElementById('space-shell');
@@ -216,15 +222,17 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
       drop.hidden = mode !== 'drop';
       motion.hidden = mode !== 'motion';
       clearInterval(polling);
-      if (mode === 'drop') {
-        paletteTarget = paletteTargets.find(target => target.scene === scene)?.id ?? 'practice';
-        refreshers.forEach(refresh => refresh());
-      }
+      if (mode === 'drop') showPalette(paletteTargets.find(target => target.scene === scene)?.id ?? 'practice');
       if (mode !== 'view') {
         inspect();
         polling = setInterval(inspect, 300);
       }
     },
     inspect,
+    syncScene(view) {
+      if (activeMode !== 'drop') return;
+      const target = { chooser: 'practice', reflection: 'reflection', case: 'dialogue', review: 'dialogue' }[view];
+      if (target && target !== paletteTarget) showPalette(target);
+    },
   };
 }

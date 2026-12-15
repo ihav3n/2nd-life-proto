@@ -149,13 +149,14 @@ export function mountDesktopPreview() {
   function syncFrameStatus() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
+    tuning.syncScene(shell?.dataset.view);
   }
 
   function connectFrameStatus() {
     syncFrameInsets();
     statusAppearance.disconnect();
     const shell = frame.contentDocument?.getElementById('space-shell');
-    if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit'] });
+    if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
     syncFrameStatus();
     tuning.inspect();
   }
@@ -179,8 +180,8 @@ export function mountDesktopPreview() {
     syncFrameInsets();
   }
 
-  function navigate(next, replay) {
-    if (scene === next && !replay) return;
+  function navigate(next, replay, force = false) {
+    if (scene === next && !replay && !force) return;
     scene = next;
     scenePicker.value = scene;
     tuning.show(tool, scene);
@@ -189,7 +190,7 @@ export function mountDesktopPreview() {
   }
 
   const tuning = mountStandTuning(get('.preview-tuning'), frame, {
-    onScene: navigate,
+    onScene: (next) => navigate(next, undefined, true),
     onReplay(id) {
       const replay = standReplays.find(item => item.id === id);
       if (replay) navigate(replay.scene, replay.id);
@@ -216,7 +217,10 @@ export function mountDesktopPreview() {
     tool = toolPicker.value;
     desk.dataset.tool = tool;
     if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) navigate('home');
-    else tuning.show(tool, scene);
+    else {
+      tuning.show(tool, scene);
+      syncFrameStatus();
+    }
     updateUrl();
   });
   zoomPicker.addEventListener('change', () => {

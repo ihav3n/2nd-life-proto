@@ -41,7 +41,7 @@ export const standReplays = [
   { id: 'intro', label: 'Следующая карточка онбординга', scene: 'intro' },
 ];
 
-const paletteKeys = ['practice', 'reflection', 'dialogue'];
+const dropTargets = ['practice', 'reflection', 'dialogue'];
 const hexColor = /^#[0-9a-f]{6}$/i;
 const speeds = [.25, .5, .75, 1, 1.5, 2];
 const curves = {
@@ -56,25 +56,31 @@ function numericOverrides(source, fields) {
   }));
 }
 
+function normalizeDropAppearance(source) {
+  const style = source?.lighting?.style;
+  const lighting = numericOverrides(source?.lighting, standLightControls);
+  if (lightEffectPresets.some(entry => entry.id === style)) lighting.style = style;
+  const rotation = numericOverrides(source?.rotation, [{ key: 'speed', min: 0, max: 60 }]);
+  if (typeof source?.rotation?.enabled === 'boolean') rotation.enabled = source.rotation.enabled;
+  return { settings: numericOverrides(source?.settings, dropControls), lighting, rotation };
+}
+
 export function normalizeStandSettings(input) {
   const palettes = {};
-  for (const key of paletteKeys) {
+  const appearances = {};
+  for (const key of dropTargets) {
     const colors = input?.drop?.palettes?.[key];
     if (Array.isArray(colors) && colors.length === 4 && colors.every(color => typeof color === 'string' && hexColor.test(color))) {
       palettes[key] = colors;
     }
+    // Keep legacy shared adjustments on the original Practice preview.
+    const source = input?.drop?.appearances?.[key] ?? (key === 'practice' ? input?.drop : undefined);
+    appearances[key] = normalizeDropAppearance(source);
   }
-  const style = input?.drop?.lighting?.style;
-  const lighting = numericOverrides(input?.drop?.lighting, standLightControls);
-  if (lightEffectPresets.some(entry => entry.id === style)) lighting.style = style;
-  const rotation = numericOverrides(input?.drop?.rotation, [{ key: 'speed', min: 0, max: 60 }]);
-  if (typeof input?.drop?.rotation?.enabled === 'boolean') rotation.enabled = input.drop.rotation.enabled;
   return {
     drop: {
       palettes,
-      settings: numericOverrides(input?.drop?.settings, dropControls),
-      lighting,
-      rotation,
+      appearances,
       emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',
     },
     motion: {

@@ -13,28 +13,41 @@ const silhouettes = {
 };
 const mix = (from, to, progress) => from.map((value, index) => value + (to[index] - value) * progress);
 
+function interpolateGroup(from, to, progress) {
+  return Object.fromEntries(Object.entries(from).map(([key, start]) => {
+    const end = to[key];
+    return [key, typeof start === 'number' ? start + (end - start) * progress : (progress < .5 ? start : end)];
+  }));
+}
+
 function interpolate(from, to, progress) {
+  if (from === to || progress === 0) return from;
+  if (progress === 1) return to;
   return {
     palette: mix(from.palette, to.palette, progress),
     colors: mix(from.colors, to.colors, progress),
     silhouette: mix(from.silhouette, to.silhouette, progress),
-    practice: from.practice + (to.practice - from.practice) * progress,
+    fallback: mix(from.fallback, to.fallback, progress),
+    appearance: {
+      settings: interpolateGroup(from.appearance.settings, to.appearance.settings, progress),
+      lighting: interpolateGroup(from.appearance.lighting, to.appearance.lighting, progress),
+      rotation: interpolateGroup(from.appearance.rotation, to.appearance.rotation, progress),
+    },
   };
 }
 
 export const dialogueArtwork = { id: 'practice', colors: modePalettes.dialogue };
 
-function SceneOrb({ model, dialogue, palette, portrait, camera, tuning, appearance }) {
+function SceneOrb({ model, dialogue, palette, portrait, camera, appearance }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
-  return <Orb size="100%" {...preset.settings} {...tuning?.settings} paletteLab={palette} portrait={portrait} camera={camera} appearance={appearance}
-    lighting={tuning ? { ...preset.lighting, ...tuning.lighting } : preset.lighting}
-    rotation={tuning ? { ...preset.rotation, ...tuning.rotation } : preset.rotation}
+  return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} appearance={appearance}
+    lighting={preset.lighting} rotation={preset.rotation}
     reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
 
 export function createModeArtwork(layer, model) {
-  const poses = new WeakMap();
+  let poses = new WeakMap();
   const paletteLab = new Float32Array(12);
   const portrait = { amount: 0, scores: new Float32Array(6), hasData: false };
   const camera = { depth: 0 };
@@ -48,7 +61,7 @@ export function createModeArtwork(layer, model) {
   let tuning;
   function paintOrb() {
     root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait}
-      camera={camera} tuning={tuning} appearance={appearance} />);
+      camera={camera} appearance={appearance} />);
   }
   paintOrb();
   const publishPresence = () => {
@@ -67,52 +80,37 @@ export function createModeArtwork(layer, model) {
   let target;
   let frame = 0;
   let poseRequest;
-  let lastPractice;
-  let lastTuning;
-
   function pose(mode) {
-    const palette = tuning?.palettes[mode === dialogueArtwork ? 'dialogue' : mode.id] ?? mode.colors;
-    if (poses.get(mode)?.source !== palette) {
+    if (!poses.has(mode)) {
+      const key = mode === dialogueArtwork ? 'dialogue' : mode.id;
+      const palette = tuning?.palettes[key] ?? mode.colors;
+      const defaults = key === 'practice' ? practiceMenuAppearance : undefined;
+      const edited = tuning?.appearances[key];
+      const settings = { ...preset.settings, ...defaults?.settings, ...edited?.settings };
       const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);
         return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
       });
       poses.set(mode, {
-        source: palette,
         palette: colors.flatMap(rgbToOklab),
         colors: colors.flat(),
         silhouette: silhouettes[mode.id],
-        practice: Number(mode.id === 'practice' && mode !== dialogueArtwork),
+        fallback: key === 'practice' ? [settings.chroma, 1.26] : [settings.chroma / preset.settings.chroma, 1],
+        appearance: {
+          settings,
+          lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },
+          rotation: { ...preset.rotation, ...defaults?.rotation, ...edited?.rotation },
+        },
       });
     }
     return poses.get(mode);
   }
 
-  function applyAppearance(practice) {
-    if (practice === lastPractice && tuning === lastTuning) return;
-    lastPractice = practice;
-    lastTuning = tuning;
-    const chroma = tuning?.settings.chroma ?? practiceMenuAppearance.settings.chroma;
-    material.style.setProperty('--orb-fallback-saturation', String(1 + (chroma - 1) * practice));
-    material.style.setProperty('--orb-fallback-brightness', String(1 + .26 * practice));
-    if (!practice) {
-      appearance.current = undefined;
-      return;
-    }
-    const blend = (group) => Object.fromEntries(Object.entries(practiceMenuAppearance[group]).map(([key, target]) => {
-      const start = preset[group][key];
-      return [key, tuning?.[group][key] ?? (start + (target - start) * practice)];
-    }));
-    appearance.current = {
-      settings: blend('settings'),
-      lighting: { ...preset.lighting, ...tuning?.lighting, ...blend('lighting') },
-      rotation: { ...preset.rotation, ...tuning?.rotation, ...blend('rotation') },
-    };
-  }
-
   function paint(value) {
     current = value;
-    applyAppearance(value.practice);
+    appearance.current = value.appearance;
+    material.style.setProperty('--orb-fallback-saturation', String(value.fallback[0]));
+    material.style.setProperty('--orb-fallback-brightness', String(value.fallback[1]));
     paletteLab.set(value.palette);
     const [angle, x, y, ...radii] = value.silhouette;
     const horizontal = radii.slice(0, 4).map((radius) => radius + '%').join(' ');
@@ -161,15 +159,14 @@ export function createModeArtwork(layer, model) {
   }
 
   inspectDrop(settings => {
-    const paletteChanged = JSON.stringify(tuning?.palettes ?? {}) !== JSON.stringify(settings.palettes);
     tuning = settings;
     model.setPreviewEmotion(settings.emotion);
-    if (paletteChanged && poseRequest) {
+    poses = new WeakMap();
+    if (poseRequest) {
       stop();
       const { mode, blend } = poseRequest;
       paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
-    } else if (current) applyAppearance(current.practice);
-    paintOrb();
+    }
   });
 
   return {
