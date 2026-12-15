@@ -8,7 +8,7 @@ export function revealSpaceElements(elements, { delay = 0, duration = 320, stagg
   ));
 }
 
-export function playModeTravel({ material, from, to, targetOpacity, sourceOpacity, destinationArt, immersion, heatmap, onFinish }) {
+export function playModeTravel({ material, from, to, targetOpacity, sourceOpacity, destinationArt, sourceArtwork, immersion, heatmap, onFinish }) {
   const bounds = to.getBoundingClientRect();
   if (!from.width || !bounds.width || !material?.animate) return null;
   const viewScale = bounds.width / to.offsetWidth;
@@ -18,10 +18,11 @@ export function playModeTravel({ material, from, to, targetOpacity, sourceOpacit
   const duration = immersion ? 540 : 460;
   const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
     : getComputedStyle(to).getPropertyValue('--dialogue-ease').trim();
-  const movement = material.animate([
+  const frames = [
     { transform: `translate(${x}px, ${y}px) scale(${scale})` },
     { transform: 'none' },
-  ], { duration, easing, fill: 'both' });
+  ];
+  const movement = material.animate(frames, { duration, easing, fill: 'both' });
 
   const opacity = to.animate([
     { opacity: sourceOpacity }, { opacity: targetOpacity },
@@ -36,8 +37,28 @@ export function playModeTravel({ material, from, to, targetOpacity, sourceOpacit
     );
   }
 
+  let outgoing;
+  let originalParent;
+  if (sourceArtwork) {
+    originalParent = sourceArtwork.parentElement;
+    outgoing = document.createElement('span');
+    outgoing.className = 'mode-portrait-bridge';
+    outgoing.append(sourceArtwork);
+    to.append(outgoing);
+    const blend = { delay: 48, duration: duration - 48, easing, fill: 'both' };
+    animations.push(
+      outgoing.animate(frames, { duration, easing, fill: 'both' }),
+      outgoing.animate([{ opacity: 1 }, { opacity: 0 }], blend),
+      material.animate([{ opacity: 0 }, { opacity: 1 }], blend),
+    );
+  }
+
   function cancel() {
     animations.forEach((animation) => animation.cancel());
+    if (outgoing) {
+      originalParent?.append(sourceArtwork);
+      outgoing.remove();
+    }
   }
   movement.finished.then(() => {
     onFinish();

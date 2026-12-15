@@ -25,7 +25,7 @@ export function mountProfileInvitation(container, headingId) {
   return heading;
 }
 
-export function mountProfileQuiz({ onReturnToCards, onFinish }) {
+export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   const byId = (id) => document.getElementById(id);
   const screen = byId('profile-quiz');
   const offer = byId('quiz-offer');
@@ -82,6 +82,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish }) {
     screen.hidden = true;
     screen.removeAttribute('data-leaving');
     setBusy(false);
+    onExit();
   }
 
   function drawQuestion(index) {

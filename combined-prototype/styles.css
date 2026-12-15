@@ -35,7 +35,6 @@
   --dialogue-shift: 580ms;
   --departure-ease: cubic-bezier(.55, .02, .2, 1);
   --departure-duration: 900ms;
-  --space-flight-ease: cubic-bezier(.42, 0, .52, 1);
   --assistance-duration: 440ms;
   --assistance-fade: 280ms;
   font-family: var(--font);

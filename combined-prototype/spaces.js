@@ -38,15 +38,11 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   const placeArtwork = createModeArtwork();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const viewport = window.visualViewport;
-  const root = document.documentElement;
   let view;
   let selectedMode = 'practice';
   let lastCase;
-  let transition;
-  let fallbackMotion;
   let modeTravel;
   let arrival = [];
-  let navigation = 0;
 
   function focusProfile() {
     (profileEmpty.hidden ? profileName : profileEmptyTitle).focus({ preventScroll: true });
@@ -147,24 +143,13 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     else shell.style.removeProperty('--profile-viewport-height');
   }
 
-  function interruptTransition() {
-    navigation += 1;
-    transition?.skipTransition();
-    transition = undefined;
-    fallbackMotion?.cancel();
-    fallbackMotion = undefined;
+  function interruptTravel() {
     modeTravel?.cancel();
     modeTravel = undefined;
     sectionWheel.cancel();
     arrival.forEach((animation) => animation.cancel());
     arrival = [];
     shell.inert = false;
-    clearMotionStyle();
-  }
-
-  function clearMotionStyle() {
-    delete root.dataset.spaceMotion;
-    root.style.removeProperty('--space-direction');
   }
 
   function artworkAnchor(view) {
@@ -188,14 +173,17 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     if (!from?.width) return false;
     render(destination, options);
     const target = artworkAnchor(destination);
-    const material = placeArtwork(target, mode);
+    const movingPortrait = destination === 'profile' && options.sourceArtwork;
+    if (movingPortrait) target.replaceChildren(movingPortrait);
+    const material = movingPortrait || placeArtwork(target, mode);
     const destinationArt = destination === 'case' ? target.querySelector('.dialogue-entity')
-      : destination === 'profile' ? target.querySelector('svg') : null;
+      : destination === 'profile' && !movingPortrait ? target.querySelector('svg') : null;
     const restore = () => {
       if (destinationArt && material.parentElement === target) artworkAnchor('chooser').append(material);
     };
     const travel = playModeTravel({
       material, from, to: target, sourceOpacity, targetOpacity: getComputedStyle(target).opacity, destinationArt,
+      sourceArtwork: movingPortrait ? undefined : options.sourceArtwork,
       immersion: destination === 'reflection',
       heatmap: destination === 'profile',
       onFinish() {
@@ -222,71 +210,18 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
 
   function show(destination = 'chooser', options = {}) {
     const from = view;
-    const route = reducedMotion.matches ? null : modeRoute(from, destination);
-    // Take the currently rendered position before interrupting an in-progress trip.
+    const source = options.sourceArtwork;
+    const route = reducedMotion.matches ? null : source
+      ? { source, mode: modes[modeIndex(selectedMode)] }
+      : modeRoute(from, destination);
+    // Retarget from the live artwork, including its current on-screen position mid-flight.
     const sourceMaterial = route?.source?.querySelector('.mode-material') ?? route?.source;
     const origin = sourceMaterial?.getBoundingClientRect();
     const originOpacity = route?.source ? getComputedStyle(route.source).opacity : undefined;
-    interruptTransition();
-    if (from === destination && !options.caseId) return;
-    if (!from || reducedMotion.matches) {
-      render(destination, options);
-      return;
-    }
+    interruptTravel();
+    if (from === destination && !options.caseId && !source) return;
     if (route && travelWithArtwork(route, origin, originOpacity, destination, options)) return;
-
-    const pair = [from, destination];
-    const sectionTurn = pair.every((id) => modeIndex(id) >= 0);
-    const connectsEntities = pair.every((id) => ['chooser', 'practice', 'case'].includes(id))
-      && (!pair.includes('chooser') || selectedMode === 'practice');
-    const motion = sectionTurn ? 'section-turn' : from === 'case' || destination === 'chooser' ? 'pullback'
-      : from === 'chooser' || destination === 'case' ? 'approach' : 'slide';
-    const direction = destination === 'profile-edit' ? 1 : from === 'profile-edit' ? -1
-      : Math.sign(modeIndex(destination) - modeIndex(from)) || 1;
-    root.dataset.spaceMotion = connectsEntities ? `${motion} entity` : motion;
-    root.style.setProperty('--space-direction', direction);
-    if (typeof document.startViewTransition !== 'function') {
-      render(destination, options);
-      const panel = destination === 'case' ? casePanel : shell.querySelector('.space-view:not([hidden])');
-      const styles = getComputedStyle(root);
-      const frames = sectionTurn ? [
-        { opacity: 0, transform: styles.getPropertyValue('--space-turn-approach').trim() },
-        { offset: .24, opacity: .45 },
-        { opacity: 1, transform: 'none' },
-      ] : [
-        { opacity: .12, transform: motion === 'slide' ? `translateX(${26 * direction}px)` : 'scale(.975)' },
-        { opacity: 1, transform: 'none' },
-      ];
-      const active = panel.animate(frames, {
-        duration: sectionTurn ? parseFloat(styles.getPropertyValue('--space-travel-duration')) : 320,
-        easing: styles.getPropertyValue(sectionTurn ? '--space-turn-ease' : '--dialogue-ease').trim(),
-      });
-      fallbackMotion = active;
-      if (!sectionTurn) revealView(destination, { delay: 100 });
-      const finish = () => {
-        if (fallbackMotion !== active) return;
-        fallbackMotion = undefined;
-        clearMotionStyle();
-      };
-      active.finished.then(finish, finish);
-      return;
-    }
-
-    const ticket = navigation;
-    const active = document.startViewTransition(() => {
-      if (ticket !== navigation) return;
-      render(destination, options);
-      if (!sectionTurn) revealView(destination, { delay: 155 });
-    });
-    transition = active;
-    // An interrupted navigation can skip its animation before snapshots are ready.
-    active.ready.catch(() => {});
-    const finish = () => {
-      if (transition !== active) return;
-      transition = undefined;
-      clearMotionStyle();
-    };
-    active.finished.then(finish, finish);
+    render(destination, options);
   }
 
   const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, placeArtwork });
@@ -388,7 +323,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
       lastCase = { id: item.id, title: item.title.replace('\n', ' ') };
     },
     hide() {
-      interruptTransition();
+      interruptTravel();
       clearView();
       view = undefined;
       shell.hidden = true;

@@ -611,41 +611,17 @@ const spaces = mountSpaces({
 });
 const quiz = mountProfileQuiz({
   onReturnToCards: () => onboardingController.returnFromOffer(),
-  async onFinish(portrait, panel) {
+  onFinish(portrait, panel) {
     if (portrait) {
       savePortrait(portrait);
       spaces.setPortrait(portrait);
     }
-    const destination = quizReturn;
-    const shell = $('space-shell');
-    spaces.show(destination, { focus: false });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      shell.inert = true;
-      const ease = getComputedStyle(shell).getPropertyValue('--space-flight-ease').trim();
-      const fadingSpace = elements.onboarding.animate([
-        { opacity: 1 },
-        { offset: .42, opacity: 1, easing: ease },
-        { opacity: 0 },
-      ], { duration: 1050, fill: 'both' });
-      const leaving = panel.animate([
-        { opacity: 1, transform: 'none', easing: ease },
-        { opacity: 0, transform: 'perspective(950px) translate3d(-90px, 0, -300px) rotateY(37deg)' },
-      ], { duration: 680, fill: 'both' });
-      const arriving = shell.animate([
-        { opacity: 0, transform: 'perspective(1000px) translate3d(70px, 0, -240px) rotateY(-15deg)', easing: ease },
-        { opacity: 1, transform: 'none' },
-      ], { delay: 380, duration: 670, fill: 'both' });
-      spaces.revealView(destination, { delay: 585, duration: 300 });
-      await Promise.all([fadingSpace.finished, leaving.finished, arriving.finished]);
-      onboardingController.hide();
-      fadingSpace.cancel();
-      leaving.cancel();
-      arriving.cancel();
-      shell.inert = false;
-    } else {
-      onboardingController.hide();
-    }
-    if (destination === 'profile') spaces.focusProfile();
+    const sourceArtwork = panel?.querySelector('.quiz-chart > svg');
+    onboardingController.hide();
+    spaces.show(quizReturn, { focus: false, sourceArtwork });
+  },
+  onExit() {
+    if (quizReturn === 'profile') spaces.focusProfile();
     else $('mode-open').focus({ preventScroll: true });
   },
 });

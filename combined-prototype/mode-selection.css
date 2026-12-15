@@ -33,6 +33,16 @@
   transform: translate(-50%, -50%);
 }
 
+.mode-portrait-bridge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.mode-portrait-bridge svg { width: 100%; overflow: visible; }
+.profile-chart > svg { transform-origin: center; }
+
 @property --orb-color-1 { syntax: '<color>'; initial-value: #be0d80; inherits: true; }
 @property --orb-color-2 { syntax: '<color>'; initial-value: #f02f9e; inherits: true; }
 @property --orb-color-3 { syntax: '<color>'; initial-value: #ffdb32; inherits: true; }
