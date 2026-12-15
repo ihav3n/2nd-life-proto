@@ -16,6 +16,7 @@
 
 :root {
   color-scheme: dark;
+  --safe-top: env(safe-area-inset-top, 0px);
   --background: #000;
   --text: #efeeec;
   --secondary: #b6b4b8;
@@ -24,7 +25,7 @@
   --surface: #151518;
   --action-fill: #eeece8;
   --scene-gutter: clamp(20px, 6vw, 28px);
-  --scene-top: max(24px, calc(env(safe-area-inset-top) + 10px));
+  --scene-top: max(24px, calc(var(--safe-top) + 10px));
   --inset: var(--scene-gutter);
   --font: Liter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
   --heading-font: var(--font);
@@ -44,6 +45,8 @@
   background: var(--background);
   color: var(--text);
 }
+
+:root[data-preview-frame] { --safe-top: 62px; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
@@ -151,7 +154,7 @@ dialog::backdrop { background: #000; }
   transition: background-color var(--assistance-duration) ease-out, backdrop-filter var(--assistance-duration) ease-out;
 }
 .hint-dialog.is-active::backdrop { background: rgb(0 0 0 / 72%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) var(--inset) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, var(--safe-top)) var(--inset) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
 .dialog-header { flex-shrink: 0; grid-template-columns: 44px 1fr 44px; align-items: center; }
 .helper-identity { text-align: center; }
 .helper-identity > p { font-size: .9375rem; line-height: 1.4; font-weight: 500; }

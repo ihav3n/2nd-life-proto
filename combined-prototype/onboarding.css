@@ -1,6 +1,6 @@
 .onboarding, .profile-quiz {
   --intro-gutter: var(--scene-gutter);
-  --intro-top: max(var(--intro-gutter), env(safe-area-inset-top));
+  --intro-top: max(var(--intro-gutter), var(--safe-top));
   --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
   --intro-card-width: 81%;
   --intro-card-height: min(calc(100% - 56px), 700px);
@@ -106,7 +106,7 @@
 .onboarding-skip {
   position: absolute;
   z-index: 3;
-  top: max(4px, env(safe-area-inset-top));
+  top: max(4px, var(--safe-top));
   right: max(14px, env(safe-area-inset-right));
   min-height: 44px;
   padding-inline: 8px;
@@ -115,7 +115,7 @@
 .onboarding-position {
   position: absolute;
   z-index: 3;
-  top: max(4px, env(safe-area-inset-top));
+  top: max(4px, var(--safe-top));
   left: var(--scene-gutter);
   min-height: 44px;
   display: grid;

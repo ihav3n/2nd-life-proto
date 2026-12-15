@@ -74,7 +74,8 @@
 }
 .preview-plain span { color: var(--desk-muted); }
 .preview-workspace {
-  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
   background-color: var(--desk-bg);
@@ -122,11 +123,41 @@
   background: #000;
   color-scheme: dark;
 }
-.preview-toolbar {
+.preview-phone-status {
   position: absolute;
-  z-index: 1;
-  right: 18px;
-  bottom: 18px;
+  top: 7px;
+  inset-inline: 7px;
+  height: 62px;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.preview-clock {
+  position: absolute;
+  top: 25px;
+  left: clamp(24px, 13.4%, 55px);
+}
+.preview-levels {
+  position: absolute;
+  top: 25px;
+  right: clamp(12px, calc((var(--phone-width) - 320px) * .19 + 12px), 29px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.preview-island {
+  position: absolute;
+  pointer-events: none;
+  top: 18px;
+  left: 50%;
+  width: clamp(110px, 31%, 124px);
+  height: 36px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px #ffffff20;
+}
+.preview-toolbar {
+  justify-self: end;
+  margin: 0 18px 14px;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -226,7 +257,7 @@
 @media (max-width: 820px) {
   .preview-desk { grid-template-columns: minmax(0, 1fr) 240px; }
   .preview-settings { padding-inline: 13px; }
-  .preview-toolbar { right: 8px; bottom: 8px; }
+  .preview-toolbar { margin: 0 8px 8px; }
 }
 @media (max-width: 600px) {
   .preview-desk { height: auto; grid-template: auto 72dvh auto / minmax(0, 1fr); }

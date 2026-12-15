@@ -46,6 +46,15 @@ export function mountDesktopPreview() {
           <div class="preview-device">
             <div class="preview-frame">
               <iframe class="preview-app" title="Интерактивный прототип Uptou"></iframe>
+              <div class="preview-phone-status" aria-hidden="true">
+                <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
+                <div class="preview-levels">
+                  <img src="/preview/cellular.png" width="21" height="15" alt="">
+                  <img src="/preview/wifi.png" width="20" height="15" alt="">
+                  <img src="/preview/battery.png" width="30" height="14" alt="">
+                </div>
+              </div>
+              <img class="preview-island" src="/preview/dynamic-island.png" width="124" height="36" alt="" aria-hidden="true">
             </div>
           </div>
         </div>
