@@ -443,6 +443,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   lightingRef.current = lighting;
   const paletteLabRef = useRef(paletteLab);
   paletteLabRef.current = paletteLab;
+  const reactionsRef = useRef(reactions);
+  reactionsRef.current = reactions;
   const clockRef = useRef(clock);
   clockRef.current = clock;
 
@@ -483,7 +485,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL2RenderingContext.useProgram is not a React hook.
     gl.useProgram(program);
     const lens = createLensPass(gl, program);
-    const pushReactions = createReactionUniforms(gl, program, reactions);
+    const pushReactions = createReactionUniforms(gl, program);
     const pushRotation = createCloudRotationUniforms(gl, program);
     // Recoverable: a failed first attempt must not disable the orb forever.
     setSupported(true);
@@ -582,7 +584,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     const draw = () => {
       const time = clockRef.current?.() ?? performance.now();
       lens.begin(lightingRef.current, renderWidth, renderHeight);
-      pushReactions(time, reduce.matches);
+      pushReactions(time, reduce.matches, reactionsRef.current);
       pushRotation(time, rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
       if (paletteLabRef.current) {
         gl.uniform3fv(u.lab, paletteLabRef.current);

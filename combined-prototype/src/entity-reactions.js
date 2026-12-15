@@ -106,8 +106,8 @@ export function createEntityReactions() {
 
 export function createReactionUniforms(gl,program,reactions){
   const locations=['uTouch','uSound','uPhrase','uLife','uBehavior','uCharacter','uEmotion','uEmotionMotion','uEmotionColor','uMatter','uEmotionA','uEmotionB','uFeelingLow','uFeelingHigh','uFeelingShape','uFeelingForm','uFeelingEdge'].map(name=>gl.getUniformLocation(program,name));
-  return(now,reduce=false)=>{
-    const frame=reactions?.sample(now)??{touch:[0,0,100,0],audio:[0,0,0,0,0,0],life:[0,0,0,0],behavior:[now/1000,0,0,0]};
+  return(now,reduce=false,activeReactions=reactions)=>{
+    const frame=activeReactions?.sample(now)??{touch:[0,0,100,0],audio:[0,0,0,0,0,0],life:[0,0,0,0],behavior:[now/1000,0,0,0]};
     gl.uniform4fv(locations[0],reduce?[0,0,100,0]:frame.touch);
     gl.uniform4fv(locations[1],reduce?[0,0,0,0]:frame.audio.slice(0,4));
     gl.uniform2fv(locations[2],reduce?[0,0]:frame.audio.slice(4,6));
