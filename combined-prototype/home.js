@@ -2,6 +2,7 @@ import { createCardCarousel, wrapCarouselOffset } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 import { fadeAway } from './visual-fade.js';
+import { motionTime } from './preview-tuning.js';
 
 function makeCard(item, start, introLimited) {
   const locked = introLimited && item.id !== INTRO_CASE_ID;
@@ -114,7 +115,7 @@ export function mountHome({ onStartCase }) {
     wheel: true,
     lockAxis: true,
     loop: true,
-    glideDuration: 570,
+    glideDuration: () => motionTime('cases', 570),
   });
 
   function renderCategory(next, index = 0, direction = 0) {
@@ -132,7 +133,7 @@ export function mountHome({ onStartCase }) {
       categoryMotion = stage.animate([
         { opacity: 0, transform: `translateX(${direction * 8}px)` },
         { opacity: 1, transform: 'none' },
-      ], { duration: 420, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
+      ], { duration: motionTime('cases', 420), easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
     }
   }
 

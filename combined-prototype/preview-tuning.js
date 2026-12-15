@@ -1,0 +1,137 @@
+import { isTestFrame } from './preview-environment.js';
+import preset from './presets/color-drop-2.json';
+import { emotionCatalog } from './src/emotion-map.js';
+import { lightEffectPresets, lightingControls } from './src/light-effects.js';
+
+const storageKey = 'emsi-stand-tuning';
+const changeEvent = 'emsi:stand-tuning';
+const preview = isTestFrame();
+
+export const dropControls = [
+  { key: 'blobScale', label: 'Масштаб узора', min: .8, max: 4, step: .05 },
+  { key: 'duration', label: 'Длина цикла', min: 5, max: 36, step: 1, unit: ' с' },
+  { key: 'flow', label: 'Текучесть', min: 0, max: 1, step: .01 },
+  { key: 'turbulence', label: 'Мраморность', min: 0, max: 1, step: .01 },
+  { key: 'wobble', label: 'Деформация', min: 0, max: 8, step: .1 },
+  { key: 'softness', label: 'Мягкость края', min: 0, max: .35, step: .01 },
+  { key: 'chroma', label: 'Насыщенность', min: 0, max: 2, step: .01 },
+  { key: 'refraction', label: 'Преломление', min: 0, max: .85, step: .01 },
+  { key: 'glow', label: 'Свечение', min: 0, max: .8, step: .01 },
+].map(field => ({ ...field, default: preset.settings[field.key] }));
+
+export const standLightControls = lightingControls.filter(field => field.id !== 'rotation')
+  .map(({ id, ...field }) => ({ ...field, key: id, default: preset.lighting[id] }));
+
+export const motionControls = [
+  { key: 'modes', label: 'Смена режима', default: 490 },
+  { key: 'cases', label: 'Листание кейсов', default: 570 },
+  { key: 'dive', label: 'Погружение', default: 960 },
+  { key: 'retreat', label: 'Возврат из капли', default: 640 },
+  { key: 'send', label: 'Полёт реплики', default: 560 },
+  { key: 'intro', label: 'Листание онбординга', default: 440 },
+  { key: 'fade', label: 'Затухание', default: 190 },
+].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
+
+export const standReplays = [
+  { id: 'modes', label: 'Практика → Рефлексия', scene: 'home' },
+  { id: 'cases', label: 'Следующая карточка кейса', scene: 'cases' },
+  { id: 'dive', label: 'Погружение в каплю', scene: 'reflection' },
+  { id: 'retreat', label: 'Возврат к приветствию', scene: 'reflection' },
+  { id: 'send', label: 'Отправка реплики в практике', scene: 'dialogue' },
+  { id: 'intro', label: 'Следующая карточка онбординга', scene: 'intro' },
+];
+
+const paletteKeys = ['practice', 'reflection', 'dialogue'];
+const hexColor = /^#[0-9a-f]{6}$/i;
+const speeds = [.25, .5, .75, 1, 1.5, 2];
+const curves = {
+  soft: 'cubic-bezier(.42, 0, .22, 1)',
+  brisk: 'cubic-bezier(.16, .86, .32, 1)',
+};
+
+function numericOverrides(source, fields) {
+  return Object.fromEntries(fields.flatMap(({ key, min, max }) => {
+    const value = source?.[key];
+    return Number.isFinite(value) ? [[key, Math.min(max, Math.max(min, value))]] : [];
+  }));
+}
+
+export function normalizeStandSettings(input) {
+  const palettes = {};
+  for (const key of paletteKeys) {
+    const colors = input?.drop?.palettes?.[key];
+    if (Array.isArray(colors) && colors.length === 4 && colors.every(color => typeof color === 'string' && hexColor.test(color))) {
+      palettes[key] = colors;
+    }
+  }
+  const style = input?.drop?.lighting?.style;
+  const lighting = numericOverrides(input?.drop?.lighting, standLightControls);
+  if (lightEffectPresets.some(entry => entry.id === style)) lighting.style = style;
+  const rotation = numericOverrides(input?.drop?.rotation, [{ key: 'speed', min: 0, max: 60 }]);
+  if (typeof input?.drop?.rotation?.enabled === 'boolean') rotation.enabled = input.drop.rotation.enabled;
+  return {
+    drop: {
+      palettes,
+      settings: numericOverrides(input?.drop?.settings, dropControls),
+      lighting,
+      rotation,
+      emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',
+    },
+    motion: {
+      durations: numericOverrides(input?.motion?.durations, motionControls),
+      speed: speeds.includes(input?.motion?.speed) ? input.motion.speed : 1,
+      curve: Object.hasOwn(curves, input?.motion?.curve) ? input.motion.curve : '',
+    },
+  };
+}
+
+export function readStandSettings() {
+  try { return normalizeStandSettings(JSON.parse(sessionStorage.getItem(storageKey))); }
+  catch { return normalizeStandSettings(); }
+}
+
+export function writeStandSettings(value, frame) {
+  const settings = normalizeStandSettings(value);
+  try { sessionStorage.setItem(storageKey, JSON.stringify(settings)); } catch {}
+  if (frame.contentDocument) frame.contentWindow.dispatchEvent(new CustomEvent(changeEvent, { detail: settings }));
+}
+
+let active = preview ? readStandSettings() : normalizeStandSettings();
+const listeners = new Set();
+const durations = new Map(motionControls.map(field => [field.key, field.default]));
+
+export function motionTime(key, fallback = durations.get(key)) {
+  const override = active.motion.durations[key];
+  return fallback * (override === undefined ? 1 : override / durations.get(key)) / active.motion.speed;
+}
+
+export function cameraEasing(fallback) {
+  return curves[active.motion.curve] ?? fallback;
+}
+
+export function cameraProgressCurve() {
+  if (active.motion.curve === 'soft') return t => t ** 3 * (t * (6 * t - 15) + 10);
+  if (active.motion.curve === 'brisk') return t => 1 - (1 - t) ** 3;
+  return t => t * t * (3 - 2 * t);
+}
+
+export function inspectDrop(listener) {
+  if (!preview) return;
+  listeners.add(listener);
+  listener(active.drop);
+}
+
+function syncFade() {
+  document.documentElement.style.setProperty('--stand-scene-fade', `${motionTime('fade')}ms`);
+}
+
+if (preview) {
+  syncFade();
+  window.addEventListener(changeEvent, event => {
+    const next = normalizeStandSettings(event.detail);
+    const changed = JSON.stringify(active.drop) !== JSON.stringify(next.drop);
+    active = next;
+    syncFade();
+    if (changed) listeners.forEach(listener => listener(active.drop));
+  });
+}

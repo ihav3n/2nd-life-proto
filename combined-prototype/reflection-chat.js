@@ -49,7 +49,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     onConversationChange(state === 'entering' || state === 'chat');
   }
 
-  function enter() {
+  function enter(instant = false) {
     if (state !== 'welcome') return;
     state = 'entering';
     paint();
@@ -59,7 +59,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
       paint();
       stage.present(latest, recentReply, { animate: false });
       composer.querySelector('.talk-reply').focus({ preventScroll: true });
-    });
+    }, instant);
   }
 
   function returnToWelcome() {
@@ -100,7 +100,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     },
   });
 
-  start.addEventListener('click', enter);
+  start.addEventListener('click', () => enter());
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
@@ -108,6 +108,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   });
 
   return {
+    prepare() { enter(true); },
     show(focus) {
       state = 'welcome';
       paint();

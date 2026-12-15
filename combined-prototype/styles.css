@@ -60,7 +60,7 @@ button:disabled { cursor: default; }
   :is(.space-view, .space-tabs, .hint-button)[hidden] {
     opacity: 0;
     pointer-events: none;
-    transition: opacity 190ms ease-out, display 190ms allow-discrete;
+    transition: opacity var(--stand-scene-fade, 190ms) ease-out, display var(--stand-scene-fade, 190ms) allow-discrete;
   }
 }
 h1, h2 { font-family: var(--heading-font); font-weight: 400; }

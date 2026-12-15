@@ -1,3 +1,5 @@
+import { cameraEasing, motionTime } from './preview-tuning.js';
+
 export function revealSpaceElements(elements, { delay = 0, duration = 320, stagger = 55, distance = 8 } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
   return [...elements].filter((element) => element?.getClientRects().length).map((element, index) => (
@@ -48,7 +50,7 @@ export function createArtworkStage(layer, material) {
     const transform = pose(rect);
     const opacity = String(anchorOpacity());
     if (animate && (transform !== material.style.transform || opacity !== material.style.opacity)) {
-      show(anchor, { duration: 280 });
+      show(anchor, { duration: motionTime('modes', 280) });
     } else {
       material.style.transform = transform;
       material.style.opacity = opacity;
@@ -57,7 +59,7 @@ export function createArtworkStage(layer, material) {
 
   new ResizeObserver(() => sync()).observe(layer);
 
-  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = immersion ? 700 : 610 } = {}) {
+  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
     const starting = from ?? capture();
     stop();
     anchor = nextAnchor;
@@ -89,8 +91,8 @@ export function createArtworkStage(layer, material) {
       return;
     }
 
-    const easing = immersion ? 'cubic-bezier(.16,.76,.32,1)'
-      : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim();
+    const easing = cameraEasing(immersion ? 'cubic-bezier(.16,.76,.32,1)'
+      : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim());
     const initialPose = starting ? pose(starting.rect) : finalPose + ' scale(.88)';
     const targetOpacity = destinationArt ? 1 : destinationOpacity;
     const frames = [{ transform: initialPose }, { transform: finalPose }];

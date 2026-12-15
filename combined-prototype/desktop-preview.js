@@ -1,4 +1,6 @@
 import { clearTestProgress } from './preview-environment.js';
+import { mountStandTuning } from './desktop-tuning.js';
+import { standReplays } from './preview-tuning.js';
 import './desktop-preview.css';
 
 const devices = new Map([
@@ -31,6 +33,8 @@ export function mountDesktopPreview() {
   const initialScene = params.get('scene');
   let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
+  let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
+  if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) scene = 'home';
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
@@ -53,6 +57,12 @@ export function mountDesktopPreview() {
       <select id="preview-zoom">
         <option value="fit">Авто</option>
         ${zoomOptions.map(value => `<option value="${value}">${value}%</option>`).join('')}
+      </select>
+      <label class="sr-only" for="preview-tool">Режим стенда</label>
+      <select id="preview-tool">
+        <option value="view">Просмотр</option>
+        <option value="drop">Color Drop</option>
+        <option value="motion">Анимации</option>
       </select>
       <details class="preview-options">
         <summary aria-label="Другие действия">···</summary>
@@ -84,6 +94,7 @@ export function mountDesktopPreview() {
         </div>
       </div>
     </section>
+    <aside class="preview-tuning" aria-label="Инструменты стенда" hidden></aside>
   `;
   document.body.replaceChildren(desk);
 
@@ -95,6 +106,7 @@ export function mountDesktopPreview() {
   const devicePicker = get('#preview-device');
   const scenePicker = get('#preview-scene');
   const zoomPicker = get('#preview-zoom');
+  const toolPicker = get('#preview-tool');
   const fitOption = zoomPicker.options[0];
   const options = get('.preview-options');
 
@@ -106,13 +118,20 @@ export function mountDesktopPreview() {
     else url.searchParams.set('scene', scene);
     if (zoom === null) url.searchParams.delete('zoom');
     else url.searchParams.set('zoom', String(zoom));
+    if (tool === 'view') url.searchParams.delete('tool');
+    else url.searchParams.set('tool', tool);
     history.replaceState(null, '', url);
   }
 
-  function loadScene() {
+  let replaySequence = 0;
+  function loadScene(replay) {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('frame', '1');
     if (scene !== 'flow') url.searchParams.set('scene', scene);
+    if (typeof replay === 'string') {
+      url.searchParams.set('replay', replay);
+      url.searchParams.set('run', String(++replaySequence));
+    }
     // Replace the child location so scene changes do not add browser history entries.
     if (frame.hasAttribute('src') && frame.contentWindow) frame.contentWindow.location.replace(url.href);
     else frame.src = url.href;
@@ -138,6 +157,7 @@ export function mountDesktopPreview() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit'] });
     syncFrameStatus();
+    tuning.inspect();
   }
 
   function layout() {
@@ -159,6 +179,25 @@ export function mountDesktopPreview() {
     syncFrameInsets();
   }
 
+  function navigate(next, replay) {
+    if (scene === next && !replay) return;
+    scene = next;
+    scenePicker.value = scene;
+    tuning.show(tool, scene);
+    loadScene(replay);
+    updateUrl();
+  }
+
+  const tuning = mountStandTuning(get('.preview-tuning'), frame, {
+    onScene: navigate,
+    onReplay(id) {
+      const replay = standReplays.find(item => item.id === id);
+      if (replay) navigate(replay.scene, replay.id);
+    },
+  });
+  desk.dataset.tool = tool;
+  toolPicker.value = tool;
+  tuning.show(tool, scene);
   devicePicker.value = device;
   scenePicker.value = scene;
   zoomPicker.value = zoom === null ? 'fit' : String(zoom);
@@ -172,9 +211,12 @@ export function mountDesktopPreview() {
     layout();
     updateUrl();
   });
-  scenePicker.addEventListener('change', () => {
-    scene = scenePicker.value;
-    loadScene();
+  scenePicker.addEventListener('change', () => navigate(scenePicker.value));
+  toolPicker.addEventListener('change', () => {
+    tool = toolPicker.value;
+    desk.dataset.tool = tool;
+    if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) navigate('home');
+    else tuning.show(tool, scene);
     updateUrl();
   });
   zoomPicker.addEventListener('change', () => {
@@ -196,6 +238,7 @@ export function mountDesktopPreview() {
     const cleared = clearTestProgress();
     scene = 'intro';
     scenePicker.value = scene;
+    tuning.show(tool, scene);
     loadScene();
     updateUrl();
     status.textContent = cleared ? 'Тестовый прогресс сброшен' : 'Не удалось очистить данные вкладки';

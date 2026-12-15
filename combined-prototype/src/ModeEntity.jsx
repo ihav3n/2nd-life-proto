@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from '../presets/color-drop-2.json';
 import { profileAxes } from '../profile-chart.js';
+import { inspectDrop, motionTime } from '../preview-tuning.js';
+import { modePalettes } from './mode-palettes.js';
 
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
@@ -19,12 +21,14 @@ function interpolate(from, to, progress) {
   };
 }
 
-export const dialogueArtwork = { id: 'practice', colors: preset.palette };
+export const dialogueArtwork = { id: 'practice', colors: modePalettes.dialogue };
 
-function SceneOrb({ model, dialogue, palette, portrait, camera }) {
+function SceneOrb({ model, dialogue, palette, portrait, camera, tuning }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
-  return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} lighting={preset.lighting}
-    rotation={preset.rotation} reactions={dialogue ? model : undefined}
+  return <Orb size="100%" {...preset.settings} {...tuning?.settings} paletteLab={palette} portrait={portrait} camera={camera}
+    lighting={tuning ? { ...preset.lighting, ...tuning.lighting } : preset.lighting}
+    rotation={tuning ? { ...preset.rotation, ...tuning.rotation } : preset.rotation}
+    reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
 
@@ -39,8 +43,9 @@ export function createModeArtwork(layer, model) {
   layer.append(material);
   const root = createRoot(material);
   let dialogue = false;
+  let tuning;
   function paintOrb() {
-    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait} camera={camera} />);
+    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait} camera={camera} tuning={tuning} />);
   }
   paintOrb();
   const publishPresence = () => {
@@ -58,14 +63,17 @@ export function createModeArtwork(layer, model) {
   let current;
   let target;
   let frame = 0;
+  let poseRequest;
 
   function pose(mode) {
-    if (!poses.has(mode)) {
-      const colors = mode.colors.map((hex) => {
+    const palette = tuning?.palettes[mode === dialogueArtwork ? 'dialogue' : mode.id] ?? mode.colors;
+    if (poses.get(mode)?.source !== palette) {
+      const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);
         return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
       });
       poses.set(mode, {
+        source: palette,
         palette: colors.flatMap(rgbToOklab),
         colors: colors.flat(),
         silhouette: silhouettes[mode.id],
@@ -95,6 +103,7 @@ export function createModeArtwork(layer, model) {
   }
 
   function setMode(mode, blend) {
+    poseRequest = { mode, blend };
     if (blend) {
       stop();
       const { to, progress } = blend;
@@ -111,8 +120,9 @@ export function createModeArtwork(layer, model) {
       } else {
         const from = current;
         const start = performance.now();
+        const duration = motionTime('modes', 610);
         const tick = (now) => {
-          const time = Math.min(1, (now - start) / 610);
+          const time = Math.min(1, (now - start) / duration);
           paint(interpolate(from, next, time * time * (3 - 2 * time)));
           frame = time < 1 ? requestAnimationFrame(tick) : 0;
         };
@@ -120,6 +130,18 @@ export function createModeArtwork(layer, model) {
       }
     }
   }
+
+  inspectDrop(settings => {
+    const paletteChanged = JSON.stringify(tuning?.palettes ?? {}) !== JSON.stringify(settings.palettes);
+    tuning = settings;
+    model.setPreviewEmotion(settings.emotion);
+    if (paletteChanged && poseRequest) {
+      stop();
+      const { mode, blend } = poseRequest;
+      paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
+    }
+    paintOrb();
+  });
 
   return {
     material,

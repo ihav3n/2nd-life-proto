@@ -2,7 +2,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.space-tabs:not([hidden]) { transition: opacity 190ms ease-out; }
+.space-tabs:not([hidden]) { transition: opacity var(--stand-scene-fade, 190ms) ease-out; }
 
 .talk-screen {
   --talk-bottom: max(34px, calc(env(safe-area-inset-bottom) + 10px));

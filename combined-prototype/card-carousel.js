@@ -107,7 +107,7 @@ export function createCardCarousel({
       return;
     }
 
-    const duration = Math.max(330, travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const duration = Math.max(Math.min(330, travelDuration), travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
     const velocityFactor = delta * 1000 / duration;
     const momentum = clamp(initialSpeed / velocityFactor, 0, .95);
     const start = performance.now();
@@ -141,8 +141,9 @@ export function createCardCarousel({
     }
 
     setMoving(true);
-    if (travelDuration > 0) {
-      glideTo(targetIndex, target, initialSpeed, travelDuration);
+    const duration = typeof travelDuration === 'function' ? travelDuration() : travelDuration;
+    if (duration > 0) {
+      glideTo(targetIndex, target, initialSpeed, duration);
       return;
     }
     let value = phase;

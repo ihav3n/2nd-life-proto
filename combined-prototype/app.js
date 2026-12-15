@@ -9,10 +9,13 @@ import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
 import { mountDemoReply } from './demo-reply.js';
 import { makeTalkMessage, mountTalkStage } from './talk-stage.js';
+import { motionTime } from './preview-tuning.js';
+import { playStandReplay, selectedReplay } from './preview-replay.js';
 
 const $ = (id) => document.getElementById(id);
 const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
 const preview = previewScene() ?? (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview'));
+const standReplay = selectedReplay();
 const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
 const elements = {
   call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
@@ -166,15 +169,19 @@ function streamLine(text, complete) {
   schedule(reveal, cadence[0]);
 }
 
-function beginTurn() {
+function beginTurn(ready = false) {
   const before = practiceStage.snapshot();
-  phase = 'speaking';
-  practiceReply.close();
   const { line, reply } = dialogue.turns[index];
+  phase = ready && reply !== null ? 'user' : 'speaking';
+  practiceReply.close();
   history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
   render();
-  streamLine(line, reply === null);
-  practiceStage.present(elements.utterance, lastPracticeReply, { before });
+  if (phase === 'user') {
+    elements.mother.textContent = line;
+    elements.mother.dataset.streaming = 'false';
+    elements.mother.setAttribute('aria-busy', 'false');
+  } else streamLine(line, reply === null);
+  practiceStage.present(elements.utterance, lastPracticeReply, { before, animate: !ready });
 }
 
 function sendPracticeReply(draft, before) {
@@ -189,7 +196,7 @@ function sendPracticeReply(draft, before) {
   lastPracticeReply = makeTalkMessage('Вы', draft);
   phase = 'responding';
   render();
-  const recedeDuration = 560;
+  const recedeDuration = motionTime('send', 560);
   practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft, recedeDuration });
   schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
 }
@@ -394,7 +401,7 @@ function showHome() {
   spaces.show(dialogue === scenario ? 'chooser' : 'practice');
 }
 
-function restart() {
+function restart({ ready = false } = {}) {
   clearClock();
   clearTimeout(hintCloseTimer);
   cancelAnimationFrame(hintOpenFrame);
@@ -413,7 +420,7 @@ function restart() {
   elements.speaker.textContent = dialogue.label;
   elements.partner.textContent = dialogue.speaker;
   elements.conversation.setAttribute('aria-label', `История разговора. ${dialogue.label}`);
-  beginTurn();
+  beginTurn(ready);
   requestAnimationFrame(layoutConversation);
 }
 
@@ -431,7 +438,7 @@ function openCatalogCase(item, focus) {
   };
   elements.call.dataset.case = item.id;
   elements.review.dataset.case = item.id;
-  restart();
+  restart({ ready: standReplay === 'send' && dialogueSession === 0 });
   if (focus) elements.exit.focus({ preventScroll: true });
 }
 
@@ -540,5 +547,6 @@ export function mountApp(model) {
     onboardingController.show();
   }
   publishState();
+  if (standReplay) void playStandReplay(standReplay, spaces);
   document.fonts.ready.then(layoutConversation);
 }

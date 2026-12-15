@@ -1,7 +1,9 @@
+import { motionTime } from './preview-tuning.js';
+
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function fadeIn(element, duration = 200) {
-  if (!reducedMotion.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'ease-out' });
+  if (!reducedMotion.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionTime('fade', duration), easing: 'ease-out' });
 }
 
 // Keep the last painted pose while the live element leaves the layout immediately.
@@ -35,6 +37,6 @@ export function fadeAway(element, scene, duration = 190) {
   const fade = copy.animate([
     { opacity: getComputedStyle(element).opacity },
     { opacity: 0 },
-  ], { duration, easing: 'ease-out', fill: 'both' });
+  ], { duration: motionTime('fade', duration), easing: 'ease-out', fill: 'both' });
   fade.finished.then(() => copy.remove(), () => copy.remove());
 }

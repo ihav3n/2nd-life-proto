@@ -7,6 +7,7 @@ import { mountReflectionChat } from './reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork, dialogueArtwork } from './src/ModeEntity.jsx';
 import { createScene } from './scene.js';
+import { cameraProgressCurve, motionTime } from './preview-tuning.js';
 
 const profileHeatMode = {
   ...modes[modeIndex('profile')],
@@ -184,8 +185,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     const start = performance.now();
+    const duration = motionTime('modes', 570);
     const update = (now) => {
-      const t = Math.min(1, (now - start) / 570);
+      const t = Math.min(1, (now - start) / duration);
       frame(from + (to - from) * (t * t * (3 - 2 * t)));
       if (t < 1) morphFrame = requestAnimationFrame(update);
     };
@@ -205,6 +207,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const from = reflectionDepth;
     let previousFrame = performance.now();
     let elapsed = 0;
+    const ease = cameraProgressCurve();
 
     function paint(progress) {
       reflectionDepth = from + (to - from) * progress;
@@ -223,20 +226,20 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       elapsed += Math.min(Math.max(0, now - previousFrame), 80);
       previousFrame = now;
       const time = Math.min(1, elapsed / duration);
-      paint(time * time * (3 - 2 * time));
+      paint(ease(time));
       if (time < 1) reflectionFrame = requestAnimationFrame(tick);
       else done?.();
     }
     reflectionFrame = requestAnimationFrame(tick);
   }
 
-  function moveInsideReflection(inside, complete) {
+  function moveInsideReflection(inside, complete, instant = false) {
     const anchor = inside ? reflectionInterior : reflectionAnchor;
     const start = stage.capture();
     const destination = anchor.getBoundingClientRect();
     const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
     animateReflectionDepth(inside ? 1 : 0, {
-      duration: inside ? 960 : 640 * Math.max(.45, reflectionDepth),
+      duration: instant ? 0 : inside ? motionTime('dive', 960) : motionTime('retreat', 640) * Math.max(.45, reflectionDepth),
       draw(progress) {
         if (start) stage.follow(boxBetween(start.rect, destination, progress), start.opacity + (opacity - start.opacity) * progress);
       },
@@ -305,7 +308,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     sectionWheel.cancel();
     returningToPractice = previous === 'reflection' && destination === 'chooser' && Boolean(origin);
     if (destination === 'reflection') animateReflectionDepth(0);
-    else if (!returningToPractice) animateReflectionDepth(0, { duration: 610 });
+    else if (!returningToPractice) animateReflectionDepth(0, { duration: motionTime('retreat', 610) });
     render(destination, options);
     if (leavingPortrait && destination === 'chooser') morph(leavingPortrait);
 
@@ -325,7 +328,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (returningToPractice) {
         // Keep the stage attached to the same camera flight while the scroll view mounts and resets.
         animateReflectionDepth(0, {
-          duration: 660,
+          duration: motionTime('retreat', 660),
           draw(progress) {
             const target = practiceArtworkPose();
             stage.follow(boxBetween(origin.rect, target.rect, progress), origin.opacity + (target.opacity - origin.opacity) * progress);
@@ -441,7 +444,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: 560,
+    glideDuration: () => motionTime('modes', 560),
     commitDistance: .26,
     multiStep: true,
   });
@@ -459,6 +462,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   return {
     show,
+    prepareReflection() { reflection.prepare(); },
     reviewInReflection(title) {
       show('reflection');
       reflection.review(title);

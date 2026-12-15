@@ -1,24 +1,25 @@
 import { createCardCarousel } from './card-carousel.js';
+import { modePalettes } from './src/mode-palettes.js';
+import { motionTime } from './preview-tuning.js';
 
 export const modes = [
   {
     id: 'profile', title: 'Профиль', action: 'Профиль', description: '',
-    colors: ['#151519', '#3b3c41', '#c5c7cd', '#202025'],
+    colors: modePalettes.profile,
   },
   {
     id: 'practice', title: 'Практика', action: 'Практика', description: 'Свайпните для выбора кейса',
-    colors: ['#be0d80', '#f02f9e', '#ffdb32', '#483087'],
+    colors: modePalettes.practice,
   },
   {
     id: 'reflection', title: 'Рефлексия', action: 'Рефлексия', description: '',
-    colors: ['#459fd1', '#65c5f6', '#c9edff', '#4a99c4'],
+    colors: modePalettes.reflection,
   },
 ];
 export const modeIndex = (id) => modes.findIndex((mode) => mode.id === id);
 export const tabTravelWidth = (tabs) => Math.max(120, tabs.clientWidth * .43);
 export const tabGlideDuration = 490;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const chooserGlideDuration = tabGlideDuration;
 
 export function paintModeArtwork(paint, position) {
   const offset = clamp(position, 0, modes.length - 1);
@@ -98,7 +99,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     const index = modeIndex(id);
     if (index === selected && id === 'practice') toStart();
     else if (index === selected && !moving) open();
-    else carousel.moveTo(index, tabGlideDuration);
+    else carousel.moveTo(index, motionTime('modes', tabGlideDuration));
   }
 
   const carousel = createCardCarousel({
@@ -108,8 +109,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, paint
     getCount: () => screen.hidden ? 0 : modes.length,
     nativeTapSelector: '#space-tabs button',
     getWidth: (surface) => surface === tabs ? tabTravelWidth(tabs) : Math.max(230, stage.clientWidth * .75),
-    getDragDuration: (surface) => surface === tabs ? tabGlideDuration : chooserGlideDuration,
-    glideDuration: chooserGlideDuration,
+    glideDuration: () => motionTime('modes', tabGlideDuration),
     paint,
     onChange: select,
     onSettle(index, changed) {

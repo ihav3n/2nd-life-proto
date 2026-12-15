@@ -1,5 +1,6 @@
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from './card-carousel.js';
+import { motionTime } from './preview-tuning.js';
 import { makeCaseMotif } from './case-motifs.js';
 
 const turnDuration = 440;
@@ -89,7 +90,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
-    glideDuration: turnDuration,
+    glideDuration: () => motionTime('intro', turnDuration),
     getCount: () => cards.length,
     paint,
     onChange: select,
@@ -124,9 +125,10 @@ export function mountOnboarding({ onComplete, onSkip }) {
       return Promise.resolve();
     }
     const start = performance.now();
+    const duration = motionTime('intro', turnDuration);
     return new Promise((resolve) => {
       function frame(now) {
-        const t = clamp((now - start) / turnDuration, 0, 1);
+        const t = clamp((now - start) / duration, 0, 1);
         const eased = t * t * (3 - 2 * t);
         offerProgress = from + (to - from) * eased;
         carousel.repaint();
