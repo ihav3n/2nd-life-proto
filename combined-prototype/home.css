@@ -1,13 +1,13 @@
 .practice-glow {
   position: absolute;
-  top: -134px;
+  top: max(8px, env(safe-area-inset-top));
   left: 50%;
-  width: min(92%, 370px);
+  width: min(36%, 134px, 16dvh);
   aspect-ratio: 1;
-  transform: translateX(-50%) scale(1.4, .47);
+  transform: translateX(-50%);
   pointer-events: none;
 }
-.practice-glow canvas { display: block; transform: rotate(-32deg); filter: blur(5px); }
+.practice-glow canvas { display: block; }
 .home-screen.is-flight-target .practice-glow { opacity: 0; }
 .home-screen.is-flight-target :is(.home-categories, .case-carousel) { opacity: 0; }
 .practice-glow:not(:has(canvas))::before {
@@ -15,7 +15,7 @@
   inset: 18%;
   border-radius: 50%;
   background: linear-gradient(140deg, #8234d6, #c22985 36%, #ffcf45 51%, #b62087 67%, #542d9e);
-  filter: blur(22px);
+  filter: blur(8px);
   content: '';
 }
 .home-categories {

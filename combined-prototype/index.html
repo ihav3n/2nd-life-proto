@@ -126,12 +126,12 @@
         </button>
         <div class="profile-chart" id="profile-chart" aria-hidden="true"></div>
         <dl class="profile-metrics" id="profile-metrics" hidden>
-          <div style="--metric:#f34c9c"><dt>Уверенность</dt><dd data-metric="u"></dd></div>
-          <div style="--metric:#ff9290"><dt>Креативность</dt><dd data-metric="tp"></dd></div>
-          <div style="--metric:#748dff"><dt>EQ</dt><dd data-metric="eq"></dd></div>
-          <div style="--metric:#ff669e"><dt>Стратегия</dt><dd data-metric="sm"></dd></div>
-          <div style="--metric:#f9eb64"><dt>Гибкость</dt><dd data-metric="sg"></dd></div>
-          <div style="--metric:#fc449d"><dt>Аутентичность</dt><dd data-metric="au"></dd></div>
+          <div><dt>Уверенность</dt><dd data-metric="u"></dd></div>
+          <div><dt>Креативность</dt><dd data-metric="tp"></dd></div>
+          <div><dt>EQ</dt><dd data-metric="eq"></dd></div>
+          <div><dt>Стратегия</dt><dd data-metric="sm"></dd></div>
+          <div><dt>Гибкость</dt><dd data-metric="sg"></dd></div>
+          <div><dt>Аутентичность</dt><dd data-metric="au"></dd></div>
         </dl>
         <section class="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
           <div class="quiz-offer-stage">
@@ -169,24 +169,25 @@
       </main>
 
       <main class="reflection-screen space-view" id="reflection-screen" aria-labelledby="reflection-title" hidden>
-        <div class="reflection-field" aria-hidden="true"><div class="reflection-falloff"></div></div>
+        <div class="reflection-field" aria-hidden="true"></div>
+        <div class="reflection-entity" id="reflection-entity" aria-hidden="true"></div>
         <header class="space-conversation-header reflection-header" id="reflection-header">
           <button class="space-back" id="reflection-back" type="button" aria-label="К выбору режима">
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true"><path d="M18 8H3m5-5L3 8l5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <h1 id="reflection-title" tabindex="-1">Рефлексия</h1>
         </header>
-        <div class="reflection-transcript" id="reflection-transcript" role="log" aria-label="Сообщения"></div>
-        <div class="reflection-actions" id="reflection-actions">
-          <button type="button" data-reflection-action="vent">Хочу выговориться<span aria-hidden="true">→</span></button>
-          <button type="button" data-reflection-action="practice">Разобрать последнюю практику<span aria-hidden="true">→</span></button>
+        <div class="reflection-transcript" id="reflection-transcript" tabindex="0" role="region" aria-label="История разговора">
+          <div class="reflection-messages" id="reflection-messages" role="log" aria-label="Сообщения"></div>
         </div>
-        <form class="reflection-composer" id="reflection-composer">
-          <label class="sr-only" for="reflection-input">Сообщение</label>
-          <input id="reflection-input" name="reply" type="text" placeholder="Введите сообщение" autocomplete="off" maxlength="2000" enterkeyhint="send" required />
-          <button id="reflection-send" type="submit" aria-label="Отправить сообщение" disabled>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 14.5v-11M4.5 8 9 3.5 13.5 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+        <div class="reflection-actions" id="reflection-actions">
+          <button type="button" data-reflection-action="vent">Хочу выговориться</button>
+          <button type="button" data-reflection-action="practice">Разобрать последнюю практику</button>
+        </div>
+        <form class="reflection-reply" id="reflection-composer">
+          <label class="sr-only" for="reflection-input">Ваша реплика</label>
+          <textarea id="reflection-input" name="reply" rows="1" placeholder="Напишите ответ" autocomplete="off" maxlength="2000" enterkeyhint="send" required></textarea>
+          <button class="primary-button" id="reflection-send" type="submit" disabled>Ответить</button>
         </form>
         <button class="reflection-background" id="reflection-background" type="button" aria-label="Свернуть разговор"></button>
       </main>

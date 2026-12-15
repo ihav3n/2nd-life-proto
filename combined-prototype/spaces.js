@@ -1,7 +1,7 @@
 import { mountHome } from './home.js';
 import { createCardCarousel } from './card-carousel.js';
 import { modeIndex, modes, mountModeSelection, tabTravelWidth } from './mode-selection.js';
-import { makeProfileChart } from './profile-chart.js';
+import { makeProfileChart, profileMetricColor } from './profile-chart.js';
 import { mountProfileInvitation } from './profile-quiz.js';
 import { mountReflectionChat } from './reflection-chat.js';
 import { playModeFlight, revealSpaceElements } from './mode-flight.js';
@@ -22,6 +22,9 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
   const profileEmptyTitle = mountProfileInvitation(byId('profile-empty-card'), 'profile-empty-title');
+  for (const value of profile.querySelectorAll('[data-metric]')) {
+    value.parentElement.style.setProperty('--metric', profileMetricColor(value.dataset.metric));
+  }
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
@@ -48,7 +51,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
       practice: ['.home-categories', '.case-carousel'],
       profile: ['.profile-heading', '.profile-chart', '.profile-empty, .profile-metrics', '.profile-last'],
       'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
-      reflection: ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-composer'],
+      reflection: ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-reply'],
       case: ['.call-header', '.utterance'],
     }[destination];
     const panel = destination === 'case' ? casePanel : shell;
@@ -254,6 +257,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   const practice = mountHome({ practiceMode, onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     shell,
+    mode: modes[modeIndex('reflection')],
     onBack: () => show('chooser'),
     onPractice: () => show('practice'),
     onAmbientChange(ambient) {

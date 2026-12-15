@@ -610,7 +610,6 @@ const spaces = mountSpaces({
   onStartQuiz: () => startQuiz('profile'),
 });
 const quiz = mountProfileQuiz({
-  onTravel: (position, duration) => onboardingController.travelQuiz(position, duration),
   onReturnToCards: () => onboardingController.returnFromOffer(),
   async onFinish(portrait, panel) {
     if (portrait) {
@@ -637,7 +636,7 @@ const quiz = mountProfileQuiz({
         { opacity: 1, transform: 'none' },
       ], { delay: 380, duration: 670, fill: 'both' });
       spaces.revealView(destination, { delay: 585, duration: 300 });
-      await Promise.all([onboardingController.travelQuiz(3, 1050), fadingSpace.finished, leaving.finished, arriving.finished]);
+      await Promise.all([fadingSpace.finished, leaving.finished, arriving.finished]);
       onboardingController.hide();
       fadingSpace.cancel();
       leaving.cancel();

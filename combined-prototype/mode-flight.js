@@ -51,8 +51,7 @@ export function playModeFlight({ shell, art, target, enteringPractice, onLand, o
     const landing = glow.getBoundingClientRect();
     const lift = landing.top + landing.height / 2 - centerY;
     const relativeY = centerY - originY;
-    const sx = landing.width / bounds.width;
-    const sy = landing.height / bounds.height;
+    const landingScale = landing.width / bounds.width;
     frames = Array.from({ length: 25 }, (_, sample) => {
       const t = sample / 24;
       const rise = smoothRange(.12, 1, t);
@@ -64,7 +63,7 @@ export function playModeFlight({ shell, art, target, enteringPractice, onLand, o
       return {
         ...pose(t, {
           y, z, yaw: -8 * depth, roll: 4 * depth, blur: 3 * depth,
-          sx: 1 + (sx - 1) * rise, sy: 1 + (sy - 1) * rise,
+          sx: 1 + (landingScale - 1) * rise,
         }),
         easing: 'linear',
         opacity: 1 - handoff,
@@ -111,7 +110,7 @@ export function playModeFlight({ shell, art, target, enteringPractice, onLand, o
   else animate(tabs, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing });
 
   const selectors = enteringPractice ? ['.home-categories', '.case-carousel']
-    : ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-composer'];
+    : ['.reflection-header', '.reflection-transcript', '.reflection-actions', '.reflection-reply'];
   selectors.forEach((selector, index) => {
     const element = target.querySelector(selector);
     const arrival = (enteringPractice ? .72 : .68) + index * .05;

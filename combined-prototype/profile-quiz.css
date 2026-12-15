@@ -205,6 +205,5 @@
 @media (prefers-reduced-motion: reduce) {
   .quiz-progress-track span::after { transition: none; }
 }
-.quiz-offer-nav { opacity: var(--offer-nav-opacity, 1); }
-.quiz-offer-card .onboarding-card-copy { opacity: var(--offer-copy-opacity, 1); }
+.quiz-offer-nav { opacity: var(--offer-controls-opacity, 1); }
 .quiz-offer .intro-footer { opacity: var(--offer-controls-opacity, 1); }

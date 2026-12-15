@@ -26,7 +26,7 @@ export function mountProfileInvitation(container, headingId) {
   return heading;
 }
 
-export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
+export function mountProfileQuiz({ onReturnToCards, onFinish }) {
   const byId = (id) => document.getElementById(id);
   const screen = byId('profile-quiz');
   const offer = byId('quiz-offer');
@@ -144,7 +144,6 @@ export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
     const resultTitle = byId('quiz-result-title');
     if (reducedMotion.matches || !result.animate) {
       showPanel('result');
-      await onTravel(2.35, 0);
       setBusy(false);
       resultTitle.focus({ preventScroll: true });
       return;
@@ -168,19 +167,18 @@ export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
       { opacity: 0, translate: '0 6px' },
       { opacity: 1, translate: 'none' },
     ], { duration: 410, easing });
-    const travel = onTravel(2.35, 540);
 
     await exit.finished.catch(() => {});
     showPanel('result');
     exit.cancel();
     setBusy(false);
     resultTitle.focus({ preventScroll: true });
-    await Promise.allSettled([travel, entrance.finished, ...[...animations, ...detailReveals].map((animation) => animation.finished)]);
+    await Promise.allSettled([entrance.finished, ...[...animations, ...detailReveals].map((animation) => animation.finished)]);
     [...animations, ...detailReveals].forEach((animation) => animation.cancel());
     footer.inert = false;
   }
 
-  async function turnQuestion(direction, update, travel) {
+  async function turnQuestion(direction, update) {
     // Leave the outgoing question in place while the next one rotates into view.
     const previous = questionBody.cloneNode(true);
     previous.classList.add('quiz-question-ghost');
@@ -208,7 +206,7 @@ export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
       { opacity: 1, transform: 'perspective(760px) translate3d(0,0,0) rotateY(0)' },
     ], { duration, easing });
     try {
-      await Promise.all([retreat.finished, approach.finished, travel]);
+      await Promise.all([retreat.finished, approach.finished]);
     } finally {
       previous.remove();
     }
@@ -222,11 +220,9 @@ export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
     const outgoing = panels[screen.dataset.panel];
     const incoming = panels[panel];
     const duration = questionTurn ? questionTurnDuration : 760;
-    const position = panel === 'offer' ? 1 : 1.55 + (step + 1) * .13;
-    const travel = onTravel(position, duration);
     if (questionTurn) {
       if (reducedMotion.matches) update();
-      else await turnQuestion(direction, update, travel);
+      else await turnQuestion(direction, update);
       setBusy(false);
       heading.focus({ preventScroll: true });
       return;
@@ -251,7 +247,6 @@ export function mountProfileQuiz({ onTravel, onReturnToCards, onFinish }) {
         { opacity: 1, transform: 'none' },
       ], { duration: duration * .64, easing: 'cubic-bezier(.16,1,.3,1)' }).finished;
     }
-    await travel;
     setBusy(false);
     heading.focus({ preventScroll: true });
   }

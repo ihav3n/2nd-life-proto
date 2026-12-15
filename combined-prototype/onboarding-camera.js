@@ -1,6 +1,5 @@
 const arcStep = .23;
 const mix = (start, end, amount) => start + (end - start) * amount;
-export const CAMERA_GLIDE_DURATION = 1680;
 
 export function toCameraSpace(point, camera) {
   const x = point.x - camera.x;
