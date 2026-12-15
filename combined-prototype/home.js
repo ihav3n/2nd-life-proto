@@ -1,212 +1,157 @@
 import { createCardCarousel } from './card-carousel.js';
-import { clearArtworkMosaic, revealArtworkMosaic } from './card-artwork.js';
-import { CASE_CATEGORIES, getCategory } from './home-data.js';
+import { makeCaseMotif } from './case-motifs.js';
+import { CASE_CATEGORIES } from './home-data.js';
+import { mountModeEntity } from './src/ModeEntity.jsx';
 
-export function mountHome({ onStartCase }) {
+function makeCard(item, index, count, start) {
+  const card = document.createElement('article');
+  card.className = 'case-card';
+  card.classList.add('case-card--' + item.motif);
+  const page = document.createElement('p');
+  page.className = 'case-counter';
+  page.textContent = `${index + 1} / ${count}`;
+  const motif = makeCaseMotif(item.motif);
+  motif.classList.add('case-motif');
+  const copy = document.createElement('div');
+  copy.className = 'case-copy';
+  const title = document.createElement('h2');
+  title.textContent = item.title;
+  const description = document.createElement('p');
+  description.textContent = item.description;
+  copy.append(title, description);
+  const button = document.createElement('button');
+  button.className = 'primary-button case-start';
+  button.type = 'button';
+  button.textContent = 'Начать';
+  button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
+  button.addEventListener('click', (event) => { if (event.detail === 0) start(item); });
+  card.append(page, motif, copy, button);
+  return card;
+}
+
+export function mountHome({ onStartCase, practiceMode }) {
   const screen = document.getElementById('home-screen');
   const stage = document.getElementById('case-carousel');
-  const startButton = document.getElementById('home-start');
   const pagination = document.getElementById('case-pagination');
-  const previousButton = document.getElementById('case-previous');
-  const nextButton = document.getElementById('case-next');
-  const categoryButtons = [...document.querySelectorAll('[data-case-category]')];
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const revealedArtwork = new Set();
-  const artworkStates = new Map();
-  let activeCategoryId = CASE_CATEGORIES[0].id;
+  const categoryButtons = [...screen.querySelectorAll('[data-case-category]')];
+  const glow = document.getElementById('practice-glow');
+  let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
-  let carousel;
+  let entity;
+  let cards = [];
+  let spacing = 0;
+  let cardWidth = 0;
+  let categoryMotion;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function selectedCase() {
-    return getCategory(activeCategoryId).cases[activeIndex];
+  function start(item) {
+    if (!moving && item === category.cases[activeIndex]) onStartCase(item);
   }
 
   function syncSelection() {
-    const category = getCategory(activeCategoryId);
-    const item = selectedCase();
-    if (!item) return;
-
-    pagination.setAttribute('aria-label', `Карточка ${activeIndex + 1} из ${category.cases.length}`);
-    [...pagination.querySelectorAll('.case-page-dot')].forEach((dot, index) => {
-      dot.classList.toggle('is-active', index === activeIndex);
+    const item = category.cases[activeIndex];
+    pagination.textContent = `${activeIndex + 1} из ${category.cases.length}. ${item.title.replace('\n', ' ')}`;
+    stage.dataset.edge = activeIndex === 0 ? 'start' : activeIndex === cards.length - 1 ? 'end' : '';
+    if (cards.some((card, index) => index !== activeIndex && card.contains(document.activeElement))) {
+      stage.focus({ preventScroll: true });
+    }
+    cards.forEach((card, index) => {
+      card.inert = index !== activeIndex;
+      card.setAttribute('aria-hidden', String(card.inert));
     });
-
-    startButton.classList.toggle('is-unavailable', !item.playable);
-    startButton.setAttribute('aria-disabled', String(item.playable && moving));
-    startButton.setAttribute('aria-label', `Начать кейс «${item.title}»`);
-
-    previousButton.hidden = category.cases.length < 2;
-    nextButton.hidden = category.cases.length < 2;
-    previousButton.setAttribute('aria-disabled', String(activeIndex === 0));
-    nextButton.setAttribute('aria-disabled', String(activeIndex >= category.cases.length - 1));
   }
 
-  function revealSelectedArtwork() {
-    if (screen.hidden || moving) return;
-    const item = selectedCase();
-    const state = artworkStates.get(item?.id);
-    if (!state?.image.complete || !state.image.naturalWidth || revealedArtwork.has(item.id)) return;
-    revealedArtwork.add(item.id);
-    if (reduceMotion.matches) return;
-    revealArtworkMosaic(state);
-    state.art.parentElement.classList.add('has-revealed-art');
+  function resizeCards() {
+    cardWidth = cards[0]?.offsetWidth ?? 0;
+    spacing = cardWidth + 18;
+    carousel.repaint();
   }
 
   function paint(index, phase) {
-    const cards = [...stage.children];
-    const width = Math.max(1, stage.clientWidth);
-    const cardWidth = Math.min(560, Math.max(1, width - 44));
-    const edgePeek = Math.max(24, Math.min(42, width * 0.06));
-    const baseOffset = width / 2 + cardWidth * 0.43 - edgePeek;
-    cards.forEach((card, cardIndex) => {
-      const relative = cardIndex - index - phase;
-      const distance = Math.abs(relative);
-      const isCurrent = cardIndex === index;
-      const offset = relative * baseOffset;
-      const scale = 1 - Math.min(distance, 1) * 0.06;
-      const opacity = Math.max(0, 1 - Math.min(distance, 1) * 0.38 - Math.max(0, distance - 1) * 0.62);
-      card.style.setProperty('--case-x', `${offset}px`);
-      card.style.setProperty('--case-scale', String(scale));
-      card.style.setProperty('--case-depth', `${-Math.min(distance, 1.5) * 72}px`);
-      card.style.setProperty('--case-yaw', `${-Math.sign(relative) * Math.min(distance, 1.5) * 16}deg`);
-      card.style.setProperty('--case-opacity', String(opacity));
-      card.style.setProperty('--case-copy-opacity', String(Math.max(0, 1 - distance * 3)));
-      card.style.zIndex = String(Math.max(0, 3 - Math.round(distance)));
-      card.classList.toggle('is-current', isCurrent);
-      card.classList.toggle('is-nearby', Math.abs(cardIndex - index) === 1);
-      card.setAttribute('aria-hidden', String(cardIndex !== index));
+    stage.style.setProperty('--case-edge-opacity', Math.max(0, 1 - Math.abs(phase) * 3));
+    cards.forEach((card, item) => {
+      const offset = item - index - phase;
+      const distance = Math.abs(offset);
+      const near = Math.min(distance, 1);
+      const side = Math.sign(offset);
+      const travel = reducedMotion.matches ? 0 : 4 * near * (1 - near);
+      const depth = travel * 58;
+      // Receding cards narrow in perspective. Keep the side peeks aligned at rest.
+      const x = offset * spacing + side * (spacing * (depth / 920) - cardWidth * .034 * travel);
+      card.style.setProperty('--case-x', `${x}px`);
+      card.style.setProperty('--case-y', `${travel * 8}px`);
+      card.style.setProperty('--case-z', `${-depth}px`);
+      card.style.setProperty('--case-turn', `${-side * travel * 21}deg`);
+      card.style.setProperty('--case-parallax', `${side * near * -13}px`);
+      card.style.setProperty('--case-opacity', String(Math.max(0, 1 - near * .36 - (distance - near) * .9)));
+      card.style.setProperty('--case-content-opacity', String(Math.max(0, 1 - distance ** 1.35 * 1.04)));
+      card.style.zIndex = Math.round((2 - Math.min(2, distance)) * 50);
     });
   }
 
-  function renderCategory(categoryId) {
-    artworkStates.forEach(clearArtworkMosaic);
-    artworkStates.clear();
-    activeCategoryId = categoryId;
-    activeIndex = 0;
-    moving = false;
-    const category = getCategory(categoryId);
-    const dots = category.cases.map((_, index) => {
-      const dot = document.createElement('span');
-      dot.className = `case-page-dot${index === 0 ? ' is-active' : ''}`;
-      dot.setAttribute('aria-hidden', 'true');
-      return dot;
-    });
-    pagination.replaceChildren(...dots);
-
-    categoryButtons.forEach((button) => {
-      const selected = button.dataset.caseCategory === category.id;
-      button.classList.toggle('is-active', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
-
-    const cards = category.cases.map((item, index) => {
-      const card = document.createElement('article');
-      card.className = 'case-card';
-      card.setAttribute('role', 'group');
-      card.setAttribute('aria-roledescription', 'карточка');
-      card.setAttribute('aria-label', `${index + 1} из ${category.cases.length}: ${item.title}`);
-
-      if (item.artwork) {
-        const art = document.createElement('div');
-        art.className = 'case-art';
-        art.setAttribute('aria-hidden', 'true');
-        const image = document.createElement('img');
-        image.alt = '';
-        image.decoding = 'async';
-        image.draggable = false;
-        const mosaic = document.createElement('canvas');
-        mosaic.className = 'case-art-mosaic';
-        artworkStates.set(item.id, { art, image, canvas: mosaic, frame: 0 });
-        image.addEventListener('load', revealSelectedArtwork, { once: true });
-        image.addEventListener('error', () => {
-          if (artworkStates.get(item.id)?.art === art) artworkStates.delete(item.id);
-          art.remove();
-        }, { once: true });
-        art.append(image, mosaic);
-        card.append(art);
-        image.src = item.artwork;
-      }
-
-      const copy = document.createElement('div');
-      copy.className = 'case-copy';
-      const title = document.createElement('h2');
-      title.className = 'case-title';
-      title.textContent = item.title;
-      const description = document.createElement('p');
-      description.className = 'case-description';
-      description.textContent = item.description;
-      copy.append(title, description);
-      if (!item.playable) {
-        const status = document.createElement('p');
-        status.className = 'case-status';
-        status.textContent = 'Скоро';
-        copy.append(status);
-      }
-      card.append(copy);
-      return card;
-    });
-
-    stage.replaceChildren(...cards);
-    carousel.reset(0);
-    syncSelection();
-    revealSelectedArtwork();
-  }
-
-  carousel = createCardCarousel({
-    stage,
-    keyboardTarget: stage,
-    getCount: () => getCategory(activeCategoryId).cases.length,
-    getWidth: () => stage.clientWidth,
-    paint,
-    onChange(index) {
-      activeIndex = index;
-      syncSelection();
-    },
-    onMovingChange(isMoving) {
-      moving = isMoving;
-      stage.classList.toggle('is-dragging', moving);
-      syncSelection();
-      if (!isMoving) revealSelectedArtwork();
-    },
+  const carousel = createCardCarousel({
+    stage, paint,
+    getCount: () => category.cases.length,
+    onChange(index) { activeIndex = index; syncSelection(); },
+    onMovingChange(value) { moving = value; },
     getTappedIndex(event) {
-      const card = event.target.closest('.case-card');
-      if (!card || !stage.contains(card)) return undefined;
-      return [...stage.children].indexOf(card);
+      const { left, width } = stage.getBoundingClientRect();
+      const offset = event.clientX - left - width / 2;
+      if (Math.abs(offset) <= cardWidth / 2) return activeIndex;
+      return activeIndex + Math.sign(offset);
+    },
+    onTap(target) {
+      if (target?.closest('.case-start')) start(category.cases[activeIndex]);
     },
     wheel: true,
     lockAxis: true,
   });
 
+  function renderCategory(next, index = 0, direction = 0) {
+    categoryMotion?.cancel();
+    category = next;
+    activeIndex = index;
+    categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
+    cards = category.cases.map((item, order) => makeCard(item, order, category.cases.length, start));
+    stage.replaceChildren(...cards);
+    carousel.reset(index);
+    resizeCards();
+    syncSelection();
+    if (direction && !reducedMotion.matches) {
+      categoryMotion = stage.animate([
+        { opacity: .35, transform: `translateX(${direction * 18}px) scale(.985)` },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 360, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
+    }
+  }
+
   categoryButtons.forEach((button) => button.addEventListener('click', () => {
-    if (button.dataset.caseCategory === activeCategoryId) return;
-    renderCategory(button.dataset.caseCategory);
+    const next = CASE_CATEGORIES.find(({ id }) => id === button.dataset.caseCategory);
+    if (next !== category) renderCategory(next, 0, Math.sign(CASE_CATEGORIES.indexOf(next) - CASE_CATEGORIES.indexOf(category)));
   }));
-  previousButton.addEventListener('click', () => carousel.moveBy(-1, { deliberate: true }));
-  nextButton.addEventListener('click', () => carousel.moveBy(1, { deliberate: true }));
-
-  startButton.addEventListener('click', () => {
-    const item = selectedCase();
-    if (item?.playable && !moving) onStartCase(item);
-  });
-
-  renderCategory(activeCategoryId);
-  new ResizeObserver(() => carousel.repaint()).observe(stage);
-  reduceMotion.addEventListener('change', () => {
-    if (reduceMotion.matches) artworkStates.forEach(clearArtworkMosaic);
-  });
+  new ResizeObserver(resizeCards).observe(stage);
+  renderCategory(category);
 
   return {
     hide() {
+      if (screen.hidden) return;
       screen.hidden = true;
+      categoryMotion?.cancel();
       carousel.cancel();
-      artworkStates.forEach(clearArtworkMosaic);
+      entity?.dispose();
+      entity = undefined;
     },
-    show() {
+    show(focus, caseId) {
       screen.hidden = false;
-      carousel.repaint();
-      syncSelection();
-      revealSelectedArtwork();
+      if (caseId) {
+        const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
+        if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
+      }
+      entity = mountModeEntity(glow, practiceMode);
+      entity.paint(false);
+      resizeCards();
+      if (focus) stage.focus({ preventScroll: true });
     },
   };
 }

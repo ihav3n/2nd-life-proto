@@ -10,6 +10,7 @@ const DRAG_THRESHOLD = 8;
 
 export function createCardCarousel({
   stage,
+  gestureSurfaces = [stage],
   keyboardTarget = stage,
   getCount,
   paint,
@@ -17,6 +18,8 @@ export function createCardCarousel({
   onMovingChange,
   onInput,
   getTappedIndex,
+  onTap,
+  onSwipeUp,
   getWidth,
   glideDuration = 0,
   wheel = false,
@@ -34,6 +37,7 @@ export function createCardCarousel({
   let glideTarget = null;
   let moving = false;
   let pointerId = null;
+  let pointerSurface;
   let pointerStartX = 0;
   let pointerStartY = 0;
   let pointerStartPhase = 0;
@@ -41,8 +45,9 @@ export function createCardCarousel({
   let pointerLastTime = 0;
   let releaseVelocity = 0;
   let pointerMoved = false;
-  let axisRejected = false;
+  let verticalDrag = false;
   let pointerTapIndex;
+  let pointerTapTarget;
   let wheelAccumulation = 0;
   let wheelLocked = false;
   let wheelTimer = 0;
@@ -156,6 +161,13 @@ export function createCardCarousel({
     animateTo(nextIndex - index, 0, deliberate);
   }
 
+  function moveTo(nextIndex) {
+    if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
+    if (nextIndex === index && Math.abs(phase) < .001) return;
+    onInput?.();
+    animateTo(nextIndex - index, speed);
+  }
+
   function reset(nextIndex = 0) {
     stopMotion();
     endPointer(true, null, true);
@@ -190,30 +202,32 @@ export function createCardCarousel({
     if (pointerId !== null || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (count() < 2) return;
     pointerId = event.pointerId;
+    pointerSurface = event.currentTarget;
     pointerStartX = pointerLastX = event.clientX;
     pointerStartY = event.clientY;
     pointerStartPhase = phase;
     pointerLastTime = performance.now();
     releaseVelocity = speed;
     pointerMoved = false;
-    axisRejected = false;
+    verticalDrag = false;
     pointerTapIndex = getTappedIndex?.(event);
+    pointerTapTarget = event.target;
     stopMotion();
     onInput?.();
     setMoving(true);
-    try { stage.setPointerCapture(event.pointerId); }
+    try { pointerSurface.setPointerCapture(event.pointerId); }
     catch { /* Pointer capture may be unavailable for synthetic events. */ }
   }
 
   function movePointer(event) {
-    if (event.pointerId !== pointerId || pointerId === null || axisRejected) return;
+    if (event.pointerId !== pointerId || pointerId === null || verticalDrag) return;
     const dx = event.clientX - pointerStartX;
     const dy = event.clientY - pointerStartY;
     if (lockAxis && !pointerMoved) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_THRESHOLD) return;
       if (Math.abs(dy) > Math.abs(dx)) {
-        axisRejected = true;
-        endPointer(true);
+        if (onSwipeUp) verticalDrag = true;
+        else endPointer(true);
         return;
       }
     }
@@ -238,8 +252,12 @@ export function createCardCarousel({
     if (pointerId === null) return;
     const endedPointerId = pointerId;
     pointerId = null;
-    if (stage.hasPointerCapture?.(endedPointerId)) {
-      try { stage.releasePointerCapture(endedPointerId); }
+    const surface = pointerSurface;
+    pointerSurface = undefined;
+    const tapTarget = pointerTapTarget;
+    pointerTapTarget = undefined;
+    if (surface.hasPointerCapture?.(endedPointerId)) {
+      try { surface.releasePointerCapture(endedPointerId); }
       catch { /* Capture may already have been released by the browser. */ }
     }
     if (cancelled) {
@@ -248,11 +266,31 @@ export function createCardCarousel({
       return;
     }
 
+    if (verticalDrag) {
+      pointerTapIndex = undefined;
+      const distance = pointerStartY - event.clientY;
+      if (distance >= 48 && distance > Math.abs(event.clientX - pointerStartX) && Math.abs(phase) < .04) {
+        finishAt(index);
+        onSwipeUp(tapTarget);
+      } else {
+        animateTo(0);
+      }
+      return;
+    }
+
     if (!pointerMoved && Number.isInteger(pointerTapIndex) && pointerTapIndex !== index) {
       const target = clamp(index + Math.sign(pointerTapIndex - index), 0, count() - 1);
       pointerTapIndex = undefined;
       if (target !== index) animateTo(target - index);
       else animateTo(0);
+      return;
+    }
+
+    if (!pointerMoved && onTap && event
+      && Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY) <= DRAG_THRESHOLD) {
+      pointerTapIndex = undefined;
+      animateTo(0);
+      onTap(tapTarget);
       return;
     }
 
@@ -296,7 +334,7 @@ export function createCardCarousel({
   }
 
   function handleWheel(event) {
-    if (!wheel || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || Math.abs(event.deltaX) < 1) return;
+    if (count() < 2 || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || Math.abs(event.deltaX) < 1) return;
     wheelAccumulation += event.deltaX;
     if (!wheelLocked && Math.abs(wheelAccumulation) >= 28) {
       const direction = Math.sign(wheelAccumulation);
@@ -312,17 +350,20 @@ export function createCardCarousel({
     }, 180);
   }
 
-  stage.addEventListener('pointerdown', beginPointer);
-  stage.addEventListener('pointermove', movePointer);
-  stage.addEventListener('pointerup', handlePointerEnd);
-  stage.addEventListener('pointercancel', (event) => handlePointerEnd(event, true));
-  stage.addEventListener('lostpointercapture', (event) => handlePointerEnd(event, true));
+  gestureSurfaces.forEach((surface) => {
+    surface.addEventListener('pointerdown', beginPointer);
+    surface.addEventListener('pointermove', movePointer);
+    surface.addEventListener('pointerup', handlePointerEnd);
+    surface.addEventListener('pointercancel', (event) => handlePointerEnd(event, true));
+    surface.addEventListener('lostpointercapture', (event) => handlePointerEnd(event, true));
+    if (wheel) surface.addEventListener('wheel', handleWheel, { passive: false });
+  });
   keyboardTarget?.addEventListener('keydown', handleKeyDown);
-  if (wheel) stage.addEventListener('wheel', handleWheel, { passive: false });
 
   return {
     getIndex: () => index,
     moveBy,
+    moveTo,
     reset,
     cancel,
     repaint: paintCurrent,

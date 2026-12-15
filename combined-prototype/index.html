@@ -12,6 +12,10 @@
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/integration.css" />
     <link rel="stylesheet" href="/home.css" />
+    <link rel="stylesheet" href="/mode-selection.css" />
+    <link rel="stylesheet" href="/sections.css" />
+    <link rel="stylesheet" href="/reflection-chat.css" />
+    <link rel="stylesheet" href="/space-motion.css" />
     <link rel="stylesheet" href="/onboarding.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,31 +33,112 @@
       </footer>
     </section>
 
-    <div class="home-screen" id="home-screen" hidden>
-      <header class="home-header">
-        <h1 class="home-title">Сложные разговоры</h1>
-        <nav class="home-categories" aria-label="Направление кейсов">
-          <button class="home-category is-active" type="button" data-case-category="relationships" aria-pressed="true">Отношения</button>
-          <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Бизнес</button>
-        </nav>
-      </header>
+    <div class="space-shell" id="space-shell" hidden>
+      <div class="mode-device-status" aria-hidden="true">
+        <span>9:41</span>
+        <svg width="85" height="16" viewBox="0 0 85 16" fill="currentColor">
+          <rect x="1" y="10" width="3" height="5" rx="1" /><rect x="6" y="7" width="3" height="8" rx="1" />
+          <rect x="11" y="4" width="3" height="11" rx="1" /><rect x="16" y="1" width="3" height="14" rx="1" />
+          <path d="M29 5.5a13 13 0 0 1 16 0M32 9a8 8 0 0 1 10 0m-7 3.3 2 2 2-2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="56" y="1.5" width="26" height="13" rx="3.5" /><path d="M83 5.5v5c2-.7 2-4.3 0-5Z" />
+        </svg>
+      </div>
 
-      <main class="home-main">
-        <div class="case-carousel" id="case-carousel" role="region" aria-label="Кейсы. Свайпайте, чтобы посмотреть другие" tabindex="0"></div>
-      </main>
-
-      <footer class="home-footer">
-        <div class="home-navigation">
-          <button class="case-nav-button" id="case-previous" type="button" aria-label="Предыдущий кейс">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
-          </button>
-          <div class="case-pagination" id="case-pagination" role="status" aria-live="polite" aria-label="Карточка 1 из 3"></div>
-          <button class="case-nav-button" id="case-next" type="button" aria-label="Следующий кейс">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
+      <main class="mode-selection space-view" id="mode-selection" aria-label="Выбор режима" hidden>
+        <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Смахните в сторону для выбора, вверх для входа">
+          <div class="mode-slides" id="mode-slides"></div>
+          <button class="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
+          <button class="mode-enter" id="mode-enter" type="button" aria-label="Выбрать кейс">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 10 6-6 6 6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <button class="primary-button home-start" id="home-start" type="button">Начать разговор</button>
-      </footer>
+        <span class="sr-only" id="mode-announcement" aria-live="polite"></span>
+      </main>
+
+      <main class="home-screen space-view" id="home-screen" aria-label="Практика" hidden>
+        <div class="practice-glow" id="practice-glow" aria-hidden="true"></div>
+        <nav class="home-categories" aria-label="Категория практики">
+          <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Отношения</button>
+          <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Бизнес</button>
+        </nav>
+        <div class="case-carousel" id="case-carousel" role="region" aria-roledescription="карусель" aria-label="Кейсы. Листайте в стороны" tabindex="0"></div>
+        <span class="sr-only" id="case-pagination" aria-live="polite"></span>
+      </main>
+
+      <main class="profile-screen space-view" id="profile-screen" aria-label="Профиль" hidden>
+        <header class="profile-heading">
+          <h1 id="profile-title" tabindex="-1">Саша</h1>
+          <p id="profile-pronouns">он/его</p>
+        </header>
+        <button class="space-back profile-edit-button" id="profile-edit-button" type="button" aria-label="Редактировать профиль">
+          <svg width="20" height="18" viewBox="0 0 20 18" fill="none" aria-hidden="true"><path d="M3 3h14M3 9h14M3 15h14" stroke="currentColor" stroke-linecap="round"/></svg>
+        </button>
+        <div class="profile-chart" id="profile-chart" aria-hidden="true"></div>
+        <dl class="profile-metrics">
+          <div style="--metric:#f34c9c"><dt>Уверенность</dt><dd>83%</dd></div>
+          <div style="--metric:#ff9290"><dt>Креативность</dt><dd>58%</dd></div>
+          <div style="--metric:#748dff"><dt>EQ</dt><dd>88%</dd></div>
+          <div style="--metric:#ff669e"><dt>Стратегия</dt><dd>71%</dd></div>
+          <div style="--metric:#f9eb64"><dt>Гибкость</dt><dd>69%</dd></div>
+          <div style="--metric:#fc449d"><dt>Аутентичность</dt><dd>89%</dd></div>
+        </dl>
+        <span class="profile-rule" aria-hidden="true"></span>
+        <button class="profile-last" id="profile-last" type="button">
+          <span class="profile-last-caption">Последняя практика</span>
+          <strong id="profile-last-title">Личная переписка</strong>
+          <svg width="23" height="20" viewBox="0 0 23 20" fill="none" aria-hidden="true"><path d="M2 10h17m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </main>
+
+      <main class="profile-editor space-view" id="profile-editor" aria-labelledby="profile-editor-title" hidden>
+        <header class="space-conversation-header">
+          <button class="space-back" id="profile-editor-back" type="button" aria-label="Назад в профиль">
+            <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true"><path d="M18 8H3m5-5L3 8l5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <h1 id="profile-editor-title" tabindex="-1">Данные профиля</h1>
+        </header>
+        <form id="profile-editor-form" class="profile-editor-form">
+          <label for="profile-name-input">Имя</label>
+          <input type="text" name="name" id="profile-name-input" maxlength="48" autocomplete="nickname" enterkeyhint="done" required />
+          <fieldset>
+            <legend>Местоимения</legend>
+            <label><input type="radio" name="pronouns" value="он/его" checked />он/его</label>
+            <label><input type="radio" name="pronouns" value="она/её" />она/её</label>
+            <label><input type="radio" name="pronouns" value="они/их" />они/их</label>
+          </fieldset>
+          <button class="primary-button" type="submit">Сохранить</button>
+        </form>
+      </main>
+
+      <main class="reflection-screen space-view" id="reflection-screen" aria-labelledby="reflection-title" hidden>
+        <div class="reflection-field" aria-hidden="true"><div class="reflection-falloff"></div></div>
+        <header class="space-conversation-header reflection-header" id="reflection-header">
+          <button class="space-back" id="reflection-back" type="button" aria-label="К выбору режима">
+            <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true"><path d="M18 8H3m5-5L3 8l5 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <h1 id="reflection-title" tabindex="-1">Рефлексия</h1>
+        </header>
+        <div class="reflection-transcript" id="reflection-transcript" role="log" aria-label="Сообщения"></div>
+        <div class="reflection-actions" id="reflection-actions">
+          <button type="button" data-reflection-action="vent">Хочу выговориться<span aria-hidden="true">→</span></button>
+          <button type="button" data-reflection-action="practice">Разобрать последнюю практику<span aria-hidden="true">→</span></button>
+        </div>
+        <form class="reflection-composer" id="reflection-composer">
+          <label class="sr-only" for="reflection-input">Сообщение</label>
+          <input id="reflection-input" name="reply" type="text" placeholder="Введите сообщение" autocomplete="off" maxlength="2000" enterkeyhint="send" required />
+          <button id="reflection-send" type="submit" aria-label="Отправить сообщение" disabled>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 14.5v-11M4.5 8 9 3.5 13.5 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </form>
+        <button class="reflection-background" id="reflection-background" type="button" aria-label="Свернуть разговор"></button>
+      </main>
+
+      <nav class="space-tabs" id="space-tabs" aria-label="Разделы">
+        <button type="button" data-space="profile"><span>Профиль</span></button>
+        <button type="button" data-space="practice"><span>Практика</span></button>
+        <button type="button" data-space="reflection"><span>Рефлексия</span></button>
+      </nav>
+      <div class="mode-device-indicator" aria-hidden="true"></div>
     </div>
 
     <div class="call" id="call" data-phase="idle" data-paused="true" hidden>
@@ -63,7 +148,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
         </button>
         <div class="identity">
-          <h1>Мама</h1>
+          <h1 id="call-speaker">Мама</h1>
           <p id="turn-status" role="status" aria-live="polite">Говорит</p>
         </div>
         <button class="icon-button hint-button" id="hint-button" type="button" aria-label="Подсказка">
@@ -110,7 +195,7 @@
       </div>
       <div class="review-actions">
         <button class="primary-button" id="restart-button" type="button">Попробовать ещё раз</button>
-        <button class="text-button" id="back-to-home-button" type="button">К кейсам</button>
+        <button class="text-button" id="back-to-home-button" type="button">К выбору режима</button>
       </div>
     </section>
 
@@ -152,7 +237,7 @@
         <h1 id="pause-title">Разговор на паузе</h1>
         <button class="primary-button" id="resume-button" type="button">Продолжить</button>
         <button class="text-button" id="reset-button" type="button">Начать заново</button>
-        <button class="text-button" id="pause-home-button" type="button">К кейсам</button>
+        <button class="text-button" id="pause-home-button" type="button">К выбору режима</button>
       </div>
     </dialog>
     <noscript>Для прототипа нужен JavaScript. Включите его и обновите страницу.</noscript>

@@ -2,7 +2,7 @@ import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from './card-carousel.js';
 import { clearArtworkMosaic, drawArtworkMosaic, revealArtworkMosaic } from './card-artwork.js';
 import { playPracticeFlight } from './practice-flight.js';
-import { createOnboardingScene } from './onboarding-camera.js';
+import { CAMERA_GLIDE_DURATION, createOnboardingScene } from './onboarding-camera.js';
 import { mountOnboardingSpace } from './onboarding-space.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -201,7 +201,7 @@ export function mountOnboarding({ onPreparePractice, onStartPractice }) {
   carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
-    glideDuration: 1680,
+    glideDuration: CAMERA_GLIDE_DURATION,
     getCount: () => cards.length,
     paint,
     onChange: (index) => {

@@ -1,0 +1,62 @@
+html[data-space-motion] {
+  --space-in-x: 0px;
+  --space-out-x: 0px;
+  --space-in-scale: .965;
+  --space-out-scale: 1.09;
+  --space-travel-duration: 460ms;
+}
+html[data-space-motion~='pullback'] {
+  --space-in-scale: 1.07;
+  --space-out-scale: .94;
+}
+html[data-space-motion~='slide'] {
+  --space-in-x: calc(37px * var(--space-direction));
+  --space-out-x: calc(-30px * var(--space-direction));
+  --space-in-scale: .99;
+  --space-out-scale: .99;
+  --space-travel-duration: 365ms;
+}
+html[data-space-motion] :is(.space-view, .call[data-case]):not([hidden]) { view-transition-name: space-content; }
+html[data-space-motion] .space-tabs:not([hidden]) { view-transition-name: space-tabs; }
+html[data-space-motion] .mode-device-status { view-transition-name: space-status; }
+html[data-space-motion] .mode-device-indicator { view-transition-name: space-indicator; }
+html[data-space-motion~='entity'] :is(
+  .mode-selection:not([hidden]) .mode-slide[aria-hidden='false'] .mode-art,
+  .home-screen:not([hidden]) .practice-glow,
+  .call[data-case]:not([hidden]) .presence
+) { view-transition-name: space-entity; }
+
+html[data-space-motion]::view-transition { pointer-events: none; }
+html[data-space-motion]::view-transition-old(root) { display: none; }
+html[data-space-motion]::view-transition-new(root) { animation: none; }
+::view-transition-group(space-content) { overflow: hidden; animation-duration: var(--space-travel-duration); }
+::view-transition-old(space-content) {
+  animation: space-leave 290ms cubic-bezier(.4, 0, .6, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(space-content) {
+  animation: space-enter var(--space-travel-duration) var(--dialogue-ease) both;
+  mix-blend-mode: normal;
+}
+::view-transition-group(space-entity) {
+  z-index: 2;
+  animation-duration: var(--space-travel-duration);
+  animation-timing-function: var(--dialogue-ease);
+}
+::view-transition-group(space-tabs) { z-index: 3; animation-duration: 300ms; }
+::view-transition-group(space-status), ::view-transition-group(space-indicator) { z-index: 4; animation-duration: 220ms; }
+::view-transition-old(space-tabs):only-child { animation: space-tabs-out 200ms ease both; }
+::view-transition-new(space-tabs):only-child { animation: space-tabs-in 260ms var(--dialogue-ease) both; }
+
+@keyframes space-enter {
+  from { opacity: 0; transform: translateX(var(--space-in-x)) scale(var(--space-in-scale)); }
+  22% { opacity: .52; }
+  69% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes space-leave {
+  30% { opacity: .78; }
+  to { opacity: 0; transform: translateX(var(--space-out-x)) scale(var(--space-out-scale)); }
+}
+@keyframes space-tabs-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes space-tabs-out { to { opacity: 0; transform: translateY(8px); } }

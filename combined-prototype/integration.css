@@ -12,6 +12,7 @@
   opacity: 1;
   transition: none;
 }
+.call[data-case-keyboard] .presence { top: max(64%, 50dvh); }
 .call .utterance { z-index: 1; top: var(--speaker-center, 140px); }
 .call[data-phase="user"] .utterance p { color: #b6b6bd; }
 .call .reply, .call .sent-clip { z-index: 2; }

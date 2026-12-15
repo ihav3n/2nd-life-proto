@@ -213,6 +213,22 @@ h1, h2, p { margin: 0; }
   min-height: 58px;
 }
 .call[data-phase="user"] .call-footer { bottom: calc(var(--keyboard-height) + 16px); }
+.call[data-case] {
+  height: var(--case-viewport-height, 100dvh);
+  min-height: 0;
+}
+.call[data-case][data-phase="user"] .call-footer { bottom: var(--bottom-inset); }
+.call[data-case] .reply-input textarea {
+  max-height: var(--reply-height, none);
+  overflow-y: auto;
+  caret-color: var(--text);
+}
+.call[data-case] .reply-input textarea::placeholder {
+  color: var(--secondary);
+  -webkit-text-fill-color: var(--secondary);
+}
+.call[data-case] .caret { display: none; }
+.hint-note:empty { display: none; }
 .keyboard-dock {
   position: absolute;
   bottom: 0;
