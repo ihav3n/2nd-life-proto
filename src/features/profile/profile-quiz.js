@@ -16,15 +16,6 @@ const resultSummaries = {
 const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
-export function mountProfileInvitation(container, headingId, { empty = false } = {}) {
-  const content = document.getElementById('profile-invitation-template').content.cloneNode(true);
-  const heading = content.querySelector('h1');
-  heading.id = headingId;
-  content.querySelector('.quiz-chart').append(makeProfileChart(empty ? null : undefined));
-  container.append(content);
-  return heading;
-}
-
 export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   const byId = (id) => document.getElementById(id);
   const screen = byId('profile-quiz');
@@ -52,7 +43,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   progress.setAttribute('aria-valuemin', '0');
   progress.setAttribute('aria-valuemax', String(totalSteps));
   byId('quiz-progress-track').append(...segments);
-  const offerTitle = mountProfileInvitation(byId('quiz-offer-card'), 'quiz-offer-title');
+  const offerTitle = byId('quiz-offer-title');
 
   function showPanel(panel) {
     screen.dataset.panel = panel;

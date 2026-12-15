@@ -2,7 +2,6 @@ import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
 import { makeProfileChart } from '../features/profile/profile-chart.js';
-import { mountProfileInvitation } from '../features/profile/profile-quiz.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
@@ -29,7 +28,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const profileLast = byId('profile-last');
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
-  const profileEmptyTitle = mountProfileInvitation(byId('profile-empty-card'), 'profile-empty-title', { empty: true });
+  const profileEmptyTitle = byId('profile-empty-title');
   const profileChart = byId('profile-chart');
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];

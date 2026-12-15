@@ -152,11 +152,19 @@ export function mountDesktopPreview() {
     tuning.syncScene(shell?.dataset.view);
   }
 
+  // The frame can finish loading before React commits the screen tree.
+  const screenReady = new MutationObserver(connectFrameStatus);
   function connectFrameStatus() {
+    screenReady.disconnect();
     syncFrameInsets();
     statusAppearance.disconnect();
     const shell = frame.contentDocument?.getElementById('space-shell');
-    if (shell) statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+    if (shell) {
+      statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+    } else {
+      const root = frame.contentDocument?.getElementById('root');
+      if (root) screenReady.observe(root, { childList: true });
+    }
     syncFrameStatus();
     tuning.inspect();
   }

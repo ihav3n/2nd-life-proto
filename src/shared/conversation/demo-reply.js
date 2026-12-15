@@ -2,7 +2,6 @@ import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
 export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
-  composer.append(document.getElementById('demo-reply-template').content.cloneNode(true));
   const opener = composer.querySelector('.talk-reply');
   const panel = composer.querySelector('.talk-keyboard-panel');
   const keyboard = composer.querySelector('.talk-keyboard');
