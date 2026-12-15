@@ -93,9 +93,13 @@ The angular envelope has exactly one boundary along each ray from the center. Th
 
 ## Commands
 
-- `npm run dev` — run the local Vite preview.
-- `npm run build` — create a production build.
+Apply the root [AGENTS.md](../../AGENTS.md) as well. This editor is an npm workspace. Install dependencies with `npm ci` at the repository root and keep the single root `package-lock.json` up to date.
 
-There is no dedicated test script at present. Vite currently prints a non-blocking warning that the main JavaScript bundle is larger than 500 kB.
+Run these commands at the repository root.
 
-Run all regression tests with `node --test tests/*.test.js`.
+- `npm run dev:editor` starts the editor.
+- `npm test -w @emsi/entity-editor` runs the editor regression tests.
+- `npm run build -w @emsi/entity-editor` produces `tools/entity-editor/dist/`. Vite currently warns about a JavaScript chunk larger than 500 kB.
+- `npm run check:tools` also checks the legacy dialogue.
+
+The prototype uses its own renderer in `../../src/entity/`. Validate changes to presets independently in each renderer before transferring them.
