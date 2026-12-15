@@ -1,6 +1,6 @@
 import { mountHome } from './home.js';
 import { createCardCarousel } from './card-carousel.js';
-import { modeIndex, modes, mountModeSelection, tabTravelWidth } from './mode-selection.js';
+import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
 import { makeProfileChart, profileMetricColor } from './profile-chart.js';
 import { mountProfileInvitation } from './profile-quiz.js';
 import { mountReflectionChat } from './reflection-chat.js';
@@ -42,6 +42,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   let selectedMode = 'practice';
   let lastCase;
   let modeTravel;
+  let portraitPreview;
+  let sectionArtwork;
   let arrival = [];
 
   function focusProfile() {
@@ -90,7 +92,18 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     });
   }
 
+  function clearPortraitPreview() {
+    if (!portraitPreview) return;
+    portraitPreview.removeAttribute('data-mode-preview');
+    portraitPreview.style.removeProperty('--mode-preview');
+    const material = portraitPreview.querySelector('.mode-material');
+    if (material) artworkAnchor('chooser').append(material);
+    portraitPreview = undefined;
+  }
+
   function clearView() {
+    sectionArtwork = undefined;
+    clearPortraitPreview();
     if (view === 'case') closeCase();
     chooser.hide();
     practice.hide();
@@ -270,12 +283,35 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     keyboardTarget: null,
     getCount: () => sectionWheelVisible() ? modes.length : 0,
     getWidth: () => tabTravelWidth(tabs),
-    paint(index, phase) { if (sectionWheelVisible()) paintTabs(index + phase); },
+    paint(index, phase) {
+      if (!sectionWheelVisible()) return;
+      const position = index + phase;
+      paintTabs(position);
+      if (reducedMotion.matches) return;
+      const anchor = artworkAnchor(view);
+      if (!anchor) return;
+      const distance = Math.abs(position - modeIndex(selectedMode));
+      if (distance === 0) {
+        if (sectionArtwork === anchor && view !== 'profile') {
+          paintModeArtwork(placeArtwork, anchor, position);
+        }
+        sectionArtwork = undefined;
+        clearPortraitPreview();
+        return;
+      }
+      sectionArtwork = anchor;
+      if (view === 'profile') {
+        portraitPreview = anchor;
+        anchor.setAttribute('data-mode-preview', '');
+        anchor.style.setProperty('--mode-preview', String(Math.min(1, distance * 2.8)));
+      }
+      paintModeArtwork(placeArtwork, anchor, position);
+    },
     onMovingChange(moving) {
       tabs.classList.toggle('is-turning', moving);
-      if (moving || !sectionWheelVisible()) return;
-      const destination = modes[sectionWheel.getIndex()].id;
-      if (destination !== selectedMode) show(destination);
+    },
+    onSettle(index, changed) {
+      if (changed && sectionWheelVisible()) show(modes[index].id);
     },
     onTap(target) {
       const button = target.closest('[data-space]');
@@ -283,7 +319,8 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: 550,
+    glideDuration: 480,
+    commitDistance: .26,
     multiStep: true,
   });
 

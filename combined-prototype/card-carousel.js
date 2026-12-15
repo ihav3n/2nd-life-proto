@@ -15,6 +15,7 @@ export function createCardCarousel({
   getCount,
   paint,
   onChange,
+  onSettle,
   onMovingChange,
   onInput,
   getTappedIndex,
@@ -26,6 +27,7 @@ export function createCardCarousel({
   wheel = false,
   lockAxis = false,
   multiStep = false,
+  commitDistance,
 }) {
   if (!stage || typeof getCount !== 'function' || typeof paint !== 'function') {
     throw new TypeError('createCardCarousel requires stage, getCount, and paint.');
@@ -81,6 +83,7 @@ export function createCardCarousel({
     if (changed) onChange?.(index);
     paintCurrent();
     setMoving(false);
+    onSettle?.(nextIndex, changed);
   }
 
   function glideTo(targetIndex, target, initialSpeed, travelDuration) {
@@ -308,9 +311,16 @@ export function createCardCarousel({
     }
     pointerTapIndex = undefined;
     const clampedVelocity = clamp(releaseVelocity, -2.5, 2.5);
-    const projected = reducedMotion.matches
-      ? pointerStartPhase - (endX - pointerStartX) / gestureWidth
-      : phase + clampedVelocity * 0.16;
+    const releasePosition = pointerStartPhase - (endX - pointerStartX) / gestureWidth;
+    if (commitDistance !== undefined) {
+      // A reverse gesture settles from its final position, even if the last movement was fast.
+      const distance = Math.abs(releasePosition);
+      const direction = distance >= commitDistance ? Math.sign(releasePosition) : 0;
+      const target = direction && multiStep ? Math.round(releasePosition) || direction : direction;
+      animateTo(target, 0, false, duration);
+      return;
+    }
+    const projected = reducedMotion.matches ? releasePosition : phase + clampedVelocity * 0.16;
     let direction = 0;
     const draggedFraction = Math.abs(endX - pointerStartX) / gestureWidth;
     if (draggedFraction > 0.22 || Math.abs(clampedVelocity) > 0.62) {

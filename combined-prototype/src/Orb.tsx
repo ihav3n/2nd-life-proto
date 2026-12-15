@@ -44,6 +44,8 @@ export interface OrbProps {
   className?: string;
   /** Two to four stops. Two read as a material, four as iridescent. */
   colors?: string[];
+  /** Four OkLab stops controlled by a live carousel pose. */
+  paletteLab?: Float32Array;
   /** Lightness contrast around the midpoint. */
   contrast?: number;
   /** Seconds for one full, seamless loop. */
@@ -381,8 +383,12 @@ const cssToOklab = (input: string): [number, number, number] => {
   ctx.fillRect(0, 0, 1, 1);
   const [r8, g8, b8] = ctx.getImageData(0, 0, 1, 1).data;
 
+  return rgbToOklab([r8, g8, b8]);
+};
+
+export const rgbToOklab = (channels: number[]): [number, number, number] => {
   // biome-ignore-start lint/style/useNumericSeparators: published colour-space constants, kept digit-for-digit against the reference
-  const [r, g, b] = [r8, g8, b8].map((channel) => {
+  const [r, g, b] = channels.map((channel) => {
     const u = channel / RGB_MAX;
     return u <= SRGB_KNEE ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4;
   });
@@ -415,7 +421,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -435,6 +441,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
   rotationRef.current = rotation;
   const lightingRef = useRef(lighting);
   lightingRef.current = lighting;
+  const paletteLabRef = useRef(paletteLab);
+  paletteLabRef.current = paletteLab;
   const clockRef = useRef(clock);
   clockRef.current = clock;
 
@@ -511,11 +519,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
 
     const colorTransition = createColorTransition();
     let uploadedColors: string[] | null = null;
+    const noColorMotion = new Float32Array(4);
 
     const pushConfig = () => {
       const c = config.current;
       const stops = c.colors.slice(0, MAX_STOPS);
-      if (uploadedColors !== c.colors) {
+      if (!paletteLabRef.current && uploadedColors !== c.colors) {
         uploadedColors = c.colors;
         const palette = Array.from({ length: MAX_STOPS }, (_, i) => {
           const [l, a, b] = cssToOklab(stops[Math.min(i, stops.length - 1)]);
@@ -531,7 +540,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         colorTransition.setTarget(palette, clockRef.current?.() ?? performance.now(), transitionRef.current,
           window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
-      gl.uniform1f(u.count, Math.max(2, Math.min(stops.length, MAX_STOPS)));
+      gl.uniform1f(u.count, paletteLabRef.current ? MAX_STOPS : Math.max(2, Math.min(stops.length, MAX_STOPS)));
       // The prop reads as blob size, so invert it into cell frequency.
       gl.uniform1f(u.scaleN, 1.45 / Math.max(c.blobScale, 0.05));
       gl.uniform1f(u.flow, c.flow);
@@ -575,11 +584,16 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       lens.begin(lightingRef.current, renderWidth, renderHeight);
       pushReactions(time, reduce.matches);
       pushRotation(time, rotationRef.current, reduce.matches || config.current.paused, viewRef.current);
-      if (reduce.matches) colorTransition.finish();
-      const frame = colorTransition.sample(time);
-      const lab = frame.palette.flatMap(([l, c, h]: number[]) => [l, c * Math.cos(h), c * Math.sin(h)]);
-      gl.uniform3fv(u.lab, new Float32Array(lab));
-      gl.uniform4fv(u.colorMotion, frame.motion);
+      if (paletteLabRef.current) {
+        gl.uniform3fv(u.lab, paletteLabRef.current);
+        gl.uniform4fv(u.colorMotion, noColorMotion);
+      } else {
+        if (reduce.matches) colorTransition.finish();
+        const frame = colorTransition.sample(time);
+        const lab = frame.palette.flatMap(([l, c, h]: number[]) => [l, c * Math.cos(h), c * Math.sin(h)]);
+        gl.uniform3fv(u.lab, new Float32Array(lab));
+        gl.uniform4fv(u.colorMotion, frame.motion);
+      }
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

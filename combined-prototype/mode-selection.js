@@ -20,6 +20,13 @@ export const tabGlideDuration = 480;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const chooserGlideDuration = 480;
 
+export function paintModeArtwork(placeArtwork, anchor, position) {
+  const offset = clamp(position, 0, modes.length - 1);
+  const from = Math.floor(offset);
+  const to = Math.ceil(offset);
+  placeArtwork(anchor, modes[from], { to: modes[to], progress: offset - from });
+}
+
 function makeSlide(mode) {
   const slide = document.createElement('article');
   slide.className = 'mode-slide';
@@ -54,8 +61,7 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
   function paint(index, phase) {
     if (screen.hidden) return;
     const position = reducedMotion.matches ? index : index + phase;
-    const nearest = clamp(Math.round(position), 0, modes.length - 1);
-    placeArtwork(art, modes[nearest]);
+    paintModeArtwork(placeArtwork, art, position);
     slides.forEach(({ slide }, item) => {
       const offset = item - position;
       slide.style.setProperty('--copy-opacity', String(Math.max(0, 1 - Math.abs(offset) * 2.15)));
@@ -80,6 +86,12 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
     if (!moving) onOpen(slides[selected].id);
   }
 
+  function selectMode(id) {
+    const index = modeIndex(id);
+    if (index === selected && id !== 'practice' && !moving) open();
+    else carousel.moveTo(index, tabGlideDuration);
+  }
+
   const carousel = createCardCarousel({
     stage,
     gestureSurfaces: [stage, tabs],
@@ -90,6 +102,9 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
     glideDuration: chooserGlideDuration,
     paint,
     onChange: select,
+    onSettle(index, changed) {
+      if (changed && index !== modeIndex('practice') && !screen.hidden) open();
+    },
     onMovingChange(value) {
       moving = value;
       stage.classList.toggle('is-dragging', value);
@@ -105,20 +120,21 @@ export function mountModeSelection({ onOpen, onSelection, paintTabs, tabs, place
     },
     onTap(target) {
       const tab = target.closest('[data-space]');
-      if (tab) carousel.moveTo(modeIndex(tab.dataset.space), tabGlideDuration);
-      if (openTarget.contains(target) || enter.contains(target)) open();
+      if (tab) selectMode(tab.dataset.space);
+      else if (openTarget.contains(target) || enter.contains(target)) open();
     },
     onSwipeUp(target) {
       if (!tabs.contains(target)) open();
     },
     wheel: true,
     lockAxis: true,
+    commitDistance: .26,
   });
 
   openTarget.addEventListener('click', (event) => { if (event.detail === 0) open(); });
   enter.addEventListener('click', (event) => { if (event.detail === 0) open(); });
   return {
-    selectMode(id) { carousel.moveTo(modeIndex(id), tabGlideDuration); },
+    selectMode,
     show(id, focus) {
       screen.hidden = false;
       carousel.reset(modeIndex(id));

@@ -43,35 +43,19 @@
 .mode-portrait-bridge svg { width: 100%; overflow: visible; }
 .profile-chart > svg { transform-origin: center; }
 
-@property --orb-color-1 { syntax: '<color>'; initial-value: #be0d80; inherits: true; }
-@property --orb-color-2 { syntax: '<color>'; initial-value: #f02f9e; inherits: true; }
-@property --orb-color-3 { syntax: '<color>'; initial-value: #ffdb32; inherits: true; }
-@property --orb-color-4 { syntax: '<color>'; initial-value: #483087; inherits: true; }
-
 .mode-material {
   position: absolute;
   inset: 0;
   display: block;
   pointer-events: none;
   transform-origin: center;
-  --orb-shape: rotate(-16deg) scale(1.07, .96);
-  --orb-outline: 53% 47% 44% 56% / 41% 37% 63% 59%;
-  transition: --orb-color-1 460ms ease, --orb-color-2 460ms ease,
-    --orb-color-3 460ms ease, --orb-color-4 460ms ease;
-}
-.mode-material[data-mode='profile'] {
-  --orb-shape: rotate(-32deg) scale(.90, .82);
-  --orb-outline: 49% 51% 66% 34% / 61% 64% 36% 39%;
-}
-.mode-material[data-mode='reflection'] {
-  --orb-shape: rotate(12deg) scale(.94, 1.13);
-  --orb-outline: 43% 57% 47% 53% / 61% 45% 55% 39%;
+  opacity: var(--mode-preview, 1);
 }
 .mode-material canvas, .mode-material::before {
   display: block;
   transform: var(--orb-shape);
-  transition: transform 460ms var(--dialogue-ease), border-radius 460ms var(--dialogue-ease);
 }
+[data-mode-preview] > svg { opacity: calc(1 - var(--mode-preview)); }
 .mode-material:not(:has(canvas))::before {
   content: '';
   position: absolute;
