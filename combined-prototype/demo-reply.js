@@ -1,4 +1,5 @@
 import { playTypedLine } from './typing.js';
+import { fadeAway, fadeIn } from './visual-fade.js';
 
 export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
   composer.append(document.getElementById('demo-reply-template').content.cloneNode(true));
@@ -7,16 +8,20 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   const keyboard = composer.querySelector('.talk-keyboard');
   const send = composer.querySelector('.talk-send');
   const line = draft.querySelector('.talk-line');
+  const tabs = screen.closest('.space-shell').querySelector('.space-tabs');
   let answer = '';
   let cancelTyping;
 
   function open() {
     if (!panel.hidden) return;
     const before = snapshot();
+    fadeAway(opener, screen);
     screen.setAttribute('data-composing', '');
+    tabs.inert = true;
     opener.hidden = true;
     panel.hidden = false;
     draft.hidden = false;
+    fadeIn(panel, 225);
     keyboard.focus({ preventScroll: true });
     onLayout('open', before);
   }
@@ -24,6 +29,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   function close(restoreFocus = false, notify = true) {
     if (panel.hidden) return;
     const before = snapshot();
+    fadeAway(panel, screen);
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';
@@ -35,6 +41,8 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     panel.hidden = true;
     opener.hidden = false;
     screen.removeAttribute('data-composing');
+    tabs.inert = false;
+    fadeIn(opener);
     if (restoreFocus) opener.focus({ preventScroll: true });
     if (notify) onLayout('close', before);
     return before;

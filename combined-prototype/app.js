@@ -20,7 +20,7 @@ const elements = {
   utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
   reviewButton: $('review-button'), review: $('review'),
   hint: $('hint-dialog'), hintButton: $('hint-button'),
-  pause: $('pause-dialog'), conversation: $('conversation'),
+  pause: $('pause-dialog'), conversation: $('conversation'), archive: $('practice-history'),
 };
 
 let index = 0;
@@ -185,6 +185,7 @@ function sendPracticeReply(draft, before) {
     spaces.recordCase(dialogue);
   }
   history.push({ speaker: 'user', text: draft });
+  practiceStage.remember(lastPracticeReply, makeTalkMessage(dialogue.speaker, elements.mother.textContent));
   lastPracticeReply = makeTalkMessage('Вы', draft);
   phase = 'responding';
   render();
@@ -375,7 +376,6 @@ function closeConversation() {
   paused = true;
   phase = 'idle';
   practiceReply.close();
-  practiceStage.present(null, null, { animate: false });
   if (elements.pause.open) elements.pause.close();
   if (elements.hint.open) elements.hint.close();
   frozenSceneAnimations = [];
@@ -407,9 +407,11 @@ function restart() {
   dialogueSession += 1;
   history = [];
   lastPracticeReply = undefined;
+  elements.archive.replaceChildren();
+  practiceStage.present(null, null, { animate: false });
   elements.speaker.textContent = dialogue.label;
   elements.partner.textContent = dialogue.speaker;
-  elements.conversation.setAttribute('aria-label', dialogue.label);
+  elements.conversation.setAttribute('aria-label', `История разговора. ${dialogue.label}`);
   beginTurn();
   requestAnimationFrame(layoutConversation);
 }
@@ -421,6 +423,7 @@ function openCatalogCase(item, focus) {
     label: title,
     turns: [
       { line: item.opening, reply: item.reply },
+      ...item.followUps,
       { line: item.closing, reply: null },
     ],
     review: { title, paragraphs: [item.description], takeaway: item.takeaway },

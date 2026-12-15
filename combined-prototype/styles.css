@@ -56,6 +56,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: rgb(255 255 255 / 12%); t
 button:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 button:disabled { cursor: default; }
 [hidden] { display: none !important; }
+@supports (transition-behavior: allow-discrete) {
+  :is(.space-view, .space-tabs, .hint-button)[hidden] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 190ms ease-out, display 190ms allow-discrete;
+  }
+}
 h1, h2 { font-family: var(--heading-font); font-weight: 400; }
 h1, h2, p { margin: 0; }
 ::selection { background: #e5e5e5; color: #000; }

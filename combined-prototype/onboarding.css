@@ -123,7 +123,14 @@
   font: 400 11px/1.2 var(--speaker-font);
   letter-spacing: .07em;
 }
-.onboarding:not([data-view='focus']) :is(.onboarding-skip, .onboarding-position) { visibility: hidden; }
+.onboarding :is(.onboarding-skip, .onboarding-position) {
+  transition: opacity 190ms ease-out, visibility 0s;
+}
+.onboarding:not([data-view='focus']) :is(.onboarding-skip, .onboarding-position) {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 190ms;
+}
 @media (max-height: 680px) {
   .onboarding, .profile-quiz { --intro-card-height: calc(100% - 44px); }
   .onboarding-card { gap: 22px; padding: 18px; }
@@ -137,7 +144,11 @@
   pointer-events: none;
 }
 .onboarding[data-view='quiz'] .onboarding-stage { opacity: 0; }
-.onboarding[data-view='quiz'] .onboarding-footer { visibility: hidden; }
+.onboarding[data-view='quiz'] .onboarding-footer {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 190ms ease-out, visibility 0s 190ms;
+}
 .onboarding[data-view='quiz-travel'] .onboarding-footer {
   opacity: var(--onboarding-footer-opacity, 1);
 }

@@ -1,6 +1,7 @@
 import { createCardCarousel, wrapCarouselOffset } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
+import { fadeAway } from './visual-fade.js';
 
 function makeCard(item, start, introLimited) {
   const locked = introLimited && item.id !== INTRO_CASE_ID;
@@ -117,6 +118,7 @@ export function mountHome({ onStartCase }) {
   });
 
   function renderCategory(next, index = 0, direction = 0) {
+    if (direction) fadeAway(stage, screen, 235);
     categoryMotion?.cancel();
     category = next;
     activeIndex = index;
@@ -128,7 +130,7 @@ export function mountHome({ onStartCase }) {
     syncSelection();
     if (direction && !reducedMotion.matches) {
       categoryMotion = stage.animate([
-        { opacity: .65, transform: `translateX(${direction * 8}px)` },
+        { opacity: 0, transform: `translateX(${direction * 8}px)` },
         { opacity: 1, transform: 'none' },
       ], { duration: 420, easing: getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim() });
     }

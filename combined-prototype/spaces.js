@@ -125,6 +125,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     scene.show(destination, background);
     resizeProfileEditor();
     tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
+    tabs.inert = tabs.hidden;
     artwork.setDialogue(destination === 'case' || destination === 'review');
 
     if (destination === 'case') {

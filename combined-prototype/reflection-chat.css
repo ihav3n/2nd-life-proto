@@ -86,6 +86,5 @@
 }
 
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
-.reflection-transcript:focus-visible { outline-offset: -2px; }
 .reflection-greeting-question { margin-top: 8px; }
 .reflection-footer { min-height: 44px; }

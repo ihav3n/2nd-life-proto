@@ -112,7 +112,7 @@
 
 @media (max-height: 680px) {
   .home-screen {
-    padding-block-end: calc(var(--space-tab-bottom) + 48px);
+    padding-block-end: calc(var(--space-tab-bottom) + 56px);
   }
   .case-card-content { gap: 12px; }
   .case-copy p { margin-top: 7px; }

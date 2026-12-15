@@ -217,8 +217,9 @@
           </button>
         </header>
         <div id="presence" class="presence" aria-hidden="true"></div>
-        <div class="conversation talk-scroll" id="conversation" aria-label="Разговор">
+        <div class="conversation talk-scroll" id="conversation" tabindex="0" role="region" aria-label="История разговора">
           <div class="talk-exchange">
+            <div class="talk-archive" id="practice-history" aria-label="Предыдущие сообщения"></div>
             <div class="talk-live">
               <div class="talk-message utterance" id="utterance">
                 <h2 class="talk-author" id="practice-partner">Собеседник</h2>
