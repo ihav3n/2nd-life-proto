@@ -63,8 +63,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function revealView(destination, options = {}) {
     const { anchor, ...motion } = options;
     const selectors = {
-      chooser: ['.mode-slide[aria-hidden="false"] .mode-copy', '.space-tabs'],
-      practice: ['.catalog-header', '.case-carousel'],
+      chooser: ['.mode-copy', '.space-tabs'],
+      practice: ['.mode-copy', '.case-carousel'],
       profile: ['.profile-heading', '.profile-chart', '.profile-empty, .profile-metrics', '.profile-last'],
       'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
       reflection: ['.reflection-transcript', '.reflection-footer'],
@@ -399,6 +399,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const sectionWheel = createCardCarousel({
     stage: tabs,
     gestureSurfaces: [tabs, reflectionScreen],
+    nativeTapSelector: '#space-tabs button',
     keyboardTarget: null,
     getCount: () => sectionWheelVisible() ? modes.length : 0,
     getWidth: (surface) => surface === reflectionScreen ? Math.max(220, reflectionScreen.clientWidth * .72) : tabTravelWidth(tabs),
@@ -437,10 +438,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     onSettle(index, changed) {
       if (changed && sectionWheelVisible()) show(modes[index].id);
     },
-    onTap(target) {
-      const button = target.closest('[data-space]');
-      if (button) activateTab(button.dataset.space);
-    },
     wheel: true,
     lockAxis: true,
     glideDuration: 560,
@@ -448,9 +445,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     multiStep: true,
   });
 
-  tabButtons.forEach((button) => button.addEventListener('click', (event) => {
-    if (event.detail === 0) activateTab(button.dataset.space);
-  }));
+  tabButtons.forEach((button) => button.addEventListener('click', () => activateTab(button.dataset.space)));
   tabs.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const step = event.key === 'ArrowRight' ? 1 : -1;

@@ -100,7 +100,7 @@
       </section>
       <section class="mode-selection space-view" id="mode-selection" data-scene-panel="chooser" aria-label="Выбор режима" hidden>
         <div class="practice-scroll" id="practice-scroll" tabindex="0" aria-label="Практика и каталог кейсов">
-        <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Листайте режимы в стороны, прокрутите вниз к кейсам">
+        <div class="mode-stage" id="mode-stage" role="region" aria-roledescription="карусель" aria-label="Выбор режима. Свайпните вверх, чтобы выбрать кейс">
           <div class="mode-slides" id="mode-slides"></div>
           <button class="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
           <button class="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>Продолжить знакомство</button>
@@ -108,17 +108,20 @@
         <span class="sr-only" id="mode-announcement" aria-live="polite"></span>
         <section class="home-screen" id="home-screen" aria-label="Каталог практики">
         <div class="practice-glow" id="practice-glow" aria-hidden="true"></div>
-        <header class="catalog-header">
-          <h1>Практика</h1>
-          <nav class="home-categories" aria-label="Категория практики">
-            <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Личная</button>
-            <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Деловая</button>
-          </nav>
-        </header>
         <div class="case-carousel" id="case-carousel" role="region" aria-roledescription="карусель" aria-label="Кейсы. Листайте в стороны" tabindex="0"></div>
         <span class="sr-only" id="case-pagination" aria-live="polite"></span>
       </section>
         </div>
+        <header class="mode-copy" id="practice-heading">
+          <h1>Практика</h1>
+          <div class="mode-copy-options">
+            <p id="practice-hint">Свайпните для выбора кейса</p>
+            <nav class="home-categories" id="practice-categories" aria-label="Категория практики" inert>
+              <button class="home-category" type="button" data-case-category="relationships" aria-pressed="true">Личная</button>
+              <button class="home-category" type="button" data-case-category="business" aria-pressed="false">Деловая</button>
+            </nav>
+          </div>
+        </header>
       </section>
 
       <section class="profile-screen space-view" id="profile-screen" data-scene-panel="profile" aria-label="Профиль" hidden>

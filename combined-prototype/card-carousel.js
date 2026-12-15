@@ -24,6 +24,7 @@ export function createCardCarousel({
   onMovingChange,
   onInput,
   canStartPointer,
+  nativeTapSelector,
   getTappedIndex,
   onTap,
   onSwipeUp,
@@ -59,6 +60,7 @@ export function createCardCarousel({
   let verticalDrag = false;
   let pointerTapIndex;
   let pointerTapTarget;
+  let nativeTap = false;
   let wheelAccumulation = 0;
   let wheelLocked = false;
   let wheelTimer = 0;
@@ -228,10 +230,15 @@ export function createCardCarousel({
     verticalDrag = false;
     pointerTapIndex = getTappedIndex?.(event);
     pointerTapTarget = event.target;
+    nativeTap = Boolean(nativeTapSelector && event.target.closest(nativeTapSelector));
     stopMotion();
     onInput?.();
     setMoving(true);
-    try { pointerSurface.setPointerCapture(event.pointerId); }
+    if (!nativeTap) capturePointer(event.pointerId);
+  }
+
+  function capturePointer(id) {
+    try { pointerSurface.setPointerCapture(id); }
     catch { /* Pointer capture may be unavailable for synthetic events. */ }
   }
 
@@ -248,6 +255,7 @@ export function createCardCarousel({
       }
     }
     if (Math.abs(dx) <= DRAG_THRESHOLD && !pointerMoved) return;
+    if (!pointerMoved && nativeTap) capturePointer(event.pointerId);
     pointerMoved = true;
     event.preventDefault?.();
     const now = performance.now();
@@ -276,6 +284,8 @@ export function createCardCarousel({
     pointerSurface = undefined;
     const tapTarget = pointerTapTarget;
     pointerTapTarget = undefined;
+    const useNativeTap = nativeTap;
+    nativeTap = false;
     if (surface.hasPointerCapture?.(endedPointerId)) {
       try { surface.releasePointerCapture(endedPointerId); }
       catch { /* Capture may already have been released by the browser. */ }
@@ -295,6 +305,12 @@ export function createCardCarousel({
       } else {
         animateTo(0, 0, false, duration);
       }
+      return;
+    }
+
+    if (!pointerMoved && useNativeTap) {
+      pointerTapIndex = undefined;
+      animateTo(0, 0, false, duration);
       return;
     }
 
@@ -380,9 +396,18 @@ export function createCardCarousel({
     surface.addEventListener('pointermove', movePointer);
     surface.addEventListener('pointerup', handlePointerEnd);
     surface.addEventListener('pointercancel', (event) => handlePointerEnd(event, true));
-    surface.addEventListener('lostpointercapture', (event) => handlePointerEnd(event, true));
+    surface.addEventListener('lostpointercapture', (event) => {
+      if (event.target === surface) handlePointerEnd(event, true);
+    });
     if (wheel) surface.addEventListener('wheel', handleWheel, { passive: false });
   });
+  if (nativeTapSelector) {
+    const cancelOutside = (event) => {
+      if (nativeTap && pointerSurface && !pointerSurface.contains(event.target)) handlePointerEnd(event, true);
+    };
+    document.addEventListener('pointerup', cancelOutside);
+    document.addEventListener('pointercancel', cancelOutside);
+  }
   keyboardTarget?.addEventListener('keydown', handleKeyDown);
 
   return {

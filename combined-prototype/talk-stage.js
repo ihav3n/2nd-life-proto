@@ -27,6 +27,11 @@ export function mountTalkStage(screen, transcript) {
   function align(pin = true) {
     const latest = focus ?? previous;
     if (!latest || transcript.hidden || screen.hidden) return;
+    if (screen.hasAttribute('data-composing')) {
+      transcript.scrollTop = 0;
+      showArchive();
+      return;
+    }
     const halfHeight = latest.offsetHeight / 2;
     const end = transcript.offsetTop + transcript.clientHeight;
     const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;

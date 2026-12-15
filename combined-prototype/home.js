@@ -34,7 +34,7 @@ export function mountHome({ onStartCase }) {
   const screen = document.getElementById('home-screen');
   const stage = document.getElementById('case-carousel');
   const pagination = document.getElementById('case-pagination');
-  const categoryButtons = [...screen.querySelectorAll('[data-case-category]')];
+  const categoryButtons = [...document.querySelectorAll('#practice-categories [data-case-category]')];
   let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
