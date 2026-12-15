@@ -119,6 +119,11 @@
   pointer-events: auto;
   touch-action: pan-y;
 }
+.case-card[data-locked] .case-start {
+  background: #28282b;
+  color: #ececf0;
+}
+.case-card[data-locked] .case-start:focus-visible { outline-color: #fff; }
 .case-start:focus-visible { outline-offset: -4px; outline-color: #222; }
 
 @media (max-height: 680px) {

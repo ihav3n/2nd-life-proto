@@ -1,7 +1,9 @@
+export const INTRO_CASE_ID = 'private-messages';
+
 export const CASE_CATEGORIES = [
   {
     id: 'relationships', label: 'Отношения', cases: [
-      { id: 'private-messages', title: 'Личная\nпереписка', motif: 'eye', speaker: 'Партнёр',
+      { id: INTRO_CASE_ID, title: 'Личная\nпереписка', motif: 'eye', speaker: 'Партнёр',
         description: 'Партнёр снова переслал ваше голосовое сестре. Вы уже просили этого не делать.',
         opening: 'Я только сестре переслал твоё голосовое. Она же никому не расскажет.',
         reply: 'Я записал это для тебя. Пожалуйста, удали голосовое из переписки с сестрой и в следующий раз сначала спроси меня.',

@@ -2,6 +2,8 @@ import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '
 import { createTypingCadence } from './typing.js';
 import { mountSpaces } from './spaces.js';
 import { mountOnboarding } from './onboarding.js';
+import { loadOnboardingProgress, saveOnboardingProgress } from './onboarding-data.js';
+import { INTRO_CASE_ID } from './home-data.js';
 import { loadPortrait, savePortrait } from './profile-quiz-data.js';
 import { mountProfileQuiz } from './profile-quiz.js';
 import { revealSpaceElements } from './mode-flight.js';
@@ -38,6 +40,16 @@ let hintClosing = false;
 let hintOpenFrame = null;
 let dialogue = scenario;
 let quizReturn = 'chooser';
+let quizFromOnboarding = false;
+const savedPortrait = loadPortrait();
+let onboardingProgress = loadOnboardingProgress() ?? (savedPortrait ? { status: 'complete', step: 0 } : null);
+
+function updateOnboardingProgress(status, step = onboardingProgress?.step ?? 0) {
+  onboardingProgress = { status, step };
+  saveOnboardingProgress(onboardingProgress);
+  spaces.setIntroLimited(status === 'skipped');
+}
+
 
 function clearClock() {
   clearTimeout(clock);
@@ -215,6 +227,9 @@ function streamLine(text, complete) {
     const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
     schedule(() => {
       phase = complete ? 'complete' : 'user';
+      if (complete && dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped') {
+        updateOnboardingProgress('complete');
+      }
       render();
     }, readingPause);
   };
@@ -565,6 +580,7 @@ function openCatalogCase(item, focus) {
 
 async function startQuiz(returnTo = 'chooser', fromCards = false) {
   quizReturn = returnTo;
+  quizFromOnboarding = fromCards;
   spaces.hide();
   quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
   await onboardingController.turnToOffer(fromCards);
@@ -608,10 +624,16 @@ document.fonts.addEventListener('loadingdone', layoutConversation);
 const spaces = mountSpaces({
   casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
   onStartQuiz: () => startQuiz('profile'),
+  onResumeIntro() {
+    spaces.hide();
+    onboardingController.show(onboardingProgress?.step);
+    $('onboarding-next').focus({ preventScroll: true });
+  },
 });
 const quiz = mountProfileQuiz({
   onReturnToCards: () => onboardingController.returnFromOffer(),
   onFinish(portrait, panel) {
+    if (quizFromOnboarding) updateOnboardingProgress('complete');
     if (portrait) {
       savePortrait(portrait);
       spaces.setPortrait(portrait);
@@ -625,8 +647,16 @@ const quiz = mountProfileQuiz({
     else $('mode-open').focus({ preventScroll: true });
   },
 });
-spaces.setPortrait(loadPortrait());
-const onboardingController = mountOnboarding({ onComplete: () => startQuiz('chooser', true) });
+spaces.setPortrait(savedPortrait);
+spaces.setIntroLimited(onboardingProgress?.status === 'skipped');
+const onboardingController = mountOnboarding({
+  onComplete: () => startQuiz('chooser', true),
+  onSkip(step) {
+    updateOnboardingProgress('skipped', step);
+    onboardingController.hide();
+    spaces.show();
+  },
+});
 if (homePreview) {
   onboardingController.hide();
   elements.onboarding.hidden = true;
@@ -638,6 +668,8 @@ if (homePreview) {
   startQuiz();
 } else if (preview === 'first-practice') {
   restart();
+} else if (onboardingProgress) {
+  spaces.show(undefined, { focus: false });
 } else {
   onboardingController.show();
 }

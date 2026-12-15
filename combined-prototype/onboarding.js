@@ -5,11 +5,12 @@ import { makeCaseMotif } from './case-motifs.js';
 const turnDuration = 440;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export function mountOnboarding({ onComplete }) {
+export function mountOnboarding({ onComplete, onSkip }) {
   const screen = document.getElementById('onboarding');
   const stage = screen.querySelector('.onboarding-stage');
   const track = document.getElementById('onboarding-track');
   const nextButton = document.getElementById('onboarding-next');
+  const skipButton = document.getElementById('onboarding-skip');
   const quizScreen = document.getElementById('profile-quiz');
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
@@ -108,6 +109,9 @@ export function mountOnboarding({ onComplete }) {
     if (carousel.getIndex() < cards.length - 1) carousel.moveBy(1, { deliberate: true });
     else onComplete();
   });
+  skipButton.addEventListener('click', () => {
+    if (!screen.hidden && !stage.inert) onSkip(carousel.getIndex());
+  });
   new ResizeObserver(measure).observe(track);
 
   function slideOffer(to) {
@@ -144,6 +148,7 @@ export function mountOnboarding({ onComplete }) {
       screen.dataset.view = fromCards ? 'quiz-travel' : 'quiz';
       stage.inert = true;
       nextButton.inert = true;
+      skipButton.inert = true;
       measure();
       carousel.cancel();
       if (fromCards) await slideOffer(1);
@@ -157,6 +162,7 @@ export function mountOnboarding({ onComplete }) {
       screen.dataset.view = 'focus';
       stage.inert = false;
       nextButton.inert = false;
+      skipButton.inert = false;
       resetOfferStyles();
       nextButton.focus({ preventScroll: true });
     },
@@ -165,15 +171,16 @@ export function mountOnboarding({ onComplete }) {
       offerProgress = 0;
       stage.inert = false;
       nextButton.inert = false;
+      skipButton.inert = false;
       carousel.cancel();
     },
-    show() {
+    show(step = 0) {
       screen.dataset.view = 'focus';
       screen.hidden = false;
       offerProgress = 0;
       measure();
-      carousel.reset(0);
-      select(0);
+      carousel.reset(step);
+      select(step);
     },
   };
 }

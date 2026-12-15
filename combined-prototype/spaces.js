@@ -14,9 +14,10 @@ const profileHeatMode = {
 
 const byId = (id) => document.getElementById(id);
 
-export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
+export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
   const shell = byId('space-shell');
   const profile = byId('profile-screen');
+  const resumeIntro = byId('mode-resume-intro');
   const practiceScreen = byId('home-screen');
   const reflectionScreen = byId('reflection-screen');
   const profileEditor = byId('profile-editor');
@@ -249,6 +250,7 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
   });
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
+  resumeIntro.addEventListener('click', onResumeIntro);
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
   viewport?.addEventListener('resize', resizeProfileEditor);
   profileNameInput.addEventListener('focus', resizeProfileEditor);
@@ -341,6 +343,10 @@ export function mountSpaces({ casePanel, openCase, closeCase, onStartQuiz }) {
     show,
     revealView,
     focusProfile,
+    setIntroLimited(limited) {
+      resumeIntro.hidden = !limited;
+      practice.setIntroLimited(limited);
+    },
     setPortrait(portrait) {
       profile.toggleAttribute('data-no-portrait', !portrait);
       profileChart.hidden = !portrait;

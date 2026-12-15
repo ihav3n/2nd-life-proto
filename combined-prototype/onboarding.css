@@ -110,6 +110,16 @@
   flex: 0 0 auto;
   padding: 12px var(--intro-gutter) 0;
 }
+.onboarding-skip {
+  position: absolute;
+  z-index: 3;
+  top: max(4px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.onboarding:not([data-view='focus']) .onboarding-skip { visibility: hidden; }
 @media (max-height: 680px) {
   .onboarding, .profile-quiz { --intro-card-height: calc(100% - 44px); }
   .onboarding-card { gap: 22px; padding: 18px; }

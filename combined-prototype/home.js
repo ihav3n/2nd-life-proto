@@ -1,14 +1,16 @@
 import { createCardCarousel } from './card-carousel.js';
 import { makeCaseMotif } from './case-motifs.js';
-import { CASE_CATEGORIES } from './home-data.js';
+import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 
-function makeCard(item, index, count, start) {
+function makeCard(item, index, count, start, introLimited) {
+  const locked = introLimited && item.id !== INTRO_CASE_ID;
   const card = document.createElement('article');
   card.className = 'case-card';
   card.classList.add('case-card--' + item.motif);
+  card.toggleAttribute('data-locked', locked);
   const page = document.createElement('p');
   page.className = 'case-counter';
-  page.textContent = `${index + 1} / ${count}`;
+  page.textContent = introLimited && !locked ? 'Первый разговор' : `${index + 1} / ${count}`;
   const motif = makeCaseMotif(item.motif);
   motif.classList.add('case-motif');
   const copy = document.createElement('div');
@@ -16,13 +18,13 @@ function makeCard(item, index, count, start) {
   const title = document.createElement('h2');
   title.textContent = item.title;
   const description = document.createElement('p');
-  description.textContent = item.description;
+  description.textContent = locked ? 'Завершите первый разговор, чтобы открыть этот кейс.' : item.description;
   copy.append(title, description);
   const button = document.createElement('button');
   button.className = 'primary-button case-start';
   button.type = 'button';
-  button.textContent = 'Начать';
-  button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
+  button.textContent = locked ? 'К первому кейсу' : 'Начать';
+  if (!locked) button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
   button.addEventListener('click', (event) => { if (event.detail === 0) start(item); });
   const content = document.createElement('div');
   content.className = 'case-card-content';
@@ -44,10 +46,19 @@ export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
   let spacing = 0;
   let cardWidth = 0;
   let categoryMotion;
+  let introLimited = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function start(item) {
-    if (!moving && item === category.cases[activeIndex]) onStartCase(item);
+    if (moving || item !== category.cases[activeIndex]) return;
+    if (introLimited && item.id !== INTRO_CASE_ID) {
+      const firstCategory = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === INTRO_CASE_ID));
+      const firstIndex = firstCategory.cases.findIndex(({ id }) => id === INTRO_CASE_ID);
+      renderCategory(firstCategory, firstIndex);
+      cards[firstIndex].querySelector('.case-start').focus({ preventScroll: true });
+    } else {
+      onStartCase(item);
+    }
   }
 
   function syncSelection() {
@@ -114,7 +125,7 @@ export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
     category = next;
     activeIndex = index;
     categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
-    cards = category.cases.map((item, order) => makeCard(item, order, category.cases.length, start));
+    cards = category.cases.map((item, order) => makeCard(item, order, category.cases.length, start, introLimited));
     stage.replaceChildren(...cards);
     carousel.reset(index);
     resizeCards();
@@ -135,6 +146,11 @@ export function mountHome({ onStartCase, practiceMode, placeArtwork }) {
   renderCategory(category);
 
   return {
+    setIntroLimited(value) {
+      if (introLimited === value) return;
+      introLimited = value;
+      renderCategory(category, activeIndex);
+    },
     hide() {
       if (screen.hidden) return;
       screen.hidden = true;
