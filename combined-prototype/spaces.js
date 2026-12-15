@@ -52,6 +52,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   let morphFrame = 0;
   let reflectionDepth = 0;
   let reflectionFrame = 0;
+  let returningToPractice = false;
+  let practiceWheelPosition = modeIndex('practice');
   let arrival = [];
 
   function focusProfile() {
@@ -210,7 +212,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       draw?.(progress);
     }
 
-    if (!duration || reducedMotion.matches || Math.abs(to - from) < .001) {
+    if (!duration || reducedMotion.matches || (!draw && Math.abs(to - from) < .001)) {
       paint(1);
       done?.();
       return;
@@ -232,7 +234,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const destination = anchor.getBoundingClientRect();
     const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
     animateReflectionDepth(inside ? 1 : 0, {
-      duration: inside ? 960 : 580,
+      duration: inside ? 960 : 640 * Math.max(.45, reflectionDepth),
       draw(progress) {
         if (start) stage.follow(boxBetween(start.rect, destination, progress), start.opacity + (opacity - start.opacity) * progress);
       },
@@ -243,8 +245,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     });
   }
 
-  function followPractice(position) {
-    if (scene.current !== 'chooser') return;
+  function practiceArtworkPose() {
     const scroller = byId('practice-scroll');
     const hero = shell.querySelector('.mode-art').getBoundingClientRect();
     const shelf = practiceAnchor.getBoundingClientRect();
@@ -254,7 +255,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const end = { ...shelf.toJSON(), top: shelf.top + scrollY - distance };
     const scrollProgress = chooser.scrollFraction();
     const easedScroll = scrollProgress * scrollProgress * (3 - 2 * scrollProgress);
-    const practicePose = boxBetween(start, end, easedScroll);
+    return { rect: boxBetween(start, end, easedScroll), opacity: 1 - easedScroll * .24 };
+  }
+
+  function followPractice(position) {
+    practiceWheelPosition = position;
+    if (scene.current !== 'chooser' || returningToPractice) return;
+    const practicePose = practiceArtworkPose();
     const t = Math.max(0, Math.min(1, 1 - position));
     if (t > .001) {
       scene.preview('profile');
@@ -264,7 +271,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       shell.setAttribute('data-live-portrait', '');
       morph(t);
       const chart = artworkAnchor('profile').getBoundingClientRect();
-      stage.follow(boxBetween(practicePose, chart, t));
+      stage.follow(boxBetween(practicePose.rect, chart, t));
     } else {
       if (profilePreview) {
         profilePreview = false;
@@ -274,7 +281,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       }
       shell.removeAttribute('data-live-portrait');
       morph(0);
-      stage.follow(practicePose, 1 - easedScroll * .24);
+      stage.follow(practicePose.rect, practicePose.opacity);
     }
   }
 
@@ -294,8 +301,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     arrival.forEach((animation) => animation.cancel());
     arrival = [];
     sectionWheel.cancel();
-    if (previous === 'reflection') animateReflectionDepth(0, { duration: 610 });
-    else if (destination === 'reflection') animateReflectionDepth(0);
+    returningToPractice = previous === 'reflection' && destination === 'chooser' && Boolean(origin);
+    if (destination === 'reflection') animateReflectionDepth(0);
+    else if (!returningToPractice) animateReflectionDepth(0, { duration: 610 });
     render(destination, options);
     if (leavingPortrait && destination === 'chooser') morph(leavingPortrait);
 
@@ -312,12 +320,28 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
       else if (destination === 'profile') artwork.setMode(profileHeatMode);
       else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
-      stage.show(anchor, {
-        from: origin,
-        sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
-        immersion: destination === 'reflection',
-        animate: !arrivedWithSwipe && Boolean(previous || sourceArtwork),
-      });
+      if (returningToPractice) {
+        // Keep the stage attached to the same camera flight while the scroll view mounts and resets.
+        animateReflectionDepth(0, {
+          duration: 660,
+          draw(progress) {
+            const target = practiceArtworkPose();
+            stage.follow(boxBetween(origin.rect, target.rect, progress), origin.opacity + (target.opacity - origin.opacity) * progress);
+          },
+          done() {
+            returningToPractice = false;
+            paintModeArtwork(artwork.setMode, practiceWheelPosition);
+            followPractice(practiceWheelPosition);
+          },
+        });
+      } else {
+        stage.show(anchor, {
+          from: origin,
+          sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
+          immersion: destination === 'reflection',
+          animate: !arrivedWithSwipe && Boolean(previous || sourceArtwork),
+        });
+      }
       if (destination === 'profile') shell.setAttribute('data-live-portrait', '');
       else shell.removeAttribute('data-live-portrait');
       morph(destination === 'profile' ? 1 : 0, !arrivedWithSwipe && Boolean(previous));
@@ -327,7 +351,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
   }
 
-  const chooser = mountModeSelection({ onOpen: (id) => show(id), onSelection: select, paintTabs, tabs, paintArtwork: artwork.setMode, onPosition: followPractice, onScroll: followPractice });
+  const chooser = mountModeSelection({
+    onOpen: (id) => show(id), onSelection: select, paintTabs, tabs,
+    paintArtwork(mode, blend) { if (!returningToPractice) artwork.setMode(mode, blend); },
+    onPosition: followPractice, onScroll: followPractice,
+  });
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     onDive: moveInsideReflection,
@@ -371,9 +399,14 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const sectionWheelVisible = () => scene.current !== 'chooser' && !tabs.hidden && !shell.hidden && !shell.inert;
   const sectionWheel = createCardCarousel({
     stage: tabs,
+    gestureSurfaces: [tabs, reflectionScreen],
     keyboardTarget: null,
     getCount: () => sectionWheelVisible() ? modes.length : 0,
-    getWidth: () => tabTravelWidth(tabs),
+    getWidth: (surface) => surface === reflectionScreen ? Math.max(220, reflectionScreen.clientWidth * .72) : tabTravelWidth(tabs),
+    canStartPointer(event) {
+      return event.currentTarget !== reflectionScreen ||
+        (!reflectionScreen.hasAttribute('data-composing') && !event.target.closest('button'));
+    },
     paint(index, phase) {
       if (!sectionWheelVisible()) return;
       const position = reducedMotion.matches ? index : index + phase;

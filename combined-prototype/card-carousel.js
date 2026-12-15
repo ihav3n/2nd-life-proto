@@ -18,6 +18,7 @@ export function createCardCarousel({
   onSettle,
   onMovingChange,
   onInput,
+  canStartPointer,
   getTappedIndex,
   onTap,
   onSwipeUp,
@@ -206,7 +207,7 @@ export function createCardCarousel({
 
   function beginPointer(event) {
     if (pointerId !== null || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (count() < 2) return;
+    if (count() < 2 || canStartPointer?.(event) === false) return;
     pointerId = event.pointerId;
     pointerSurface = event.currentTarget;
     pointerStartX = pointerLastX = event.clientX;

@@ -360,7 +360,8 @@ void main() {
           * (uGrain * 0.1 + 1.0 / 255.0);
 
   outCol = clamp(outCol, 0.0, 1.0);
-  float exposure = mix(1.0, .23, smoothstep(.49, 1.0, uDive));
+  float interiorExposure = mix(.45, .74, smoothstep(-.68, .47, chartPlane.y));
+  float exposure = mix(1.0, interiorExposure, smoothstep(.49, 1.0, uDive));
   fragColor = vec4(reactiveLight(outCol) * alpha * exposure, alpha);
   if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
 }`;

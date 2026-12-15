@@ -84,9 +84,9 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
   float stepLength=(nearPlane+1.28)/32.0;
   // Open the field of view inside to keep the near folds and deeper layers in frame.
   float inside=smoothstep(.55,1.0,uDive);
-  float focalLength=mix(3.5,.82,inside);
-  vec2 slope=xy/focalLength+inside*vec2(.24,-.15);
-  vec2 cameraShift=uDive*vec2(.17+.055*sin(phase),-.24);
+  float focalLength=mix(3.5,.72,inside);
+  vec2 slope=xy/focalLength+inside*vec2(.18,-.21);
+  vec2 cameraShift=uDive*vec2(.15+.11*sin(phase),-.18+.06*sin(phase+.8));
   vec3 rayStep=vec3(slope,-1.0)*stepLength;
   float rayLength=length(rayStep);
   vec3 viewStep=orientation*rayStep;
@@ -117,11 +117,26 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
       +warmLayer*sheetA*(1.8+lighting.z*.6)+coolLayer*sheetB*1.3)/total;
     vec3 source=emission*(.65+illumination*(.2+lighting.x*.2));
     source+=hot*illumination*sheetA*lighting.w*.12/total;
-    // Inside, the folds catch the light while the carrier recedes.
-    float interiorLight=.13+1.65*max(medium.z,medium.w)*(1.0-.45*medium.y);
-    source*=mix(1.0,interiorLight,inside);
+    float density=medium.x;
+    if(inside>.001){
+      // These illuminated folds occupy different depths in the medium. Near
+      // material occludes the farther light and shifts faster as the camera drifts.
+      float nearFold=position.z-(.16+.18*sin(position.x*3.9+position.y*2.4+phase*.56));
+      float arch=position.y-(.04+.21*sin(position.x*4.8+.65*sin(phase)));
+      float lateral=position.x-.27;
+      float nearLight=exp(-nearFold*nearFold/.009-arch*arch/.021-lateral*lateral/.09);
+      float farFold=position.z-(-.58+.18*sin(position.x*2.6-position.y*3.7-phase*.46));
+      vec2 pool=(position.xy-vec2(-.22,.16))*vec2(2.2,2.95);
+      float farLight=exp(-farFold*farFold/.035-dot(pool,pool));
+      vec3 pocket=(position-vec3(-.12,.32,-.44))*vec3(3.2,3.0,4.0);
+      float scattered=exp(-dot(pocket,pocket));
+      vec3 nearGlow=mix(coolLayer,hot,.58)*nearLight*3.2;
+      vec3 farGlow=mix(pigment,hot,.67)*(farLight*3.5+scattered*3.0);
+      source=mix(source,source*.25+nearGlow+farGlow,inside);
+      density*=mix(1.0,.22+nearLight*.52+farLight*.48+scattered*.32,inside);
+    }
     vec3 absorption=vec3(1.05)+(1.0-normalize(tint+.04))*.55;
-    vec3 absorbed=1.0-exp(-medium.x*rayLength*absorption*1.8);
+    vec3 absorbed=1.0-exp(-density*rayLength*absorption*1.8);
     radiance+=transmission*absorbed*source;
     transmission*=1.0-absorbed;
   }

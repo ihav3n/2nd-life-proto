@@ -35,6 +35,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
   const composer = document.getElementById('reflection-composer');
   const footer = composer.closest('.reflection-footer');
   let state = 'welcome';
+  let withdrawingChat = false;
   let started = false;
   let step = 0;
   let reviewing = false;
@@ -55,7 +56,9 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
     screen.dataset.state = state;
     welcome.hidden = state === 'chat';
     welcome.inert = state !== 'welcome';
-    transcript.hidden = footer.hidden = state !== 'chat';
+    const showConversation = state === 'chat' || (state === 'leaving' && withdrawingChat);
+    transcript.hidden = footer.hidden = !showConversation;
+    transcript.inert = footer.inert = state !== 'chat';
     actions.hidden = started || screen.hasAttribute('data-composing');
     onConversationChange(state === 'entering' || state === 'chat');
   }
@@ -75,6 +78,7 @@ export function mountReflectionChat({ onDive, onConversationChange, onPractice, 
 
   function returnToWelcome() {
     if (state === 'welcome' || state === 'leaving') return;
+    withdrawingChat = state === 'chat';
     state = 'leaving';
     demoReply.close();
     paint();

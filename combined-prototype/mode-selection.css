@@ -1,4 +1,6 @@
 .space-shell {
+  --mode-art-center: 40%;
+  --mode-art-width: min(96%, 378px, 45dvh);
   --space-tab-bottom: max(70px, calc(env(safe-area-inset-bottom) + 36px));
   position: relative;
   width: min(100%, 440px);
@@ -29,9 +31,9 @@
 .mode-slide { position: absolute; inset: 0; pointer-events: none; }
 .mode-art {
   position: absolute;
-  top: 40%;
+  top: var(--mode-art-center);
   left: 50%;
-  width: min(96%, 378px, 45dvh);
+  width: var(--mode-art-width);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
 }
