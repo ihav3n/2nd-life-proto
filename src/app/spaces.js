@@ -197,9 +197,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     function paint(progress) {
       reflectionDepth = from + (to - from) * progress;
-      artwork.setDive(reflectionDepth);
+      artwork.setDive(reflectionDepth * .14);
       reflectionScreen.style.setProperty('--reflection-depth', String(reflectionDepth));
-      shell.toggleAttribute('data-reflection-lit', reflectionDepth >= .76);
       draw?.(progress);
     }
 
@@ -222,12 +221,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function moveInsideReflection(inside, complete, instant = false) {
     const anchor = inside ? reflectionInterior : reflectionAnchor;
     const start = stage.capture();
-    const destination = anchor.getBoundingClientRect();
     const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
     animateReflectionDepth(inside ? 1 : 0, {
       duration: instant ? 0 : inside ? motionTime('dive', 960) : motionTime('retreat', 640) * Math.max(.45, reflectionDepth),
       draw(progress) {
-        if (start) stage.follow(boxBetween(start.rect, destination, progress), start.opacity + (opacity - start.opacity) * progress);
+        if (start) stage.follow(boxBetween(start.rect, anchor.getBoundingClientRect(), progress), start.opacity + (opacity - start.opacity) * progress);
       },
       done() {
         stage.show(anchor, { animate: false });
@@ -235,6 +233,14 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       },
     });
   }
+
+  // A keyboard may resize the conversation while its entrance is in flight.
+  const conversationLayout = new ResizeObserver(entries => {
+    if (travel || (scene.current !== 'case' && scene.current !== 'reflection')) return;
+    for (const entry of entries) stage.sync(false, entry.target);
+  });
+  conversationLayout.observe(caseAnchor);
+  conversationLayout.observe(reflectionInterior);
 
   function followPractice() {
     if (scene.current !== 'chooser' || travel) return;
@@ -408,8 +414,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, position);
     if (depth) {
-      artwork.setDive(depth * (1 - amount));
-      shell.toggleAttribute('data-reflection-lit', depth * (1 - amount) >= .76);
+      artwork.setDive(depth * .14 * (1 - amount));
     }
     stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
     if (!amount) {

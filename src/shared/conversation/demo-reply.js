@@ -4,6 +4,7 @@ import { fadeAway, fadeIn } from '../visual-fade.js';
 function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
+  const autoSize = CSS.supports('field-sizing: content');
   const viewport = window.visualViewport;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame;
@@ -39,6 +40,7 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     // Follow interactive changes directly. Ease only a discontinuous release,
     // compensating the pan immediately so the header stays under the safe area.
     if (keyboard) release?.cancel();
+    if (inset > previous) revealEnd();
     if (previous > 90 && !keyboard && !reducedMotion.matches && !screen.hidden) {
       const style = getComputedStyle(screen);
       release = screen.animate([
@@ -71,20 +73,39 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     input.focus({ preventScroll: true });
   }
 
+  // WebKit can lose the last line after reflow. Preserve mid-draft selections.
+  function revealEnd() {
+    if (document.activeElement === input && input.value && input.selectionStart === input.value.length) {
+      input.scrollTop = input.scrollHeight;
+    }
+  }
+
+  input.addEventListener('transitionend', revealEnd);
+
   function clear() {
     input.value = '';
+    input.style.removeProperty('--answer-shrink');
     input.style.removeProperty('height');
     send.disabled = true;
   }
 
   input.addEventListener('input', () => {
-    send.disabled = !input.value.trim();
-    input.style.height = 'auto';
-    input.style.height = input.scrollHeight + 'px';
+    const value = input.value;
+    send.disabled = screen.dataset.phase !== 'user' || !value.trim();
+    // Count a hard break as a short line. Measuring wrapped lines at the
+    // changing font size would repeatedly grow and shrink at a wrap boundary.
+    const breaks = value.match(/\n/g)?.length ?? 0;
+    const shrink = Math.min(1, Math.max(0, (value.length + breaks * 18 - 14) / 100));
+    input.style.setProperty('--answer-shrink', shrink);
+    if (!autoSize) {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+    }
   });
   send.addEventListener('pointerdown', event => event.preventDefault());
   form.addEventListener('submit', event => {
     event.preventDefault();
+    if (screen.dataset.phase !== 'user') return;
     const answer = input.value.trim();
     if (!answer || send.disabled || form.closest('[hidden], [inert]')) return;
     clear();

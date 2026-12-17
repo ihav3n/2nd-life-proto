@@ -149,7 +149,6 @@ export function mountDesktopPreview() {
   const statusAppearance = new MutationObserver(syncFrameStatus);
   function syncFrameStatus() {
     const shell = frame.contentDocument?.getElementById('space-shell');
-    phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
     tuning.syncScene(shell?.dataset.view);
   }
 
@@ -161,7 +160,7 @@ export function mountDesktopPreview() {
     statusAppearance.disconnect();
     const shell = frame.contentDocument?.getElementById('space-shell');
     if (shell) {
-      statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+      statusAppearance.observe(shell, { attributeFilter: ['data-view'] });
     } else {
       const root = frame.contentDocument?.getElementById('root');
       if (root) screenReady.observe(root, { childList: true });

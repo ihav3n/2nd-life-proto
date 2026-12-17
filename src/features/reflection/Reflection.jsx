@@ -21,16 +21,13 @@ export function Reflection() {
       <div
         className="reflection-transcript talk-scroll"
         id="reflection-transcript"
-        tabIndex="0"
         role="region"
-        aria-label="История разговора"
+        aria-label="Текущая реплика"
         hidden
       >
         <div className="talk-exchange">
-          <div className="talk-archive" aria-label="Предыдущие сообщения"></div>
-          <div className="talk-live" role="log" aria-label="Текущие реплики">
+          <div className="talk-live" aria-live="polite" aria-atomic="true">
             <div className="talk-message talk-draft" id="reflection-draft" hidden>
-              <p className="talk-author">Вы</p>
               <p className="talk-line" aria-live="polite"></p>
             </div>
           </div>

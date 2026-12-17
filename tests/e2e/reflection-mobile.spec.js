@@ -39,7 +39,8 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(input).toHaveCSS('text-align', 'center');
   await send.tap();
   const transcript = page.locator('#reflection-transcript');
-  await expect(transcript).toContainText('Непросто сказать нет');
+  await expect(transcript).not.toContainText('Непросто');
+  await expect(transcript).not.toContainText('С чего хочется начать');
   await expect(transcript).toContainText('Кому вам было трудно отказать');
   await expect(input).toHaveValue('');
   await page.evaluate(() => {
@@ -66,12 +67,18 @@ test('practice accepts a native keyboard reply and continues the scenario', asyn
   await expect(start).toHaveAttribute('data-focused-on-tap', 'true');
   const input = page.locator('#practice-composer textarea');
   await expect(input).toBeFocused();
+  await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
   await input.fill('Спроси меня в следующий раз.');
   await page.locator('#practice-composer .talk-send').tap();
-  await expect(page.locator('#call .talk-live')).toContainText('Спроси меня в следующий раз.');
+  await expect(page.locator('#call .talk-live')).not.toContainText('Спроси меня в следующий раз.');
   await expect(page.locator('#mother-line')).toContainText('Она уже успела послушать');
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('');
+  await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await page.locator('#hint-button').tap();
+  await expect(page.locator('#history-list')).toContainText('Спроси меня в следующий раз.');
+  await page.locator('#close-hint-button').tap();
+  await expect(page.locator('#hint-dialog')).toBeHidden();
   await page.locator('#exit-practice').tap();
   await page.locator('#pause-home-button').tap();
   await expect(page.locator('#call')).toBeHidden();
@@ -91,6 +98,7 @@ for (const mode of ['reflection', 'practice']) {
     const composer = page.locator(`#${mode}-composer`);
     const input = composer.locator('textarea');
     await expect(input).toBeFocused();
+    await expect(composer.locator('.talk-send')).toBeVisible();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(() => {
       Object.defineProperty(visualViewport, 'height', { configurable: true, value: 268 });
@@ -121,3 +129,74 @@ for (const mode of ['reflection', 'practice']) {
     await expect(input).toHaveValue(answer);
   });
 }
+
+for (const mode of ['practice', 'reflection']) {
+  test(`${mode} streams the prompt without losing early input or showing a chat log`, async ({ page }) => {
+    const practice = mode === 'practice';
+    if (practice) {
+      await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+    } else await page.locator('[data-space="reflection"]').tap();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator(practice ? '.case-card[aria-hidden="false"] .case-start' : '#reflection-start').tap();
+    const screen = page.locator(practice ? '#call' : '#reflection-screen');
+    const field = screen.locator('textarea');
+    const send = screen.locator('.talk-send');
+    await expect(field).toBeFocused();
+    await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
+    await expect(screen).toHaveAttribute('data-phase', 'speaking');
+    await expect(send).toBeHidden();
+    await field.fill('Мне важно');
+    await expect(send).toBeEnabled();
+    await expect(field).toHaveValue('Мне важно');
+    await expect(screen.getByText('Вы', { exact: true })).toHaveCount(0);
+    const size = () => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    const initial = await size();
+    await field.fill('Мне важно, чтобы ты сначала спрашивал, можно ли переслать мои сообщения.');
+    await expect.poll(size).toBeLessThan(initial);
+    await send.tap();
+    await expect(screen.locator('.talk-live')).not.toContainText('Мне важно');
+    await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
+  });
+}
+
+test('the practice entrance retargets the entity if the keyboard opens in flight', async ({ page }) => {
+  await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('.case-card[aria-hidden="false"] .case-start').tap();
+  const orb = page.locator('.mode-material');
+  const before = await orb.evaluate(node => {
+    for (const animation of node.getAnimations()) {
+      animation.pause();
+      animation.currentTime = animation.effect.getTiming().duration * .45;
+    }
+    const width = node.getBoundingClientRect().width;
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    visualViewport.dispatchEvent(new Event('resize'));
+    return width;
+  });
+  await expect(page.locator('#call')).toHaveAttribute('data-talk-keyboard', '');
+  const target = await page.locator('#presence').boundingBox();
+  expect(before).toBeGreaterThan(target.width + 30);
+  await expect.poll(() => orb.evaluate(node => node.getAnimations().length)).toBe(0);
+  const after = await orb.boundingBox();
+  expect(after.width).toBeCloseTo(target.width, 0);
+  expect(after.y).toBeCloseTo(target.y, 0);
+});
+
+test('finishing practice keeps review actions separate and retry focuses the next draft', async ({ page }) => {
+  await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  await page.locator('.case-card[aria-hidden="false"] .case-start').tap();
+  const input = page.locator('#practice-composer textarea');
+  for (const reply of ['Мне важно доверие.', 'Попроси её удалить запись.', 'Давай сначала обсудим.']) {
+    await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+    await input.fill(reply);
+    await page.locator('#practice-composer .talk-send').tap();
+  }
+  await page.locator('#review-button').tap();
+  const reflect = await page.locator('#reflect-review-button').boundingBox();
+  const exit = await page.locator('#back-to-home-button').boundingBox();
+  expect(exit.y).toBeGreaterThanOrEqual(reflect.y + reflect.height);
+  await page.locator('#restart-button').tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+});

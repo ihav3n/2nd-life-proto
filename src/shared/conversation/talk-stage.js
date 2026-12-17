@@ -1,3 +1,8 @@
+export function setTurn(screen, input, phase) {
+  screen.dataset.phase = phase;
+  if (input) input.form.querySelector('.talk-send').disabled = phase !== 'user' || !input.value.trim();
+}
+
 export function makeTalkMessage(speaker, text) {
   const message = document.createElement('div');
   message.className = 'talk-message';
@@ -13,47 +18,16 @@ export function makeTalkMessage(speaker, text) {
 
 export function mountTalkStage(screen, transcript) {
   const live = transcript.querySelector('.talk-live');
-  const archive = transcript.querySelector('.talk-archive');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let motion = [];
-  let focus;
-  let previous;
-
-  function showArchive() {
-    const distance = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight;
-    transcript.toggleAttribute('data-reading-history', distance > 14);
-  }
-
-  function align(pin = true) {
-    if ((!focus && !previous) || transcript.hidden || screen.hidden) return;
-    if (screen.hasAttribute('data-composing')) {
-      transcript.scrollTop = 0;
-      showArchive();
-      return;
+  function align() {
+    if (transcript.hidden || screen.hidden) return;
+    const draft = live.querySelector('.talk-draft:not([hidden]) .talk-line');
+    if (draft) {
+      const length = draft.textContent.length;
+      draft.style.fontSize = Math.max(16, 28 - Math.max(0, length - 18) * .14) + 'px';
     }
-    const paneHeight = transcript.clientHeight;
-    live.style.setProperty('--talk-pane-height', `${paneHeight}px`);
-    if (focus) {
-      const start = previous ? previous.offsetTop + previous.offsetHeight + 10 : 10;
-      const end = paneHeight - 10;
-      live.style.setProperty('--talk-focus-room', `${Math.max(1, end - start)}px`);
-      const halfHeight = focus.offsetHeight / 2;
-      const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;
-      const wanted = screen.hasAttribute('data-talk-keyboard')
-        ? paneHeight / 2
-        : screen.clientHeight * focusY - transcript.offsetTop;
-      const center = Math.min(end - halfHeight, Math.max(start + halfHeight, wanted));
-      live.style.setProperty('--talk-focus-center', `${center}px`);
-      screen.style.setProperty('--talk-current-bottom', `${transcript.offsetTop + center + halfHeight}px`);
-    }
-    if (pin) transcript.scrollTop = transcript.scrollHeight;
-    showArchive();
   }
-
-  transcript.addEventListener('scroll', showArchive, { passive: true });
-  const geometry = new ResizeObserver(() => align(!transcript.hasAttribute('data-reading-history')));
-  geometry.observe(transcript);
-  geometry.observe(live);
 
   function snapshot() {
     const before = new Map();
@@ -67,19 +41,9 @@ export function mountTalkStage(screen, transcript) {
     return before;
   }
 
-  function remember(...nodes) {
-    for (const node of nodes) {
-      if (!node || !archive) continue;
-      node.removeAttribute('data-talk-role');
-      archive.append(node);
-    }
-  }
-
   function present(next, context, { before = snapshot(), fromDraft, recedeDuration = 0, animate = true } = {}) {
     motion.forEach(animation => animation.cancel());
     motion = [];
-    focus = next;
-    previous = context;
     const items = [context, next].filter(Boolean);
     if (context) context.dataset.talkRole = 'previous';
     if (next) next.dataset.talkRole = 'focus';
@@ -112,11 +76,9 @@ export function mountTalkStage(screen, transcript) {
       ], 250);
     }
 
-    const travellingDraft = recedeDuration && context && before.get(fromDraft);
+    const travellingDraft = recedeDuration && before.get(fromDraft);
     if (travellingDraft) {
-      const destination = context.getBoundingClientRect();
-      const { rect } = travellingDraft;
-      const rise = destination.top + destination.height / 2 - rect.top - rect.height / 2;
+      const rise = -travellingDraft.rect.height;
       fly(travellingDraft, [
         { transform: 'translateY(0px) perspective(680px) translateZ(0px)', opacity: 1 },
         { transform: `translateY(${rise * .7}px) perspective(680px) translateZ(-460px)`, opacity: .64, offset: .62 },
@@ -125,14 +87,6 @@ export function mountTalkStage(screen, transcript) {
     }
 
     for (const node of items) {
-      if (travellingDraft && node === context) {
-        motion.push(node.animate([
-          { opacity: 0 },
-          { opacity: 0, offset: .56 },
-          { opacity: 1 },
-        ], { duration: recedeDuration, easing: 'linear' }));
-        continue;
-      }
       const source = before.get(node) ?? (node === context ? before.get(fromDraft) : undefined);
       if (!source) {
         motion.push(node.animate([
@@ -154,5 +108,5 @@ export function mountTalkStage(screen, transcript) {
     }
   }
 
-  return { align, snapshot, remember, present };
+  return { align, snapshot, present };
 }

@@ -3,21 +3,18 @@
   grid-template-rows: minmax(0, 1fr) auto;
   touch-action: pan-y pinch-zoom;
 }
-.reflection-entity, .reflection-interior {
+.reflection-entity {
   position: absolute;
   left: 50%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
-}
-.reflection-entity {
   top: var(--mode-art-center);
   width: min(91%, 335px, 40dvh);
-  opacity: .67;
+  opacity: .85;
 }
-.reflection-interior {
-  top: 50%;
-  width: max(115%, 118dvh);
+.reflection-screen:not([data-state='welcome']) {
+  grid-template-rows: 0 minmax(0, 1fr) minmax(0, 1.2fr) auto;
 }
 .reflection-welcome {
   position: absolute;
@@ -46,37 +43,6 @@
 .reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {
   animation: reflection-arrival 240ms var(--dialogue-ease) both;
 }
-.space-shell[data-reflection-lit] {
-  --reflection-ink: #143649;
-  --reflection-muted: #2d5063;
-  --reflection-paper: #dceffa;
-}
-.space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
-  background: var(--reflection-paper);
-}
-.space-shell[data-reflection-lit] .reflection-screen {
-  color-scheme: light;
-  --text: var(--reflection-ink);
-  --quiet: var(--reflection-muted);
-  --secondary: var(--reflection-muted);
-  --action-fill: var(--reflection-ink);
-}
-.space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
-.space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
-.space-shell[data-reflection-lit] :is(button, .reflection-transcript):focus-visible {
-  outline-color: var(--reflection-ink);
-}
-.space-shell[data-reflection-lit] .reflection-screen .talk-send { color: #fff; }
-.space-shell[data-reflection-lit] .reflection-screen .talk-send:disabled {
-  background: var(--reflection-paper);
-  color: var(--reflection-muted);
-}
-.space-shell[data-reflection-lit] .reflection-screen .talk-keyboard {
-  background: #e2e8eb;
-}
-.space-shell[data-reflection-lit] .reflection-screen .talk-keyboard img {
-  filter: invert(.9);
-}
 .reflection-screen[data-state='leaving'] :is(.reflection-transcript, .reflection-footer) {
   opacity: clamp(0, (var(--reflection-depth, 1) - .56) / .44, 1);
 }
@@ -86,16 +52,15 @@
 }
 
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
-.reflection-greeting-question { margin-top: 8px; }
 .reflection-footer { min-height: 44px; }
 
 .reflection-screen[data-state='entering'] .reflection-footer {
-  grid-row: 2;
+  grid-row: 4;
   opacity: var(--reflection-depth, 0);
 }
 .reflection-screen[data-state='chat'] .reflection-footer:has(.talk-native) {
   animation: none;
 }
-.reflection-screen:has(.talk-composer .talk-native) {
-  grid-template-rows: minmax(0, .48fr) minmax(0, 1fr);
+.reflection-screen:has(.talk-native) {
+  grid-template-rows: 0 minmax(0, 1.1fr) minmax(58px, .6fr) minmax(118px, 1.2fr);
 }

@@ -30,12 +30,10 @@ export function Dialogue() {
       <div
         className="conversation talk-scroll"
         id="conversation"
-        tabIndex="0"
         role="region"
-        aria-label="История разговора"
+        aria-label="Текущая реплика"
       >
         <div className="talk-exchange">
-          <div className="talk-archive" id="practice-history" aria-label="Предыдущие сообщения"></div>
           <div className="talk-live">
             <div className="talk-message utterance" id="utterance">
               <h2 className="talk-author" id="practice-partner">
@@ -44,7 +42,6 @@ export function Dialogue() {
               <p className="talk-line" id="mother-line" aria-live="polite" aria-atomic="true"></p>
             </div>
             <div className="talk-message talk-draft" id="practice-draft" hidden>
-              <p className="talk-author">Вы</p>
               <p className="talk-line" aria-live="polite"></p>
             </div>
           </div>

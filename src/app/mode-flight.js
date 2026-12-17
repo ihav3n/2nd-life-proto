@@ -16,6 +16,7 @@ export function createArtworkStage(layer, material) {
   layer.append(bridge);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let motion;
+  let flightTarget;
   let anchor;
   let showingOrb = false;
   material.hidden = true;
@@ -45,10 +46,16 @@ export function createArtworkStage(layer, material) {
     return Number(getComputedStyle(anchor).opacity);
   }
 
-  function sync(animate = false) {
-    if (!showingOrb || motion || !anchor?.offsetWidth) return;
+  function sync(animate = false, resizedAnchor) {
+    if (!showingOrb || !anchor?.offsetWidth || (motion && resizedAnchor !== anchor)) return;
     const rect = anchor.getBoundingClientRect();
     const transform = pose(rect);
+    // The keyboard can change the destination before the opening flight lands.
+    // Start the remaining movement at the current rendered position.
+    if (motion) {
+      if (transform !== flightTarget) show(anchor, { duration: motionTime('modes', 260) });
+      return;
+    }
     const opacity = String(anchorOpacity());
     if (animate && (transform !== material.style.transform || opacity !== material.style.opacity)) {
       show(anchor, { duration: motionTime('modes', 280) });
@@ -89,6 +96,7 @@ export function createArtworkStage(layer, material) {
 
     material.hidden = false;
     const finalPose = pose(rect);
+    flightTarget = finalPose;
     material.style.transform = finalPose;
     if (!animate || reducedMotion.matches || !starting && destinationArt) {
       material.hidden = !showingOrb;

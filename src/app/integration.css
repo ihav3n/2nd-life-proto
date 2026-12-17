@@ -1,15 +1,9 @@
-.call .presence {
-  position: absolute;
-  top: calc(39% + clamp(0px, (100dvh - 620px) * .16, 44px));
-  left: 50%;
-  width: min(94%, 370px, 54dvh);
+.talk-screen :is(.presence, .reflection-interior) {
+  grid-row: 2;
+  place-self: center;
+  min-height: 0;
+  height: 100%;
   aspect-ratio: 1;
+  max-width: 100%;
   pointer-events: none;
-  transform: translate(-50%, -50%);
-  opacity: .58;
-}
-.call[data-composing] .presence {
-  top: 28%;
-  width: min(76%, 288px, 43dvh);
-  opacity: .38;
 }

@@ -5,8 +5,7 @@ export function DemoReply() {
     return (
       <form className="talk-native">
         <label className="talk-answer">
-          <span className="talk-author">Вы</span>
-          <textarea className="talk-line" rows={1} aria-label="Ваш ответ" placeholder="Ваш ответ" autoComplete="off" />
+          <textarea rows={1} aria-label="Ваш ответ" placeholder="Ваш ответ" autoComplete="off" />
         </label>
         <button className="talk-send" type="submit" disabled>
           Отправить

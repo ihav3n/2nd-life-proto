@@ -1,5 +1,5 @@
 import { mountDemoReply } from '../../shared/conversation/demo-reply.js';
-import { makeTalkMessage, mountTalkStage } from '../../shared/conversation/talk-stage.js';
+import { makeTalkMessage, mountTalkStage, setTurn } from '../../shared/conversation/talk-stage.js';
 import { playTypedLine } from '../../shared/conversation/typing.js';
 
 const guideName = 'э́мси';
@@ -32,13 +32,35 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   let reviewing = false;
 
   const greeting = guideMessage('Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
-  const question = document.createElement('p');
-  question.className = 'talk-line reflection-greeting-question';
-  question.textContent = 'С чего хочется начать?';
-  greeting.append(question);
-  document.getElementById('reflection-welcome-copy').append(greeting.cloneNode(true));
-  let latest = greeting;
-  let recentReply;
+  document.getElementById('reflection-welcome-copy').append(greeting);
+  let latest = guideMessage('С чего хочется начать?');
+  let cancelSpeech;
+  let speechTimer;
+
+  function stopSpeech() {
+    clearTimeout(speechTimer);
+    cancelSpeech?.();
+    cancelSpeech = undefined;
+  }
+
+  function speak(message, before) {
+    stopSpeech();
+    setTurn(screen, input, 'speaking');
+    const line = message.querySelector('.talk-line');
+    const text = line.textContent;
+    stage.present(message, null, { before, fromDraft: draft, recedeDuration: 320 });
+    const finish = () => {
+      setTurn(screen, input, 'user');
+      if (!input) demoReply.open();
+    };
+    cancelSpeech = playTypedLine(line, text, {
+      role: 'speaker', maxDuration: 2100,
+      onFinish() {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
+        else speechTimer = setTimeout(finish, 320);
+      },
+    });
+  }
 
   function paint() {
     screen.dataset.state = state;
@@ -56,6 +78,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   function enter(instant = false) {
     if (state !== 'welcome') return;
     state = 'entering';
+    setTurn(screen, input, 'speaking');
     paint();
     // iOS needs focus within the original tap, before the dive animation completes.
     if (input) demoReply.focusInput();
@@ -63,14 +86,14 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     onDive(true, () => {
       state = 'chat';
       paint();
-      stage.present(latest, recentReply, { animate: false });
-      if (!input) demoReply.open();
+      speak(latest);
     }, instant);
   }
 
   function returnToWelcome() {
     if (state === 'welcome' || state === 'leaving') return;
     withdrawingChat = state === 'chat';
+    stopSpeech();
     state = 'leaving';
     demoReply.close();
     paint();
@@ -90,18 +113,14 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     snapshot: stage.snapshot,
     getExample: () => example()[0],
     onSubmit(text, before) {
-      stage.remember(recentReply, latest);
-      recentReply = makeTalkMessage('Вы', text);
-      const reply = example()[1];
-      latest = guideMessage(reply);
-      playTypedLine(latest.querySelector('.talk-line'), reply, { role: 'speaker', maxDuration: 1250 });
-      stage.present(latest, recentReply, { before, fromDraft: draft });
+      latest = guideMessage(example()[1]);
+      speak(latest, before);
       if (reviewing) reviewing = false;
       else step += 1;
     },
     onLayout(change, before) {
       if (change === 'open') stage.present(draft, latest, { before });
-      else if (change === 'close') stage.present(latest, recentReply, { before });
+      else if (change === 'close') stage.present(latest, null, { before });
       else stage.align();
     },
   });
@@ -126,13 +145,12 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
       else returnToWelcome();
     },
     review(title) {
-      stage.remember(recentReply, latest);
-      recentReply = undefined;
       latest = guideMessage(`Последняя практика — «${title}». К какому моменту разговора хочется вернуться?`);
       reviewing = true;
       enter();
     },
     hide() {
+      stopSpeech();
       state = 'welcome';
       demoReply.close(false, false);
     },

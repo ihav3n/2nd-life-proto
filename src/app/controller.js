@@ -8,7 +8,7 @@ import { previewScene } from '../preview/preview-environment.js';
 import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
 import { mountProfileQuiz } from '../features/profile/profile-quiz.js';
 import { mountDemoReply } from '../shared/conversation/demo-reply.js';
-import { makeTalkMessage, mountTalkStage } from '../shared/conversation/talk-stage.js';
+import { mountTalkStage, setTurn } from '../shared/conversation/talk-stage.js';
 import { motionTime } from '../preview/preview-tuning.js';
 import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
 
@@ -25,7 +25,7 @@ export function mountApp(model) {
     utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
     reviewButton: $('review-button'), review: $('review'),
     hint: $('hint-dialog'), hintButton: $('hint-button'),
-    pause: $('pause-dialog'), conversation: $('conversation'), archive: $('practice-history'),
+    pause: $('pause-dialog'), conversation: $('conversation'),
   };
 
   let index = 0;
@@ -38,7 +38,7 @@ export function mountApp(model) {
   let remaining = 0;
   let due = 0;
   let paused = true;
-  let lastPracticeReply;
+  const nativeReply = elements.practiceComposer.querySelector('textarea');
   let frozenSceneAnimations = [];
   let hintCloseTimer = null;
   let hintClosing = false;
@@ -118,13 +118,17 @@ export function mountApp(model) {
   }
 
   function render() {
-    elements.call.dataset.phase = phase;
+    setTurn(elements.call, nativeReply, phase);
     elements.call.dataset.paused = String(paused);
-    elements.practiceComposer.hidden = phase !== 'user';
-    if (phase === 'user' && !paused) practiceReply.focusInput();
+    // Focus during the initial tap for iOS. Keep the same field mounted
+    // between turns so the keyboard doesn't fall away while the partner types.
+    elements.practiceComposer.hidden = nativeReply
+      ? phase === 'idle' || dialogue.turns[index].reply === null
+      : phase !== 'user';
+    if (!paused && phase === 'speaking' && index === 0) practiceReply.focusInput();
     elements.reviewButton.hidden = phase !== 'complete';
     elements.hintButton.hidden = phase === 'complete';
-    elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
+    elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Ответ отправлен' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
     elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
     requestAnimationFrame(layoutConversation);
     publishState();
@@ -177,7 +181,7 @@ export function mountApp(model) {
     const before = practiceStage.snapshot();
     const { line, reply } = dialogue.turns[index];
     phase = ready && reply !== null ? 'user' : 'speaking';
-    practiceReply.close();
+    if (!nativeReply || reply === null) practiceReply.close();
     history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
     render();
     if (phase === 'user') {
@@ -185,7 +189,7 @@ export function mountApp(model) {
       elements.mother.dataset.streaming = 'false';
       elements.mother.setAttribute('aria-busy', 'false');
     } else streamLine(line, reply === null);
-    practiceStage.present(elements.utterance, lastPracticeReply, { before, animate: !ready });
+    practiceStage.present(elements.utterance, null, { before, animate: !ready });
     if (phase === 'user') practiceReply.open?.();
   }
 
@@ -197,12 +201,10 @@ export function mountApp(model) {
       spaces.recordCase(dialogue);
     }
     history.push({ speaker: 'user', text: draft });
-    practiceStage.remember(lastPracticeReply, makeTalkMessage(dialogue.speaker, elements.mother.textContent));
-    lastPracticeReply = makeTalkMessage('Вы', draft);
     phase = 'responding';
     render();
     const recedeDuration = motionTime('send', 560);
-    practiceStage.present(null, lastPracticeReply, { before, fromDraft: elements.draft, recedeDuration });
+    practiceStage.present(null, null, { before, fromDraft: elements.draft, recedeDuration });
     schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
   }
 
@@ -215,7 +217,7 @@ export function mountApp(model) {
     onSubmit: sendPracticeReply,
     onLayout(change, before) {
       if (change === 'open') practiceStage.present(elements.draft, elements.utterance, { before });
-      if (change === 'close') practiceStage.present(elements.utterance, lastPracticeReply, { before });
+      if (change === 'close') practiceStage.present(elements.utterance, null, { before });
       layoutConversation();
     },
   });
@@ -420,12 +422,11 @@ export function mountApp(model) {
     actorEmotion = 'Neutral';
     dialogueSession += 1;
     history = [];
-    lastPracticeReply = undefined;
-    elements.archive.replaceChildren();
+    practiceReply.close();
     practiceStage.present(null, null, { animate: false });
     elements.speaker.textContent = dialogue.label;
     elements.partner.textContent = dialogue.speaker;
-    elements.conversation.setAttribute('aria-label', `История разговора. ${dialogue.label}`);
+    elements.conversation.setAttribute('aria-label', `Реплика. ${dialogue.label}`);
     beginTurn(ready);
     requestAnimationFrame(layoutConversation);
   }
@@ -444,10 +445,8 @@ export function mountApp(model) {
     };
     elements.call.dataset.case = item.id;
     elements.review.dataset.case = item.id;
-    // Keep the first native focus in the same tap as starting the case on iOS.
-    const native = Boolean(elements.practiceComposer.querySelector('textarea'));
-    restart({ ready: native || (standReplay === 'send' && dialogueSession === 0) });
-    if (focus && !native) elements.exit.focus({ preventScroll: true });
+    restart({ ready: standReplay === 'send' && dialogueSession === 0 });
+    if (focus && !nativeReply) elements.exit.focus({ preventScroll: true });
   }
 
   async function startQuiz(returnTo = 'chooser', fromCards = false) {
@@ -467,7 +466,7 @@ export function mountApp(model) {
   $('restart-button').addEventListener('click', () => {
     spaces.show('case');
     restart();
-    elements.exit.focus({ preventScroll: true });
+    if (!nativeReply) elements.exit.focus({ preventScroll: true });
   });
   $('back-to-home-button').addEventListener('click', showHome);
   $('pause-home-button').addEventListener('click', showHome);

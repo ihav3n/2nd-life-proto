@@ -31,7 +31,7 @@ test('the preview follows the active palette without touching phone progress', a
   await expect(phone.locator('#reflection-composer .talk-reply')).toBeHidden();
   await phone.locator('#reflection-composer .talk-keyboard').click();
   await phone.locator('#reflection-composer .talk-send').click();
-  await expect(phone.locator('#reflection-transcript')).toContainText('Мне трудно отказывать');
+  await expect(phone.locator('#reflection-transcript')).toContainText('Кому вам было трудно отказать');
   await page.locator('#preview-scene').selectOption('intro');
   await phone.locator('#onboarding-skip').click();
   await expect(phone.locator('#mode-selection')).toBeVisible();
@@ -65,7 +65,10 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await composer.locator('.talk-keyboard').click();
   await composer.locator('.talk-send').click();
   await expect(phone.locator('#practice-draft')).toBeHidden();
-  await expect(phone.locator('#practice-history')).not.toBeEmpty();
+  await expect(phone.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await expect(phone.locator('#practice-history')).toHaveCount(0);
+  await phone.locator('#hint-button').click();
+  await expect(phone.locator('#history-list')).toContainText('Я записал это для тебя');
 });
 
 test('the catalog opens the selected case and returns from a hint', async ({ page }) => {
