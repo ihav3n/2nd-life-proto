@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ reducedMotion: 'no-preference' });
+test.use({ reducedMotion: 'no-preference', viewport: { width: 390, height: 844 } });
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error; });
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
   await expect(page.locator('#onboarding')).toBeVisible();
 });
@@ -21,41 +20,56 @@ async function drag(page, distance, reverse = false) {
   if (reverse) {
     const current = track.locator('.is-current');
     const motion = await current.evaluate(card => {
-      const matrix = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+      const style = getComputedStyle(card);
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      const rect = card.getBoundingClientRect();
       const layers = card.querySelectorAll('.onboarding-card-art, .onboarding-card-copy, h1, p');
       return {
-        flat: matrix.is2D && !matrix.b && !matrix.c,
-        x: matrix.e, y: matrix.f, scaleX: matrix.a, scaleY: matrix.d,
+        x: matrix.m41 / matrix.m44, depth: matrix.m43, yaw: matrix.m13,
+        perspective: matrix.m34, scale: rect.height / card.offsetHeight,
+        gap: card.nextElementSibling.getBoundingClientRect().left - rect.right,
+        clip: style.clipPath, blur: parseFloat(style.filter.slice(5)), opacity: Number(style.opacity),
         transforms: Array.from(layers, node => getComputedStyle(node).transform),
-        opacity: Array.from(card.children, node => Number(getComputedStyle(node).opacity)),
+        layerOpacity: Array.from(layers, node => getComputedStyle(node).opacity),
       };
     });
-    expect(motion.flat).toBe(true);
     expect(motion.x).toBeCloseTo(-distance);
-    expect(motion.y).toBe(0);
-    expect(motion.scaleX).toBeLessThan(motion.scaleY);
-    expect(motion.scaleY).toBeLessThan(1);
+    expect(motion.depth).toBeLessThan(0);
+    expect(motion.perspective).toBeLessThan(0);
+    expect(motion.yaw).toBeGreaterThan(0);
+    expect(motion.scale).toBeLessThan(1);
+    expect(motion.gap).toBeGreaterThan(0);
+    expect(motion.clip).toBe('none');
+    expect(motion.blur).toBeGreaterThan(0);
+    expect(motion.opacity).toBeGreaterThan(0);
+    expect(motion.opacity).toBeLessThan(1);
     expect(motion.transforms).toEqual(['none', 'none', 'none', 'none']);
-    expect(motion.opacity[0]).toBeGreaterThan(0);
-    expect(motion.opacity[0]).toBeLessThan(1);
-    expect(motion.opacity[1]).toBe(motion.opacity[0]);
+    expect(motion.layerOpacity).toEqual(['1', '1', '1', '1']);
     await page.mouse.move(x, y, { steps: 6 });
   }
   await page.mouse.up();
   await expect(track).not.toHaveClass(/is-dragging/);
+  await expect(track.locator('.is-current')).toHaveCSS('filter', 'none');
+  await expect(track.locator('.is-current')).toHaveCSS('opacity', '1');
 }
 
-test('a real pointer drag advances, a reverse drag returns, and a reversed swipe settles back', async ({ page }) => {
-  const onboarding = page.locator('#onboarding');
-  await drag(page, 140);
-  await expect(onboarding).toHaveAttribute('data-step', '1');
-  await drag(page, 120, true);
-  await expect(onboarding).toHaveAttribute('data-step', '1');
-  await drag(page, -140);
-  await expect(onboarding).toHaveAttribute('data-step', '0');
-  await drag(page, 60, true);
-  await expect(onboarding).toHaveAttribute('data-step', '0');
-});
+for (const width of [320, 390]) {
+  test.describe(`Swipe at ${width}px`, () => {
+    test.use({ viewport: { width, height: width === 320 ? 568 : 844 } });
+
+    test('cards follow the pointer in 3D and regain focus after a reversal', async ({ page }) => {
+      const onboarding = page.locator('#onboarding');
+      await drag(page, 140);
+      await expect(onboarding).toHaveAttribute('data-step', '1');
+      await drag(page, 120, true);
+      await expect(onboarding).toHaveAttribute('data-step', '1');
+      await drag(page, -140);
+      await expect(onboarding).toHaveAttribute('data-step', '0');
+      await drag(page, 60, true);
+      await expect(onboarding).toHaveAttribute('data-step', '0');
+    });
+  });
+}
 
 test('the top controls clear the cards on a short screen with a safe area', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });

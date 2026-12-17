@@ -24,7 +24,7 @@ function makeCard(item, start, introLimited) {
   button.type = 'button';
   button.textContent = locked ? 'К первому кейсу' : 'Начать';
   if (!locked) button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
-  button.addEventListener('click', (event) => { if (event.detail === 0) start(item); });
+  button.addEventListener('click', () => start(item));
   const content = document.createElement('div');
   content.className = 'case-card-content';
   content.append(copy, button);
@@ -100,6 +100,7 @@ export function mountHome({ onStartCase }) {
 
   const carousel = createCardCarousel({
     stage, paint,
+    nativeTapSelector: '.case-start',
     getCount: () => category.cases.length,
     onChange(index) { activeIndex = index; syncSelection(); },
     onMovingChange(value) { moving = value; },
@@ -108,9 +109,6 @@ export function mountHome({ onStartCase }) {
       const offset = event.clientX - left - width / 2;
       if (Math.abs(offset) <= cardWidth / 2) return activeIndex;
       return activeIndex + Math.sign(offset);
-    },
-    onTap(target) {
-      if (target?.closest('.case-start')) start(category.cases[activeIndex]);
     },
     wheel: true,
     lockAxis: true,

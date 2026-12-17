@@ -66,11 +66,12 @@
 .case-card > * { opacity: var(--case-content-opacity, 1); }
 .case-motif {
   display: block;
-  justify-self: center;
+  /* WebKit resolves a percentage SVG height against the entire card. */
+  place-self: stretch center;
+  min-height: 0;
   width: min(72%, 178px);
-  height: 100%;
   color: #e4e0e0;
-  overflow: visible;
+  pointer-events: none;
   transform: translateX(var(--case-parallax, 0px));
 }
 .case-card-content {

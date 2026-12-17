@@ -107,9 +107,9 @@ export function createCardCarousel({
       return;
     }
 
-    const duration = Math.max(Math.min(330, travelDuration), travelDuration * Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const duration = travelDuration * Math.max(.35, Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
     const velocityFactor = delta * 1000 / duration;
-    const momentum = clamp(initialSpeed / velocityFactor, 0, .95);
+    const momentum = clamp(initialSpeed / velocityFactor, 0, 2.6);
     const start = performance.now();
     glideTarget = targetIndex;
 
@@ -120,10 +120,9 @@ export function createCardCarousel({
         return;
       }
       const rest = 1 - t;
-      const ease = t ** 3 * (t * (6 * t - 15) + 10);
-      // Carry some release velocity without letting a flick skip the middle of the move.
-      phase = from + delta * (ease + momentum * t * rest ** 4);
-      speed = velocityFactor * (30 * t ** 2 * rest ** 2 + momentum * rest ** 3 * (1 - 5 * t));
+      // Hermite interpolation keeps the finger's release velocity and lands at rest.
+      phase = from + delta * (t * t * (3 - 2 * t) + momentum * t * rest * rest);
+      speed = velocityFactor * rest * (6 * t + momentum * (1 - 3 * t));
       paintCurrent();
       raf = requestAnimationFrame(frame);
     };
@@ -345,7 +344,7 @@ export function createCardCarousel({
       const distance = Math.abs(releasePosition);
       const direction = distance >= commitDistance ? Math.sign(releasePosition) : 0;
       const target = direction && multiStep ? Math.round(releasePosition) || direction : direction;
-      animateTo(target, 0, false, duration);
+      animateTo(target, clampedVelocity, false, duration);
       return;
     }
     const projected = reducedMotion.matches ? releasePosition : phase + clampedVelocity * 0.16;

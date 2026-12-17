@@ -4,7 +4,7 @@ import { motionTime } from '../../preview/preview-tuning.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
 
 const glideDuration = 440;
-const edgeCompression = .22;
+const sideScale = .76;
 const cardGap = 12;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const smoothstep = t => t * t * (3 - 2 * t);
@@ -20,6 +20,8 @@ export function mountOnboarding({ onComplete, onSkip }) {
   const quizCard = document.getElementById('quiz-offer-card');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let stride = 0;
+  let perspective = 0;
+  let offerExtra = 0;
   let offerProgress = 0;
   let carousel;
 
@@ -42,42 +44,47 @@ export function mountOnboarding({ onComplete, onSkip }) {
     const art = makeCaseMotif(motif);
     art.classList.add('onboarding-card-art');
     card.append(art, copy);
-    return { card, art, copy };
+    return card;
   });
-  track.replaceChildren(...cards.map(({ card }) => card));
+  track.replaceChildren(...cards);
 
   function measure() {
-    const width = cards[0].card.offsetWidth;
+    const width = cards[0].offsetWidth;
     if (!width) return;
-    // Adjacent cards compress by complementary amounts, keeping the gap constant.
-    stride = width * (1 - edgeCompression / 2) + cardGap;
+    perspective = width * 3;
+    stride = width * (1 + sideScale) / 2 + cardGap;
+    offerExtra = Math.max(0, (quizCard.offsetWidth - width) / 2);
     carousel.repaint();
   }
 
-  function placeCard(card, offset) {
+  function placeCard(card, offset, opacity = 1, travel = stride) {
     const edge = smoothstep(Math.min(1, Math.abs(offset)));
-    const scaleX = 1 - edgeCompression * edge;
-    const scaleY = 1 - .1 * edge;
-    card.style.transform = `translateX(${stride * offset}px) scale(${scaleX}, ${scaleY})`;
-    return edge;
+    // Complementary projected sizes keep the gap open. Translate after projection
+    // so the card centre follows the pointer independently of depth.
+    const projectedScale = 1 - (1 - sideScale) * edge;
+    // Retain most of the size change even in renderers that flatten 3D layers.
+    const scale = 1 - .18 * edge;
+    const depth = perspective * (1 - scale / projectedScale);
+    const yaw = Math.sign(offset) * edge * 14;
+    card.style.transform = edge
+      ? `translateX(${travel * offset}px) perspective(${perspective}px) translateZ(${depth}px) rotateY(${yaw}deg) scale(${scale})`
+      : 'none';
+    card.style.filter = edge ? `blur(${4 * edge ** 2}px)` : 'none';
+    card.style.opacity = String(opacity * (1 - edge * .28));
   }
 
   function paint(index, phase = 0) {
     const position = index + phase + offerProgress;
-    cards.forEach(({ card, art, copy }, order) => {
+    cards.forEach((card, order) => {
       const offset = order - position;
       const distance = Math.abs(offset);
       const visible = distance < 1.65;
       card.style.visibility = visible ? 'visible' : 'hidden';
       if (!visible) return;
-      const edge = placeCard(card, offset);
-      card.style.opacity = String(1 - edge * .28);
-      card.style.clipPath = `inset(0 round ${2 + 16 * edge}px / ${2 + 160 * edge}px)`;
-      art.style.opacity = copy.style.opacity = String(1 - edge);
+      placeCard(card, offset, 1 - smoothstep(offerProgress), stride + offerExtra * offerProgress);
     });
     if (screen.dataset.view === 'quiz-travel') {
-      const edge = placeCard(quizCard, 1 - offerProgress);
-      quizCard.style.opacity = String(1 - edge);
+      placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
       quizOffer.style.setProperty('--offer-controls-opacity', String(clamp((offerProgress - .5) * 2, 0, 1)));
       screen.style.setProperty('--onboarding-footer-opacity', String(Math.max(0, 1 - offerProgress * 2)));
     }
@@ -86,7 +93,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   function select(index) {
     screen.dataset.step = String(index);
     progress.textContent = `${index + 1} / ${cards.length}`;
-    cards.forEach(({ card }, order) => {
+    cards.forEach((card, order) => {
       card.classList.toggle('is-current', order === index);
       card.setAttribute('aria-hidden', String(order !== index));
     });
@@ -116,7 +123,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   nextButton.addEventListener('click', () => {
     if (screen.hidden || stage.inert) return;
     if (carousel.getIndex() < cards.length - 1) carousel.moveBy(1, { deliberate: true });
-    else onComplete();
+    else if (!track.classList.contains('is-dragging')) onComplete();
   });
   skipButton.addEventListener('click', () => {
     if (!screen.hidden && !stage.inert) onSkip(carousel.getIndex());
@@ -147,6 +154,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
 
   function resetOfferStyles() {
     quizCard.style.removeProperty('transform');
+    quizCard.style.removeProperty('filter');
     quizCard.style.removeProperty('opacity');
     quizOffer.style.removeProperty('--offer-controls-opacity');
     screen.style.removeProperty('--onboarding-footer-opacity');
@@ -166,7 +174,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
     },
     async returnFromOffer() {
       screen.dataset.view = 'quiz-travel';
-      carousel.repaint();
+      measure();
       await slideOffer(0);
       screen.dataset.view = 'focus';
       stage.inert = false;
