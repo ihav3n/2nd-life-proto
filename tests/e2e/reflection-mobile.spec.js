@@ -200,22 +200,38 @@ for (const mode of ['practice', 'reflection']) {
       Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
       visualViewport.dispatchEvent(new Event('resize'));
     });
-    await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
-    await expect(screen).toHaveAttribute('data-phase', 'speaking');
+    // The short opening line can finish between Playwright commands. Read
+    // the streaming glyphs, their layout and the controls in a single frame.
     const line = screen.locator('.talk-live .talk-line').first();
-    await expect.poll(() => centerY(line)).toBeCloseTo(205, 0);
-    await expect(line).toHaveCSS('text-shadow', 'none');
-    await expect(field).toHaveCSS('text-shadow', 'none');
-    const visibleCenter = await line.evaluate(node => {
-      // Read the characters and their bounds in the same frame as new letters arrive.
-      const letters = [...node.querySelectorAll('.stream-character.is-visible')];
-      const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
-      const first = rects[0];
-      const last = rects.findLast(rect => Math.abs(rect.top - first.top) < 1);
-      return (first.left + last.right) / 2;
+    const opening = await screen.evaluate(async panel => {
+      const input = panel.querySelector('textarea');
+      while (panel.dataset.phase !== 'user') {
+        await new Promise(requestAnimationFrame);
+        const prompt = panel.querySelector('.talk-live .talk-line');
+        if (!prompt) continue;
+        const letters = [...prompt.querySelectorAll('.stream-character.is-visible')];
+        const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
+        const first = rects[0];
+        if (!first) continue;
+        const last = rects.findLast(rect => Math.abs(rect.top - first.top) < 1);
+        const box = prompt.getBoundingClientRect();
+        return {
+          phase: panel.dataset.phase,
+          x: (first.left + last.right) / 2,
+          y: box.top + box.height / 2,
+          promptShadow: getComputedStyle(prompt).textShadow,
+          fieldShadow: getComputedStyle(input).textShadow,
+          sendVisible: panel.querySelector('.talk-send').checkVisibility({ visibilityProperty: true }),
+        };
+      }
+      throw new Error('The prompt finished without a visible typing frame');
     });
-    expect(visibleCenter).toBeCloseTo(195, 0);
-    await expect(send).toBeHidden();
+    expect(opening.phase).toBe('speaking');
+    expect(opening.x).toBeCloseTo(195, 0);
+    expect(opening.y).toBeCloseTo(205, 0);
+    expect(opening.promptShadow).toBe('none');
+    expect(opening.fieldShadow).toBe('none');
+    expect(opening.sendVisible).toBe(false);
     await field.fill('Мне важно');
     await expect(send).toBeVisible();
     await expect(send).toBeEnabled();
