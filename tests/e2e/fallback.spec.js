@@ -51,3 +51,12 @@ test('the quiz invitation clips the heatmap to the six-point contour without sco
   await expect(phone.locator('#quiz-questions')).toBeVisible();
   await expect(chart.locator('canvas')).toBeHidden();
 });
+
+test('onboarding cards still turn without WebGL', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?plain=1');
+  await page.locator('#onboarding-next').click();
+  await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '1');
+  await expect(page.locator('.onboarding-gloss')).toHaveCount(0);
+});

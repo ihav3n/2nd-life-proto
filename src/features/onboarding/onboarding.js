@@ -29,6 +29,9 @@ export function mountOnboarding({ onComplete, onSkip }) {
   let lastCardDrag = 0;
   let swipeStart;
   let carousel;
+  let gloss;
+  let glossRequested = false;
+  const faces = [];
 
   const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
     const card = document.createElement('article');
@@ -55,7 +58,25 @@ export function mountOnboarding({ onComplete, onSkip }) {
 
   function measure() {
     const width = cards[0].offsetWidth;
-    if (!width) return;
+    if (!width || reduceMotion.matches) {
+      gloss?.destroy();
+      gloss = undefined;
+      glossRequested = false;
+      if (!width) return;
+    } else if (!glossRequested) {
+      glossRequested = true;
+      import('./card-gloss.js').then(({ createCardGloss }) => {
+        if (!glossRequested || gloss || !track.clientWidth) return;
+        gloss = createCardGloss(track);
+        gloss?.resize(cards[0].offsetWidth, cards[0].offsetHeight);
+        carousel.repaint();
+      }).catch(() => {
+        // A missing optional shader must leave the carousel usable.
+        glossRequested = false;
+      });
+    } else {
+      gloss?.resize(width, cards[0].offsetHeight);
+    }
     perspective = width * 3;
     stride = width * (1 + sideScale) / 2 + cardGap;
     offerExtra = Math.max(0, (quizCard.offsetWidth - width) / 2);
@@ -70,7 +91,11 @@ export function mountOnboarding({ onComplete, onSkip }) {
     // Retain most of the size change even in renderers that flatten 3D layers.
     const scale = 1 - .18 * edge;
     const depth = perspective * (1 - scale / projectedScale);
-    const yaw = Math.sign(offset) * edge * 14;
+    const tilt = 4 * edge * (1 - edge);
+    const yaw = reduceMotion.matches ? 0 : Math.sign(offset) * (edge * 14 + tilt * 11);
+    if (gloss && Math.abs(offset) < 1 && card !== quizCard) {
+      faces.push([travel * offset, yaw * Math.PI / 180, projectedScale, opacity * (1 - edge)]);
+    }
     card.style.transform = edge
       ? `translateX(${travel * offset}px) perspective(${perspective}px) translateZ(${depth}px) rotateY(${yaw}deg) scale(${scale})`
       : 'none';
@@ -81,6 +106,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   function paint(index, phase = 0) {
     lastCardDrag = index === cards.length - 1 ? Math.max(0, phase) : 0;
     const position = index + phase + offerProgress;
+    faces.length = 0;
     cards.forEach((card, order) => {
       const offset = order - position;
       const distance = Math.abs(offset);
@@ -89,6 +115,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
       if (!visible) return;
       placeCard(card, offset, 1 - smoothstep(offerProgress), stride + offerExtra * offerProgress);
     });
+    gloss?.draw(faces);
     if (screen.dataset.view === 'quiz-travel') {
       placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
       const controls = smoothstep(clamp((offerProgress - .62) / .38, 0, 1));
@@ -155,6 +182,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
     if (!screen.hidden && !stage.inert) onSkip(carousel.getIndex());
   });
   new ResizeObserver(measure).observe(track);
+  reduceMotion.addEventListener('change', measure);
 
   // Keep the sweep continuous with the drag. Give the content its own time
   // to settle even when the swipe has already covered most of the distance.

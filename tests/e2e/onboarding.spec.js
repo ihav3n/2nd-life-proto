@@ -158,3 +158,24 @@ test('reduced motion changes cards and opens and returns from the quiz offer', a
   await expect(onboarding).toBeVisible();
   await expect(onboarding).toHaveAttribute('data-step', '4');
 });
+
+test('gloss uses a single WebGL surface for the moving deck and releases it on exit', async ({ page }) => {
+  const gloss = page.locator('.onboarding-gloss');
+  await expect(gloss).toHaveCount(1);
+  await expect(gloss).toHaveCSS('pointer-events', 'none');
+  expect(await gloss.evaluate(canvas => canvas.getContext('webgl2').getError())).toBe(0);
+  await page.mouse.move(260, 400);
+  await page.mouse.down();
+  await page.mouse.move(130, 400, { steps: 6 });
+  const tilt = await page.locator('.onboarding-card.is-current').evaluate(card =>
+    new DOMMatrix(getComputedStyle(card).transform).m13);
+  expect(tilt).toBeGreaterThan(.2);
+  await page.mouse.up();
+  await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '1');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(gloss).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(gloss).toHaveCount(1);
+  await page.locator('#onboarding-skip').click();
+  await expect(gloss).toHaveCount(0);
+});
