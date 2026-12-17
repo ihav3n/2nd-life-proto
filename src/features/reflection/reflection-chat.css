@@ -88,3 +88,11 @@
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
 .reflection-greeting-question { margin-top: 8px; }
 .reflection-footer { min-height: 44px; }
+
+.reflection-screen[data-state='entering'] .reflection-footer {
+  grid-row: 2;
+  opacity: var(--reflection-depth, 0);
+}
+.reflection-screen[data-state='chat'] .reflection-footer:has(.talk-native) {
+  animation: none;
+}

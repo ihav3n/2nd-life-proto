@@ -26,7 +26,7 @@ test('the preview follows the active palette without touching phone progress', a
   await phone.locator('[data-space="reflection"]').click();
   await expect(page.getByLabel('Палитра', { exact: true })).toHaveValue('reflection');
   await phone.locator('#reflection-start').click();
-  await phone.locator('#reflection-composer .talk-reply').click();
+  await expect(phone.locator('#reflection-composer .talk-reply')).toBeHidden();
   await phone.locator('#reflection-composer .talk-keyboard').click();
   await phone.locator('#reflection-composer .talk-send').click();
   await expect(phone.locator('#reflection-transcript')).toContainText('Мне трудно отказывать');

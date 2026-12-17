@@ -1,7 +1,76 @@
 import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
+function mountNativeReply({ screen, form, snapshot, onSubmit }) {
+  const input = form.querySelector('input');
+  const send = form.querySelector('.talk-send');
+  const viewport = window.visualViewport;
+  let frame;
+
+  function updateViewport() {
+    frame = undefined;
+    const bounds = screen.getBoundingClientRect();
+    const top = Math.max(0, Math.round(viewport.offsetTop - bounds.top));
+    const bottom = Math.max(0, Math.round(bounds.bottom - viewport.offsetTop - viewport.height));
+    screen.toggleAttribute('data-talk-keyboard', top + bottom > 60 && viewport.scale === 1);
+    screen.style.setProperty('--talk-viewport-top', top + 'px');
+    screen.style.setProperty('--talk-viewport-bottom', bottom + 'px');
+  }
+
+  function scheduleViewport() {
+    frame ??= requestAnimationFrame(updateViewport);
+  }
+
+  input.addEventListener('focus', () => {
+    if (!viewport) return;
+    viewport.addEventListener('resize', scheduleViewport);
+    viewport.addEventListener('scroll', scheduleViewport);
+    scheduleViewport();
+  });
+  input.addEventListener('blur', () => {
+    viewport?.removeEventListener('resize', scheduleViewport);
+    viewport?.removeEventListener('scroll', scheduleViewport);
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    screen.removeAttribute('data-talk-keyboard');
+    screen.style.removeProperty('--talk-viewport-top');
+    screen.style.removeProperty('--talk-viewport-bottom');
+  });
+
+  function focusInput() {
+    input.focus({ preventScroll: true });
+  }
+
+  function clear() {
+    input.value = '';
+    send.disabled = true;
+  }
+
+  input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+  send.addEventListener('pointerdown', event => event.preventDefault());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const answer = input.value.trim();
+    if (!answer || send.disabled || form.closest('[hidden], [inert]')) return;
+    clear();
+    onSubmit(answer, snapshot());
+    if (form.closest('[hidden], [inert]')) input.blur();
+    else focusInput();
+  });
+
+  return {
+    focusInput,
+    close() {
+      input.blur();
+      clear();
+    },
+  };
+}
+
 export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
+  const form = composer.querySelector('.talk-native');
+  if (form) return mountNativeReply({ screen, form, snapshot, onSubmit });
+
   const opener = composer.querySelector('.talk-reply');
   const panel = composer.querySelector('.talk-keyboard-panel');
   const keyboard = composer.querySelector('.talk-keyboard');
@@ -79,5 +148,5 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
   });
 
-  return { open, close };
+  return { open, close, focusInput() {} };
 }

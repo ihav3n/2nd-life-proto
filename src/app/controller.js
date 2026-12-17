@@ -121,6 +121,7 @@ export function mountApp(model) {
     elements.call.dataset.phase = phase;
     elements.call.dataset.paused = String(paused);
     elements.practiceComposer.hidden = phase !== 'user';
+    if (phase === 'user' && !paused) practiceReply.focusInput();
     elements.reviewButton.hidden = phase !== 'complete';
     elements.hintButton.hidden = phase === 'complete';
     elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Вы' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';

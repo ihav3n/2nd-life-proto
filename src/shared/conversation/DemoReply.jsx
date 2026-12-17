@@ -1,4 +1,20 @@
+import { isTestFrame } from '../../preview/preview-environment.js';
+
 export function DemoReply() {
+  if (!isTestFrame()) {
+    return (
+      <form className="talk-native">
+        <input type="text" aria-label="Ваш ответ" placeholder="Ваш ответ" enterKeyHint="send" autoComplete="off" />
+        <button className="talk-send" type="submit" aria-label="Отправить" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 20V4m-7 7 7-7 7 7" />
+          </svg>
+        </button>
+      </form>
+    );
+  }
+
   return (
     <>
       <button className="text-button talk-reply" type="button">

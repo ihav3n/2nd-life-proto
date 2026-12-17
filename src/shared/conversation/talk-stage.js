@@ -39,7 +39,9 @@ export function mountTalkStage(screen, transcript) {
       live.style.setProperty('--talk-focus-room', `${Math.max(1, end - start)}px`);
       const halfHeight = focus.offsetHeight / 2;
       const focusY = parseFloat(getComputedStyle(screen).getPropertyValue('--talk-focus-y')) / 100;
-      const wanted = screen.clientHeight * focusY - transcript.offsetTop;
+      const wanted = screen.hasAttribute('data-talk-keyboard')
+        ? paneHeight / 2
+        : screen.clientHeight * focusY - transcript.offsetTop;
       const center = Math.min(end - halfHeight, Math.max(start + halfHeight, wanted));
       live.style.setProperty('--talk-focus-center', `${center}px`);
       screen.style.setProperty('--talk-current-bottom', `${transcript.offsetTop + center + halfHeight}px`);

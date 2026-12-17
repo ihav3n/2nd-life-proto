@@ -23,6 +23,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   const transcript = document.getElementById('reflection-transcript');
   const draft = document.getElementById('reflection-draft');
   const composer = document.getElementById('reflection-composer');
+  const input = composer.querySelector('input');
   const footer = composer.closest('.reflection-footer');
   const stage = mountTalkStage(screen, transcript);
   let state = 'welcome';
@@ -44,8 +45,11 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     welcome.hidden = state === 'chat';
     welcome.inert = state !== 'welcome';
     const showConversation = state === 'chat' || (state === 'leaving' && withdrawingChat);
-    transcript.hidden = footer.hidden = !showConversation;
-    transcript.inert = footer.inert = state !== 'chat';
+    const enteringWithInput = state === 'entering' && input;
+    transcript.hidden = !showConversation;
+    transcript.inert = state !== 'chat';
+    footer.hidden = !showConversation && !enteringWithInput;
+    footer.inert = state !== 'chat' && !enteringWithInput;
     onConversationChange(state === 'entering' || state === 'chat');
   }
 
@@ -53,12 +57,14 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     if (state !== 'welcome') return;
     state = 'entering';
     paint();
-    screen.focus({ preventScroll: true });
+    // iOS needs focus within the original tap, before the dive animation completes.
+    if (input) demoReply.focusInput();
+    else screen.focus({ preventScroll: true });
     onDive(true, () => {
       state = 'chat';
       paint();
       stage.present(latest, recentReply, { animate: false });
-      composer.querySelector('.talk-reply').focus({ preventScroll: true });
+      if (!input) demoReply.open();
     }, instant);
   }
 
@@ -100,6 +106,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     },
   });
 
+  if (input) transcript.addEventListener('click', () => input.blur());
   start.addEventListener('click', () => enter());
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
