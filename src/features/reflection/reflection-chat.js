@@ -21,6 +21,11 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   const welcome = document.getElementById('reflection-welcome');
   const start = document.getElementById('reflection-start');
   const transcript = document.getElementById('reflection-transcript');
+  const stream = document.getElementById('reflection-stream');
+  const archive = document.getElementById('reflection-archive');
+  const list = archive.querySelector('ol');
+  const historyOpen = document.getElementById('reflection-archive-open');
+  const historyBack = document.getElementById('reflection-archive-back');
   const draft = document.getElementById('reflection-draft');
   const composer = document.getElementById('reflection-composer');
   const input = composer.querySelector('textarea');
@@ -79,12 +84,30 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     });
   }
 
+  // Store completed pairs independently of the live region and its typing spans.
+  function remember(answer) {
+    const pair = document.createElement('li');
+    const question = latest.querySelector('.talk-line').textContent;
+    pair.append(guideMessage(question), makeTalkMessage('Вы', answer));
+    list.append(pair);
+    historyOpen.hidden = archive.hidden = false;
+  }
+
+  function returnToTurn() {
+    stream.scrollTo({ top: 0 });
+    if (input) demoReply.focusInput();
+    else historyOpen.focus({ preventScroll: true });
+  }
+
   function paint() {
     screen.dataset.state = state;
     welcome.hidden = state === 'chat';
     welcome.inert = state !== 'welcome';
     const showConversation = state === 'chat' || (state === 'leaving' && withdrawingChat);
     const enteringWithInput = state === 'entering' && input;
+    stream.hidden = !showConversation && !enteringWithInput;
+    stream.inert = state !== 'chat' && !enteringWithInput;
+    if (!showConversation) stream.scrollTop = 0;
     transcript.hidden = !showConversation;
     transcript.inert = state !== 'chat';
     footer.hidden = !showConversation && !enteringWithInput;
@@ -131,6 +154,8 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     snapshot: stage.snapshot,
     getExample: () => example()[0],
     onSubmit(text, before) {
+      remember(text);
+      stream.scrollTop = 0;
       // The guide listens, explores the situation, then helps rehearse the answer.
       if (reviewing) emotionId = 'Curious';
       else if (step === 0) emotionId = 'Tender';
@@ -150,11 +175,17 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   });
 
   if (input) transcript.addEventListener('click', () => input.blur());
+  historyOpen.addEventListener('click', () => {
+    historyBack.focus({ preventScroll: true });
+    stream.scrollTo({ top: stream.clientHeight });
+  });
+  historyBack.addEventListener('click', returnToTurn);
   start.addEventListener('click', () => enter());
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    returnToWelcome();
+    if (stream.scrollTop > 0) returnToTurn();
+    else returnToWelcome();
   });
 
   return {

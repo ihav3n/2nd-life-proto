@@ -18,26 +18,37 @@ export function Reflection() {
           Поговорить
         </button>
       </div>
-      <div
-        className="reflection-transcript talk-scroll"
-        id="reflection-transcript"
-        role="region"
-        aria-label="Текущая реплика"
-        hidden
-      >
-        <div className="talk-exchange">
-          <div className="talk-live" aria-live="polite" aria-atomic="true">
-            <div className="talk-message talk-draft" id="reflection-draft" hidden>
-              <p className="talk-line" aria-live="polite"></p>
+      <div className="reflection-stream" id="reflection-stream" hidden>
+        <div className="reflection-turn">
+          <button className="text-button reflection-history-link" id="reflection-archive-open"
+            type="button" aria-controls="reflection-archive" hidden>История</button>
+          <div
+            className="reflection-transcript talk-scroll"
+            id="reflection-transcript"
+            role="region"
+            aria-label="Текущая реплика"
+            hidden
+          >
+            <div className="talk-exchange">
+              <div className="talk-live" aria-live="polite" aria-atomic="true">
+                <div className="talk-message talk-draft" id="reflection-draft" hidden>
+                  <p className="talk-line" aria-live="polite"></p>
+                </div>
+              </div>
             </div>
           </div>
+          <footer className="reflection-footer talk-dock" hidden>
+            <div className="talk-composer" id="reflection-composer">
+              <DemoReply />
+            </div>
+          </footer>
         </div>
+        <section className="reflection-archive" id="reflection-archive" aria-label="История рефлексии" hidden>
+          <button className="text-button reflection-history-link" id="reflection-archive-back"
+            type="button" aria-controls="reflection-transcript">К разговору</button>
+          <ol />
+        </section>
       </div>
-      <footer className="reflection-footer talk-dock" hidden>
-        <div className="talk-composer" id="reflection-composer">
-          <DemoReply />
-        </div>
-      </footer>
     </section>
   );
 }
