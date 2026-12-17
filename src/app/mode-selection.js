@@ -29,6 +29,7 @@ export function mountModeSelection(onScroll) {
   const screen = document.getElementById('mode-selection');
   const stage = document.getElementById('mode-stage');
   const scroll = document.getElementById('practice-scroll');
+  const tabs = document.getElementById('space-tabs');
   const shelf = document.getElementById('home-screen');
   const openTarget = document.getElementById('mode-open');
   const track = document.getElementById('mode-slides');
@@ -86,6 +87,10 @@ export function mountModeSelection(onScroll) {
       hint.setAttribute('aria-hidden', String(showCategories));
     }
     const reveal = clamp((position - .44) / .48, 0, 1);
+    // Fade in with the cards, then uncover the action as it settles above the tabs.
+    const cover = clamp(reveal * 1.6, 0, 1);
+    const settle = clamp((position - .9) / .1, 0, 1);
+    tabs.style.setProperty('--practice-opacity', String(cover * (1 - .7 * settle)));
     const entry = reducedMotion.matches ? Number(showCategories) : reveal * reveal * (3 - 2 * reveal);
     caseCarousel.style.opacity = String(entry);
     caseCarousel.style.scale = String(.78 + .22 * entry);

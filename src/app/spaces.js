@@ -402,7 +402,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
     source.style.translate = `${-direction * amount * 28}px 0`;
     destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
-    tabs.style.setProperty('--fade-opacity', String(Math.max(0, 1 - position)));
+    const profileWeight = Math.max(0, 1 - position);
+    const practiceWeight = 1 - Math.abs(position - 1);
+    tabs.style.setProperty('--fade-opacity',
+      `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, position);
     if (depth) {
       artwork.setDive(depth * (1 - amount));

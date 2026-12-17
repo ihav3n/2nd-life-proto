@@ -1,20 +1,27 @@
 .profile-screen {
   --profile-fade: calc(var(--space-tab-bottom) + 128px);
+  scroll-padding-top: calc(var(--scene-top) + 72px);
   scroll-padding-bottom: var(--profile-fade);
   touch-action: pan-y pinch-zoom;
   display: flex;
   flex-direction: column;
   gap: clamp(12px, 2dvh, 18px);
-  padding: var(--scene-top) var(--scene-gutter) var(--profile-fade);
+  padding: 0 var(--scene-gutter) var(--profile-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .profile-heading {
+  --edge-direction: to top;
+  --edge-inset: calc(-1 * var(--scene-top)) calc(4px - var(--scene-gutter)) -68px;
+  position: sticky;
+  top: var(--scene-top);
+  z-index: 3;
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-inline: -4px;
+  margin: var(--scene-top) -4px 0;
 }
 .profile-screen:focus, .space-conversation-header h1:focus { outline: none; }
 .profile-login {
@@ -153,9 +160,46 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
-/* Keep both layers mounted during a tab gesture so the fade tracks the finger. */
-.space-tabs { --fade-bottom: var(--space-tab-bottom); --fade-opacity: 0; }
-.space-shell[data-view='profile'] .space-tabs { --fade-opacity: 1; }
+/* The two edges share the same falloff, mirrored around the scrolling content. */
+.space-tabs {
+  --fade-opacity: 0;
+  --profile-opacity: 0;
+  --edge-direction: to bottom;
+  --edge-inset: -68px 0 calc(-1 * var(--space-tab-bottom));
+}
+.profile-screen:not([data-no-portrait]) ~ .space-tabs { --profile-opacity: 1; }
+.space-shell[data-view='profile'] .space-tabs { --fade-opacity: var(--profile-opacity); }
+.space-shell[data-view='chooser'] .space-tabs { --fade-opacity: var(--practice-opacity, 0); }
+:is(.profile-screen:not([data-no-portrait]) .profile-heading, .space-tabs)::before,
+:is(.profile-screen:not([data-no-portrait]) .profile-heading, .space-tabs)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--edge-inset);
+  pointer-events: none;
+  opacity: var(--fade-opacity, 1);
+  background: linear-gradient(var(--edge-direction), transparent, rgb(0 0 0 / 54%) 52px, black 88px);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  mask-image: linear-gradient(var(--edge-direction), transparent, black 64px);
+}
+:is(.profile-screen:not([data-no-portrait]) .profile-heading, .space-tabs)::after {
+  background: transparent;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(var(--edge-direction), transparent 26px, black 76px);
+}
+@supports (animation-timeline: scroll()) {
+  .profile-heading::before, .profile-heading::after {
+    animation: profile-heading-fade linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0px 48px;
+  }
+  @keyframes profile-heading-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
 #quiz-result { padding-bottom: 0; }
 #quiz-result .quiz-result-body {
   padding-bottom: calc(142px + var(--intro-bottom));
@@ -166,8 +210,8 @@
   position: absolute;
   inset: auto 0 var(--intro-bottom);
 }
-:is(.profile-screen:not([data-no-portrait]) ~ .space-tabs, .quiz-result .intro-footer)::before,
-:is(.profile-screen:not([data-no-portrait]) ~ .space-tabs, .quiz-result .intro-footer)::after {
+.quiz-result .intro-footer::before,
+.quiz-result .intro-footer::after {
   content: '';
   position: absolute;
   z-index: -1;
@@ -179,7 +223,7 @@
   backdrop-filter: blur(3px);
   mask-image: linear-gradient(transparent, black 78px);
 }
-:is(.profile-screen:not([data-no-portrait]) ~ .space-tabs, .quiz-result .intro-footer)::after {
+.quiz-result .intro-footer::after {
   background: transparent;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
