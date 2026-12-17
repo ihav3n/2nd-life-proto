@@ -6,6 +6,7 @@ import { makeCaseMotif } from '../../shared/case-motifs.js';
 const glideDuration = 440;
 const sideScale = .76;
 const cardGap = 12;
+const commitDistance = .22;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const smoothstep = t => t * t * (3 - 2 * t);
 
@@ -18,11 +19,15 @@ export function mountOnboarding({ onComplete, onSkip }) {
   const progress = document.getElementById('onboarding-position');
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
+  const offerTitle = document.getElementById('quiz-offer-title');
+  const offerDescription = quizCard.querySelector('p');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let stride = 0;
   let perspective = 0;
   let offerExtra = 0;
   let offerProgress = 0;
+  let lastCardDrag = 0;
+  let swipeStart;
   let carousel;
 
   const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
@@ -74,6 +79,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   }
 
   function paint(index, phase = 0) {
+    lastCardDrag = index === cards.length - 1 ? Math.max(0, phase) : 0;
     const position = index + phase + offerProgress;
     cards.forEach((card, order) => {
       const offset = order - position;
@@ -85,7 +91,11 @@ export function mountOnboarding({ onComplete, onSkip }) {
     });
     if (screen.dataset.view === 'quiz-travel') {
       placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
-      quizOffer.style.setProperty('--offer-controls-opacity', String(clamp((offerProgress - .5) * 2, 0, 1)));
+      // One timeline for both directions, including a swipe released mid-travel.
+      const reveal = (start, end) => smoothstep(clamp((offerProgress - start) / (end - start), 0, 1));
+      offerTitle.style.opacity = String(reveal(.32, .84));
+      offerDescription.style.opacity = String(reveal(.5, .96));
+      quizOffer.style.setProperty('--offer-controls-opacity', String(reveal(.62, 1)));
       screen.style.setProperty('--onboarding-footer-opacity', String(Math.max(0, 1 - offerProgress * 2)));
     }
   }
@@ -115,10 +125,29 @@ export function mountOnboarding({ onComplete, onSkip }) {
     },
     getWidth: () => stride,
     // Returning the pointer to its start should cancel even a fast reversal.
-    commitDistance: .22,
+    commitDistance,
     lockAxis: true,
     wheel: true,
   });
+
+  // The offer is a separate scene. Carry the carousel's edge drag into its
+  // handoff before the carousel can spring back to the final card.
+  stage.addEventListener('pointerdown', event => {
+    if (event.isPrimary && event.button === 0 && carousel.getIndex() === cards.length - 1) {
+      swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  });
+  stage.addEventListener('pointerup', event => {
+    if (swipeStart?.id !== event.pointerId || !stage.hasPointerCapture(event.pointerId)) return;
+    const dx = swipeStart.x - event.clientX;
+    const dy = swipeStart.y - event.clientY;
+    swipeStart = null;
+    if (dx < stride * commitDistance || dx <= Math.abs(dy)) return;
+    offerProgress = lastCardDrag;
+    carousel.cancel();
+    onComplete();
+  }, true);
+  stage.addEventListener('lostpointercapture', () => { swipeStart = null; });
 
   nextButton.addEventListener('click', () => {
     if (screen.hidden || stage.inert) return;
@@ -138,7 +167,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
       return Promise.resolve();
     }
     const start = performance.now();
-    const duration = motionTime('intro', glideDuration);
+    const duration = motionTime('intro', glideDuration) * Math.abs(to - from);
     return new Promise((resolve) => {
       function frame(now) {
         const t = clamp((now - start) / duration, 0, 1);
@@ -156,6 +185,8 @@ export function mountOnboarding({ onComplete, onSkip }) {
     quizCard.style.removeProperty('transform');
     quizCard.style.removeProperty('filter');
     quizCard.style.removeProperty('opacity');
+    offerTitle.style.removeProperty('opacity');
+    offerDescription.style.removeProperty('opacity');
     quizOffer.style.removeProperty('--offer-controls-opacity');
     screen.style.removeProperty('--onboarding-footer-opacity');
   }

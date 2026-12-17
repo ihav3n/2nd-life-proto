@@ -57,6 +57,22 @@ for (const width of [320, 390]) {
   test.describe(`Swipe at ${width}px`, () => {
     test.use({ viewport: { width, height: width === 320 ? 568 : 844 } });
 
+    test('the card has equal clearance above and below with and without a safe area', async ({ page }) => {
+      for (const safeTop of [0, width === 320 ? 44 : 62]) {
+        await page.evaluate(top => document.documentElement.style.setProperty('--safe-top', top + 'px'), safeTop);
+        const card = await page.locator('.onboarding-card.is-current').boundingBox();
+        const next = await page.locator('#onboarding-next').boundingBox();
+        const below = next.y - card.y - card.height;
+        expect(next.height).toBe(53);
+        expect(below).toBeGreaterThanOrEqual(24);
+        for (const selector of ['#onboarding-skip', '#onboarding-position']) {
+          const control = await page.locator(selector).boundingBox();
+          expect(control.y).toBeGreaterThanOrEqual(safeTop);
+          expect(card.y - control.y - control.height).toBeCloseTo(below, 1);
+        }
+      }
+    });
+
     test('cards follow the pointer in 3D and regain focus after a reversal', async ({ page }) => {
       const onboarding = page.locator('#onboarding');
       await drag(page, 140);
@@ -71,14 +87,28 @@ for (const width of [320, 390]) {
   });
 }
 
-test('the top controls clear the cards on a short screen with a safe area', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.addStyleTag({ content: ':root { --safe-top: 44px; }' });
-  const card = await page.locator('.onboarding-card.is-current').boundingBox();
-  for (const selector of ['#onboarding-skip', '#onboarding-position']) {
-    const control = await page.locator(selector).boundingBox();
-    expect(control.y + control.height).toBeLessThan(card.y);
-  }
+test('the last swipe can reverse or continue to the offer and back', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (let step = 1; step < 5; step++) await page.locator('#onboarding-next').click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const onboarding = page.locator('#onboarding');
+  await page.mouse.move(260, 400);
+  await page.mouse.down();
+  await page.mouse.move(120, 400, { steps: 6 });
+  await page.mouse.move(260, 400, { steps: 6 });
+  await page.mouse.up();
+  await expect(onboarding).toHaveAttribute('data-view', 'focus');
+  await expect(page.locator('#onboarding-track')).not.toHaveClass(/is-dragging/);
+  await page.mouse.down();
+  await page.mouse.move(120, 400, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('#quiz-offer-title')).toBeFocused();
+  await page.mouse.down();
+  await page.mouse.move(260, 400, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('#onboarding-next')).toBeFocused();
+  await expect(page.locator('#profile-quiz')).toHaveCSS('transition-duration', '0s');
+  await expect(onboarding).toHaveAttribute('data-step', '4');
 });
 
 test('the next button reaches the quiz offer and its back action returns to cards', async ({ page }) => {

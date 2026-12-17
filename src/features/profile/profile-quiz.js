@@ -29,6 +29,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   const answers = byId('quiz-answers');
   const progress = byId('quiz-progress');
   const questionBody = questions.querySelector('.quiz-question-body');
+  const prompt = questionBody.querySelector('.quiz-prompt');
   const choices = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
@@ -112,9 +113,9 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     questionBody.scrollTop = 0;
   }
 
-  function rise(element, delay, duration) {
+  function rise(element, delay, duration, distance = 8) {
     return element.animate([
-      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 0, transform: `translateY(${distance}px)` },
       { opacity: 1, transform: 'translateY(0)' },
     ], { delay, duration, easing, fill: 'backwards' });
   }
@@ -131,7 +132,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
         const animations = [
           questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing }),
           rise(questions.querySelector('.quiz-header'), 35, 200),
-          rise(questionBody.querySelector('.quiz-prompt'), 75, 240),
+          rise(prompt, 75, 240),
           rise(answers, 125, 220),
         ];
         await Promise.allSettled(animations.map(animation => animation.finished));
@@ -166,7 +167,12 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     for (const [index, row] of Array.from(metrics.children).entries()) {
       animations.push(rise(row, start + 680 + index * 80, 440));
     }
-    animations.push(rise(result.querySelector('footer'), start + 1160, 440));
+    const footerStart = start + 1160;
+    const footerDuration = 440;
+    animations.push(
+      rise(result.querySelector('footer'), footerStart, footerDuration, 48),
+      rise(byId('quiz-done'), footerStart + footerDuration, 240),
+    );
     return animations;
   }
 
@@ -204,38 +210,63 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     }
   }
 
-  async function transition(panel, heading, update) {
+  async function moveQuestion(index) {
     if (busy) return;
     setBusy(true);
-    const panels = { offer, questions };
-    const stayingInQuestions = panel === 'questions' && screen.dataset.panel === 'questions';
-    const outgoing = stayingInQuestions ? questionBody : panels[screen.dataset.panel];
-    const incoming = stayingInQuestions ? questionBody : panels[panel];
-
+    let outgoing;
     try {
-      if (!reducedMotion.matches) {
-        const exit = outgoing.animate([{ opacity: 1 }, { opacity: 0 }], {
-          delay: stayingInQuestions ? 35 : 0, duration: 75, easing, fill: 'both',
+      const direction = Math.sign(index - step);
+      if (!reducedMotion.matches && questionBody.animate) {
+        // Keep the old scroll position under the new step without duplicating live IDs.
+        outgoing = questionBody.cloneNode(true);
+        outgoing.inert = true;
+        outgoing.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        questionBody.before(outgoing);
+        outgoing.scrollTop = questionBody.scrollTop;
+      }
+      drawQuestion(index);
+      if (outgoing) {
+        const enter = [
+          { opacity: 0, transform: `translateX(${direction * 14}px)` },
+          { opacity: 1, transform: 'translateX(0)' },
+        ];
+        const animations = [
+          outgoing.animate([
+            { opacity: 1, transform: 'translateX(0)' },
+            { opacity: 0, transform: `translateX(${-direction * 10}px)` },
+          ], { delay: 35, duration: 160, easing, fill: 'both' }),
+          prompt.animate(enter, { delay: 75, duration: 220, easing, fill: 'backwards' }),
+          answers.animate(enter, { delay: 125, duration: 200, easing, fill: 'backwards' }),
+        ];
+        await Promise.allSettled(animations.map(animation => animation.finished));
+      }
+    } finally {
+      outgoing?.remove();
+      setBusy(false);
+      title.focus({ preventScroll: true });
+    }
+  }
+
+  async function returnToOffer() {
+    setBusy(true);
+    try {
+      if (!reducedMotion.matches && questions.animate) {
+        const exit = questions.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 75, easing, fill: 'both',
         });
         await exit.finished.catch(() => {});
-        update?.();
-        showPanel(panel);
+        showPanel('offer');
         exit.cancel();
-        await incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+        await offer.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: 145, easing,
         }).finished.catch(() => {});
       } else {
-        update?.();
-        showPanel(panel);
+        showPanel('offer');
       }
     } finally {
       setBusy(false);
+      offerTitle.focus({ preventScroll: true });
     }
-    heading.focus({ preventScroll: true });
-  }
-
-  function moveQuestion(index) {
-    return transition('questions', title, () => drawQuestion(index));
   }
 
   byId('quiz-start').addEventListener('click', enterQuestions);
@@ -243,7 +274,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     if (busy) return;
     if (step !== -1) moveQuestion(step - 1);
     else if (fromProfile) leave(null);
-    else transition('offer', offerTitle);
+    else returnToOffer();
   });
   byId('quiz-done').addEventListener('click', () => leave(portrait));
   offerBack.addEventListener('click', returnToCards);

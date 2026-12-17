@@ -53,6 +53,13 @@
   .profile-empty .quiz-chart { inline-size: min(100%, 31dvh); }
 }
 
+.quiz-questions {
+  /* Keep the header behind the wave backdrop while the portrait finishes entering. */
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
 .quiz-header {
   z-index: 1;
   display: grid;
@@ -93,7 +100,7 @@
   padding-inline: var(--intro-gutter);
 }
 .quiz-question-body {
-  flex: 1;
+  grid-area: 2 / 1;
   display: flex;
   flex-direction: column;
   justify-content: safe center;
