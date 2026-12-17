@@ -1,7 +1,7 @@
 .space-shell {
   --mode-art-center: 40%;
   --mode-art-width: min(96%, 378px, 45dvh);
-  --space-tab-bottom: max(70px, calc(env(safe-area-inset-bottom) + 36px));
+  --space-tab-bottom: max(12px, env(safe-area-inset-bottom));
   position: relative;
   width: min(100%, 440px);
   height: 100dvh;
@@ -23,11 +23,10 @@
 }
 .mode-stage {
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }
-.mode-stage.is-dragging, .mode-stage.is-dragging .mode-open { cursor: grabbing; }
 .mode-selection {
   --practice-hero-y: 61%;
   --practice-shelf-y: max(78px, calc(var(--scene-top) + clamp(32px, 5.2dvh, 46px)));
@@ -62,7 +61,6 @@
   display: block;
   transform: var(--orb-shape);
 }
-[data-mode-preview] > .portrait-model { opacity: calc(1 - var(--mode-preview)); }
 .mode-material:not(:has(canvas))::before {
   content: '';
   position: absolute;
@@ -84,8 +82,6 @@
   display: grid;
   gap: var(--practice-heading-gap);
   text-align: center;
-  opacity: var(--copy-opacity, 0);
-  transform: translateX(var(--copy-x, 0px));
   pointer-events: none;
 }
 .mode-copy h1 {
@@ -130,7 +126,7 @@
   transform: translateX(-50%);
   color: #c2c2c2;
   background: transparent;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 .mode-open { top: 18%; width: 82%; height: 62%; border-radius: 20px; }
 .mode-open:focus-visible { outline-offset: -4px; }
@@ -151,8 +147,7 @@
   -webkit-user-select: none;
   cursor: grab;
 }
-.space-tabs.is-turning, .space-tabs.is-turning button,
-.space-shell:has(.mode-stage.is-dragging) .space-tabs { cursor: grabbing; }
+.space-tabs.is-turning, .space-tabs.is-turning button { cursor: grabbing; }
 .space-tabs button {
   position: absolute;
   top: 0;
@@ -195,10 +190,11 @@
   background: #fff;
   pointer-events: none;
 }
+:root[data-preview-frame]:not([data-preview-device='home']) .space-shell { --space-tab-bottom: 30px; }
+:root:not([data-preview-frame]) .mode-device-indicator,
 :root[data-preview-device='home'] .mode-device-indicator { display: none; }
 
 @media (max-height: 680px) {
-  .space-shell { --space-tab-bottom: max(43px, calc(env(safe-area-inset-bottom) + 12px)); }
   .mode-selection {
     --practice-hero-y: 65%;
     --practice-shelf-y: max(72px, calc(var(--scene-top) + 26px));
@@ -229,4 +225,3 @@
   height: 100%;
   scroll-snap-align: start;
 }
-.practice-scroll .mode-stage { touch-action: pan-y; }

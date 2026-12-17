@@ -23,7 +23,10 @@ export function AccountHeader({ navigate }) {
         </div>
         {account.provider ? (
           <button className="icon-button" type="button" aria-label="Настройки" aria-haspopup="dialog"
-            onClick={() => settings.current.showModal()}>
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true });
+              settings.current.showModal();
+            }}>
             <NavIcon name="settings" />
           </button>
         ) : (

@@ -29,27 +29,39 @@ export function Registration({ navigate }) {
   const [draft, setDraft] = useState({});
   const [error, setError] = useState('');
   const [selection, setSelection] = useState([0, 0]);
+  const panel = useRef(null);
   const title = useRef(null);
   const input = useRef(null);
   const prompt = prompts[step];
+  const editing = Boolean(prompt);
   const numeric = step === 'code' || step === 'age';
   const done = step === 'done';
 
   useLayoutEffect(() => {
     if (!title.current.closest('[hidden]')) (input.current ?? title.current).focus({ preventScroll: true });
+  }, [step]);
+
+  // Track the keyboard across questions. The success screen uses the full
+  // layout viewport even while Safari is still dismissing the keyboard.
+  useLayoutEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport || !prompt) return;
-    const page = title.current.closest('.signup');
+    if (!editing || !viewport) return;
+    const page = panel.current;
     function resize() {
-      if (viewport.scale < 1.1) page.style.height = viewport.height + 'px';
+      if (viewport.scale > 1.01) return;
+      page.style.setProperty('--signup-height', viewport.height + 'px');
+      page.style.setProperty('--signup-top', viewport.offsetTop + 'px');
     }
     resize();
     viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
     return () => {
       viewport.removeEventListener('resize', resize);
-      page.style.removeProperty('height');
+      viewport.removeEventListener('scroll', resize);
+      page.style.removeProperty('--signup-height');
+      page.style.removeProperty('--signup-top');
     };
-  }, [step, prompt]);
+  }, [editing]);
 
   function go(next) {
     setError('');
@@ -94,11 +106,15 @@ export function Registration({ navigate }) {
   }
 
   return (
-    <section className="space-view signup" id="signup" data-scene-panel="signup" hidden
+    <section ref={panel} className="space-view signup" id="signup" data-scene-panel="signup" hidden
       data-step={step} aria-labelledby="signup-title"
       onKeyDown={event => { if (event.key === 'Escape' && !event.target.closest('dialog')) back(); }}>
+      <div className="signup-background" aria-hidden="true">
+        <div id="signup-art" />
+      </div>
       <header>
-        {prompt && <button type="button" className="icon-button" aria-label="Назад" onClick={back}>
+        {prompt && <button type="button" className="icon-button" aria-label="Назад" onClick={back}
+          onPointerDown={event => event.preventDefault()}>
           <NavIcon name="back" />
         </button>}
         <button type="button" className="icon-button" aria-label="В профиль" onClick={() => exit('profile')}>
@@ -106,7 +122,6 @@ export function Registration({ navigate }) {
         </button>
       </header>
       <div className="signup-stage">
-        <div id="signup-art" aria-hidden="true" />
         <div className="signup-copy">
           <h1 key={step} id="signup-title" ref={title} tabIndex="-1">
             {prompt?.title ?? (done ? 'Приятно познакомиться, ' + draft.name + '!' : 'э́мси')}
@@ -115,7 +130,7 @@ export function Registration({ navigate }) {
           {done && <p>Давай начнём с практики.</p>}
           {step === 'code' && <p id="signup-demo"><span>{draft.email}</span>Тестовый код {demoCode}</p>}
           {prompt && (
-            <form key={step + '-form'} id="signup-form" onSubmit={submit} noValidate>
+            <form id="signup-form" onSubmit={submit} noValidate>
               <div className="signup-answer">
                 {step === 'code' && <CodeSlots value={draft.code ?? ''} selection={selection} />}
                 <input ref={input} type="text" spellCheck={false}
@@ -141,7 +156,8 @@ export function Registration({ navigate }) {
         </div>
       </div>
       {step === 'welcome' && <Providers choose={choose} />}
-      {prompt && <button type="submit" className="primary-button" form="signup-form">Далее</button>}
+      {prompt && <button type="submit" className="primary-button" form="signup-form"
+        onPointerDown={event => event.preventDefault()}>Далее</button>}
       {done && <button type="button" className="primary-button" onClick={() => exit('practice')}>К практике</button>}
       {prompt && <PreviewKeyboard step={step} inputRef={input} />}
     </section>

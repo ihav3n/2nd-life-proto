@@ -9,6 +9,7 @@ import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
 import { createScene } from './scene.js';
 import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
 
+const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const profileHeatMode = {
   ...modes[modeIndex('profile')],
   colors: ['#172951', '#c73229', '#ffce32', '#602548'],
@@ -43,17 +44,18 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const stage = createArtworkStage(layer, artwork.material);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const viewport = window.visualViewport;
+  const practiceScreen = byId('mode-selection');
+  const practiceStage = byId('mode-stage');
+  const signup = byId('signup');
+  const signupAnchor = byId('signup-art');
+  const panels = [profile, practiceScreen, reflectionScreen];
   let selectedMode = 'practice';
-  let lastCase;
-  let portraitPreview;
-  let sectionPreview = false;
-  let profilePreview = false;
+  let lastCaseId;
+  let travel;
   let morphAmount = 0;
   let morphFrame = 0;
   let reflectionDepth = 0;
   let reflectionFrame = 0;
-  let returningToPractice = false;
-  let practiceWheelPosition = modeIndex('practice');
   let arrival = [];
 
   function focusProfile() {
@@ -63,11 +65,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function revealView(destination, options = {}) {
     const { anchor, ...motion } = options;
     const selectors = {
-      chooser: ['.mode-copy', '.space-tabs'],
-      practice: ['.mode-copy', '.case-carousel'],
-      profile: ['.profile-heading', '.profile-chart', '.profile-empty, .profile-metrics', '.profile-last'],
-      'profile-edit': ['.space-conversation-header', '.profile-editor-form'],
-      reflection: ['.reflection-transcript', '.reflection-footer'],
       case: ['.call-header', '.utterance'],
       review: ['.eyebrow', '.review-content', '.review-actions'],
     }[destination];
@@ -105,23 +102,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     });
   }
 
-  function clearPortraitPreview() {
-    if (!portraitPreview) return;
-    portraitPreview.removeAttribute('data-mode-preview');
-    portraitPreview.style.removeProperty('--mode-preview');
-    portraitPreview = undefined;
-  }
-
-  function render(destination, { focus = true, item, caseId, background, catalog }) {
+  function render(destination, { focus = true, item, caseId, background, catalog, fromTab }) {
     const from = scene.current;
-    sectionPreview = false;
-    clearPortraitPreview();
     if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
-    if (from === 'chooser') { chooser.hide(); practice.hide(); }
+    if (from === 'chooser') practice.hide();
     if (from === 'reflection') reflection.hide();
-    profilePreview = false;
-    profile.removeAttribute('data-profile-preview');
-    profile.style.removeProperty('--profile-preview');
     scene.show(destination, background);
     resizeProfileEditor();
     tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
@@ -133,7 +118,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     if (destination === 'chooser') {
-      chooser.show('practice', focus);
+      select('practice');
+      chooser.show(focus, fromTab);
+      sectionWheel.reset(modeIndex('practice'));
       practice.show(false, caseId);
       if (catalog) chooser.toShelf(true);
       return;
@@ -141,11 +128,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (modeIndex(destination) !== -1) select(destination);
     if (!tabs.hidden) sectionWheel.reset(modeIndex(selectedMode));
 
-    if (destination === 'profile') {
-      profileLast.hidden = !lastCase;
-      byId('profile-last-title').textContent = lastCase?.title ?? '';
-      if (focus) focusProfile();
-    }
+    if (destination === 'profile' && focus) focusProfile();
     if (destination === 'signup' && focus) byId('signup-title').focus({ preventScroll: true });
     if (destination === 'profile-edit') {
       profileNameInput.value = getIdentity().name ?? '';
@@ -156,19 +139,20 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   function resizeProfileEditor() {
+    if (scene.current !== 'profile-edit' && !shell.hasAttribute('data-profile-keyboard')) return;
     const editingName = document.activeElement === profileNameInput || shell.hasAttribute('data-profile-keyboard');
     const keyboard = scene.current === 'profile-edit' && editingName && viewport
       && viewport.scale < 1.1 && innerHeight - viewport.height > 90;
     shell.toggleAttribute('data-profile-keyboard', Boolean(keyboard));
-    if (keyboard) shell.style.setProperty('--profile-viewport-height', `${Math.round(viewport.height)}px`);
-    else shell.style.removeProperty('--profile-viewport-height');
+    if (keyboard) shell.style.setProperty('--profile-keyboard-inset', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+    else shell.style.removeProperty('--profile-keyboard-inset');
   }
 
   function artworkAnchor(name) {
     if (name === 'chooser') return chooser.scrollFraction() > .99 ? practiceAnchor : shell.querySelector('.mode-art');
     if (name === 'reflection') return reflectionDepth === 1 ? reflectionInterior : reflectionAnchor;
     if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
-    if (name === 'signup') return byId('signup-art');
+    if (name === 'signup') return ['welcome', 'done'].includes(signup.dataset.step) ? signupAnchor : null;
     if (name === 'case') return caseAnchor;
     if (name === 'review') return byId('review-art');
     return null;
@@ -264,31 +248,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     return { rect: boxBetween(start, end, easedScroll), opacity: 1 - easedScroll * .24 };
   }
 
-  function followPractice(position) {
-    practiceWheelPosition = position;
-    if (scene.current !== 'chooser' || returningToPractice) return;
-    const practicePose = practiceArtworkPose();
-    const t = Math.max(0, Math.min(1, 1 - position));
-    if (t > .001) {
-      scene.preview('profile');
-      profilePreview = true;
-      profile.setAttribute('data-profile-preview', '');
-      profile.style.setProperty('--profile-preview', String(t));
-      shell.setAttribute('data-live-portrait', '');
-      morph(t);
-      const chart = artworkAnchor('profile').getBoundingClientRect();
-      stage.follow(boxBetween(practicePose.rect, chart, t));
-    } else {
-      if (profilePreview) {
-        profilePreview = false;
-        scene.clearBackdrop('chooser');
-        profile.removeAttribute('data-profile-preview');
-        profile.style.removeProperty('--profile-preview');
-      }
-      shell.removeAttribute('data-live-portrait');
-      morph(0);
-      stage.follow(practicePose.rect, practicePose.opacity);
-    }
+  function followPractice() {
+    if (scene.current !== 'chooser' || travel) return;
+    const pose = practiceArtworkPose();
+    stage.follow(pose.rect, pose.opacity);
   }
 
   function show(destination = 'chooser', options = {}) {
@@ -298,24 +261,25 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       options = { ...options, reset: true, catalog: Boolean(options.catalog || options.caseId) };
     }
     if (previous === destination && !options.caseId && !options.item && !options.reset) return;
-    const arrivedWithSwipe = destination === 'profile' && profilePreview;
-    const leavingPortrait = previous === 'profile' ? morphAmount : 0;
-
+    const fromTab = options.fromTab && Boolean(travel);
     const sourceArtwork = options.sourceArtwork ||
-      (previous === 'profile' && !portraitPreview && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
+      (!fromTab && previous === 'profile' && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
     const origin = stage.capture(sourceArtwork);
-    arrival.forEach((animation) => animation.cancel());
+    arrival.forEach(animation => animation.cancel());
     arrival = [];
-    sectionWheel.cancel();
-    returningToPractice = previous === 'reflection' && destination === 'chooser' && Boolean(origin);
-    if (destination === 'reflection') animateReflectionDepth(0);
-    else if (!returningToPractice) animateReflectionDepth(0, { duration: motionTime('retreat', 610) });
+    finishTravel(false);
+    if (!options.fromTab) sectionWheel.reset(modeIndex(selectedMode));
+    animateReflectionDepth(0, { duration: fromTab ? 0 : motionTime('retreat', 610) });
     render(destination, options);
-    if (leavingPortrait && destination === 'chooser') morph(leavingPortrait);
+    if (fromTab) {
+      if (destination === 'chooser') followPractice();
+      else stage.show(destination === 'profile' ? null : artworkAnchor(destination), { animate: false });
+      morph(0);
+      return;
+    }
 
     const anchor = artworkAnchor(destination);
     if (destination === 'profile' && options.sourceArtwork) {
-      shell.removeAttribute('data-live-portrait');
       morph(0);
       // The result itself slides into its spot in the profile.
       anchor.replaceChildren(options.sourceArtwork);
@@ -327,42 +291,22 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
       else if (destination === 'profile') artwork.setMode(profileHeatMode);
       else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
-      if (returningToPractice) {
-        // Keep the stage attached to the same camera flight while the scroll view mounts and resets.
-        animateReflectionDepth(0, {
-          duration: motionTime('retreat', 660),
-          draw(progress) {
-            const target = practiceArtworkPose();
-            stage.follow(boxBetween(origin.rect, target.rect, progress), origin.opacity + (target.opacity - origin.opacity) * progress);
-          },
-          done() {
-            returningToPractice = false;
-            paintModeArtwork(artwork.setMode, practiceWheelPosition);
-            followPractice(practiceWheelPosition);
-          },
-        });
-      } else {
-        stage.show(anchor, {
-          from: origin,
-          sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
-          destinationArt: destination === 'profile' ? anchor : null,
-          immersion: destination === 'reflection',
-          animate: !arrivedWithSwipe && Boolean(previous || sourceArtwork),
-        });
-      }
-      shell.removeAttribute('data-live-portrait');
-      morph(destination === 'profile' ? 1 : 0, !arrivedWithSwipe && Boolean(previous));
+      stage.show(anchor, {
+        from: origin,
+        sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
+        destinationArt: destination === 'profile' ? anchor : null,
+        immersion: destination === 'reflection',
+        animate: Boolean(previous || sourceArtwork),
+      });
+      morph(destination === 'profile' ? 1 : 0, Boolean(previous));
     }
-    if (anchor && previous && !arrivedWithSwipe && !['profile', 'chooser', 'reflection'].includes(destination)) {
-      revealView(destination, { delay: destination === 'reflection' ? 135 : 90, duration: 205, stagger: 18, distance: 0, anchor });
+    if (anchor && previous && !['profile', 'chooser', 'reflection'].includes(destination)) {
+      revealView(destination, { delay: 90, duration: 205, stagger: 18, distance: 0, anchor });
     }
   }
 
-  const chooser = mountModeSelection({
-    onOpen: (id) => show(id), onSelection: select, paintTabs, tabs,
-    paintArtwork(mode, blend) { if (!returningToPractice) artwork.setMode(mode, blend); },
-    onPosition: followPractice, onScroll: followPractice,
-  });
+  const chooser = mountModeSelection(followPractice);
+  new ResizeObserver(followPractice).observe(practiceStage);
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     onDive: moveInsideReflection,
@@ -371,15 +315,23 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
-  const signupLayout = new ResizeObserver(() => {
-    if (scene.current === 'signup') stage.sync(true);
-  });
-  signupLayout.observe(byId('signup-art'));
-  signupLayout.observe(shell.querySelector('.signup-copy'));
+  // Keep the shared canvas out of the form while the keyboard is resizing.
+  new MutationObserver(() => {
+    if (scene.current !== 'signup') return;
+    const done = signup.dataset.step === 'done';
+    if (done) artwork.setMode(signupSuccess);
+    else artwork.setMode(modes[modeIndex('reflection')]);
+    const anchor = artworkAnchor('signup');
+    if (anchor || stage.isOrbVisible()) stage.show(anchor, { duration: motionTime('modes', 520) });
+  }).observe(signup, { attributeFilter: ['data-step'] });
+  new ResizeObserver(() => {
+    if (scene.current === 'signup' && artworkAnchor('signup')) stage.sync(true);
+  }).observe(signupAnchor);
   profile.addEventListener('scroll', () => { if (scene.current === 'profile') stage.sync(); }, { passive: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
   byId('profile-retake').addEventListener('click', onStartQuiz);
   viewport?.addEventListener('resize', resizeProfileEditor);
+  viewport?.addEventListener('scroll', resizeProfileEditor);
   profileNameInput.addEventListener('focus', resizeProfileEditor);
   profileNameInput.addEventListener('blur', resizeProfileEditor);
   profileEditButton.addEventListener('click', () => show('profile-edit'));
@@ -396,67 +348,100 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     profilePronouns.hidden = !profilePronouns.textContent;
     show('profile');
   });
-  profileLast.addEventListener('click', () => { if (lastCase) show('practice', { caseId: lastCase.id }); });
+  profileLast.addEventListener('click', () => { if (lastCaseId) show('practice', { caseId: lastCaseId }); });
 
   function activateTab(space) {
-    if (scene.current === 'chooser') {
-      chooser.selectMode(space);
-    }
-    else if (scene.current === 'reflection' && space === selectedMode) reflection.activateTab();
-    else show(space === selectedMode ? 'chooser' : space);
+    if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
+    else if (space === 'practice') chooser.toStart();
+    else if (space === 'reflection') reflection.activateTab();
+    else sectionWheel.moveTo(modeIndex('practice'));
   }
 
-  const sectionWheelVisible = () => scene.current !== 'chooser' && !tabs.hidden && !shell.hidden && !shell.inert;
+  function finishTravel(clear = true) {
+    if (!travel) return;
+    for (const panel of [travel.source, travel.destination]) {
+      panel.style.removeProperty('opacity');
+      panel.style.removeProperty('translate');
+    }
+    tabs.style.removeProperty('--fade-opacity');
+    if (clear) scene.clearBackdrop(scene.current);
+    travel = null;
+  }
+
+  function tabPose(index) {
+    if (modes[index].id === 'practice') return practiceArtworkPose();
+    const anchor = artworkAnchor(modes[index].id);
+    return { rect: anchor.getBoundingClientRect(), opacity: index === 0 ? 0 : Number(getComputedStyle(anchor).opacity) };
+  }
+
+  // The visible panels, tab labels and Color Drop all follow the same gesture.
+  // Measure once at the start, including the current scroll position of the shelf.
+  function paintTravel(index, phase) {
+    const position = Math.min(modes.length - 1, Math.max(0, index + phase));
+    paintTabs(position);
+    if (reducedMotion.matches) return;
+    const offset = Math.max(-1, Math.min(1, position - modeIndex(selectedMode)));
+    const amount = Math.abs(offset);
+    if (amount === 0 && !travel) return;
+    const direction = Math.sign(offset);
+    const from = modeIndex(selectedMode);
+    if (direction && travel?.direction !== direction) {
+      finishTravel();
+      const to = from + direction;
+      scene.preview(panels[to].dataset.scenePanel);
+      if (to === 1) chooser.show(false, true);
+      if (to === 2) reflection.show(false);
+      const start = stage.capture();
+      morph(0);
+      travel = {
+        source: panels[from], destination: panels[to], direction,
+        start: start && from !== 0 ? start : tabPose(from),
+        end: tabPose(to), depth: reflectionDepth,
+      };
+    }
+    const { source, destination, start, end, depth } = travel;
+    source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
+    destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
+    source.style.translate = `${-direction * amount * 28}px 0`;
+    destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
+    tabs.style.setProperty('--fade-opacity', String(Math.max(0, 1 - position)));
+    paintModeArtwork(artwork.setMode, position);
+    if (depth) {
+      artwork.setDive(depth * (1 - amount));
+      shell.toggleAttribute('data-reflection-lit', depth * (1 - amount) >= .76);
+    }
+    stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
+    if (!amount) {
+      finishTravel();
+      stage.show(from === 0 ? null : artworkAnchor(scene.current), { animate: false });
+      if (from === 1) followPractice();
+    }
+  }
+
   const sectionWheel = createCardCarousel({
     stage: tabs,
-    gestureSurfaces: [tabs, reflectionScreen],
-    nativeTapSelector: '#space-tabs button',
-    keyboardTarget: null,
-    getCount: () => sectionWheelVisible() ? modes.length : 0,
-    getWidth: (surface) => surface === reflectionScreen ? Math.max(220, reflectionScreen.clientWidth * .72) : tabTravelWidth(tabs),
+    gestureSurfaces: [tabs, practiceStage, reflectionScreen, profile],
+    nativeTapSelector: '#space-tabs button, #mode-open, #mode-resume-intro',
+    keyboardTarget: practiceStage,
+    getCount: () => modes.length,
+    getWidth: surface => surface === tabs ? tabTravelWidth(tabs) : Math.max(220, shell.clientWidth * .72),
     canStartPointer(event) {
-      return event.currentTarget !== reflectionScreen ||
-        (!reflectionScreen.hasAttribute('data-composing') && !event.target.closest('button'));
+      if (tabs.hidden || shell.hidden || shell.inert) return false;
+      if (event.currentTarget === practiceStage) return event.target !== resumeIntro;
+      return event.currentTarget === tabs || (!event.currentTarget.hasAttribute('data-composing') &&
+        !event.target.closest('button, input, textarea, dialog'));
     },
-    paint(index, phase) {
-      if (!sectionWheelVisible()) return;
-      const position = reducedMotion.matches ? index : index + phase;
-      paintTabs(position);
-      if (reducedMotion.matches) return;
-      const anchor = artworkAnchor(scene.current);
-      if (!anchor) return;
-      const distance = Math.abs(position - modeIndex(selectedMode));
-      if (distance === 0) {
-        if (sectionPreview && scene.current !== 'profile') paintModeArtwork(artwork.setMode, position);
-        sectionPreview = false;
-        if (portraitPreview) {
-          morph(1);
-          stage.show(null, { animate: false });
-        }
-        clearPortraitPreview();
-        return;
-      }
-      sectionPreview = true;
-      if (scene.current === 'profile') {
-        portraitPreview = anchor;
-        anchor.setAttribute('data-mode-preview', '');
-        anchor.style.setProperty('--mode-preview', String(Math.min(1, distance * 2.8)));
-        morph(Math.max(0, 1 - distance));
-        stage.show(anchor, { animate: false });
-      }
-      paintModeArtwork(artwork.setMode, position);
-    },
+    paint: paintTravel,
     onMovingChange(moving) {
       tabs.classList.toggle('is-turning', moving);
     },
     onSettle(index, changed) {
-      if (changed && sectionWheelVisible()) show(modes[index].id);
+      if (changed) show(modes[index].id, { fromTab: true });
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: () => motionTime('modes', 560),
+    glideDuration: () => motionTime('modes', 420),
     commitDistance: .26,
-    multiStep: true,
   });
 
   tabButtons.forEach((button) => button.addEventListener('click', () => activateTab(button.dataset.space)));
@@ -472,6 +457,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   return {
     show,
+    get current() { return scene.current; },
     prepareReflection() { reflection.prepare(); },
     reviewInReflection(title) {
       show('reflection');
@@ -498,7 +484,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profilePronouns.hidden = !profilePronouns.textContent;
     },
     recordCase(item) {
-      lastCase = { id: item.id, title: item.title.replace('\n', ' ') };
+      lastCaseId = item.id;
+      profileLast.hidden = false;
+      byId('profile-last-title').textContent = item.title.replace('\n', ' ');
     },
     clearBackdrop: scene.clearBackdrop,
   };

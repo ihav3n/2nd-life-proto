@@ -27,9 +27,10 @@ export function createArtworkStage(layer, material) {
     return rect.width ? { rect, opacity: Number(getComputedStyle(from).opacity) } : null;
   }
 
+  let geometry;
   function pose(rect) {
-    const frame = layer.getBoundingClientRect();
-    const baseWidth = material.offsetWidth;
+    geometry ??= { frame: layer.getBoundingClientRect(), baseWidth: material.offsetWidth };
+    const { frame, baseWidth } = geometry;
     const x = rect.left - frame.left + (rect.width - baseWidth) / 2;
     const y = rect.top - frame.top + (rect.height - baseWidth) / 2;
     return `translate3d(${x}px, ${y}px, 0) scale(${rect.width / baseWidth})`;
@@ -41,7 +42,7 @@ export function createArtworkStage(layer, material) {
   }
 
   function anchorOpacity() {
-    return Number(getComputedStyle(anchor).opacity) * Number(anchor.style.getPropertyValue('--mode-preview') || 1);
+    return Number(getComputedStyle(anchor).opacity);
   }
 
   function sync(animate = false) {
@@ -57,7 +58,10 @@ export function createArtworkStage(layer, material) {
     }
   }
 
-  new ResizeObserver(() => sync()).observe(layer);
+  new ResizeObserver(() => {
+    geometry = null;
+    sync();
+  }).observe(layer);
 
   function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
     const starting = from ?? capture();

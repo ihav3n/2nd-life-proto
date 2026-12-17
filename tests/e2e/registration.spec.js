@@ -142,24 +142,58 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await expect(submit).toBeInViewport({ ratio: 1 });
 });
 
-test('plain mobile signup has no preview keyboard and keeps its action visible', async ({ page }) => {
+test('mobile signup keeps focus and follows keyboard resize and dismissal', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
   await page.locator('#onboarding-skip').click();
   await page.locator('[data-space="profile"]').click();
   await page.locator('.profile-login').click();
-  await page.getByText('Продолжить с почтой').click();
-
   const signup = page.locator('#signup');
+  await page.evaluate(() => document.fonts.ready);
+  const consent = signup.locator('.signup-consent');
+  expect(await consent.evaluate(node => Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight)))).toBe(2);
+  await expect(signup.getByText(/без подключения аккаунтов/)).toHaveCount(0);
+  const art = signup.locator('#signup-art');
+  const bounds = await art.boundingBox();
+  expect(bounds.width).toBeGreaterThan(390);
+  expect(bounds.width).toBeCloseTo(bounds.height);
+  expect(bounds.y + bounds.height / 2).toBeCloseTo(211, 0);
+  await page.getByText('Продолжить с почтой').click();
   await expect(signup).toHaveAttribute('data-step', 'email');
   await expect(signup.locator('.preview-keyboard')).toHaveCount(0);
-  await expect(signup.getByRole('button', { name: 'Далее', exact: true })).toBeInViewport({ ratio: 1 });
+  const field = signup.locator('input');
+  const first = await field.elementHandle();
+  const setHeight = height => page.evaluate(value => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value });
+    visualViewport.dispatchEvent(new Event('resize'));
+  }, height);
+  await setHeight(384);
+  for (const [mode, value] of [['email', 'a@example.org'], ['numeric', '123456'], ['text', 'Катя'], ['numeric', '25']]) {
+    await expect(page.locator('#scene-art .mode-material')).toBeHidden();
+    await expect(field).toHaveAttribute('inputmode', mode);
+    expect(await first.evaluate(node => document.activeElement === node)).toBe(true);
+    const action = await signup.locator('.primary-button').boundingBox();
+    expect(action.y + action.height).toBeLessThanOrEqual(384);
+    if (mode === 'text') {
+      await field.blur();
+      await setHeight(844);
+      await expect(signup).toHaveCSS('height', '844px');
+      await field.focus();
+      await setHeight(384);
+    }
+    await next(page, value);
+  }
+  await expect(signup).toHaveAttribute('data-step', 'done');
+  await expect(art).toHaveCSS('opacity', '1');
+  await expect(signup).toHaveCSS('height', '844px');
+  await setHeight(844);
+  expect(await art.boundingBox()).toEqual(bounds);
 });
 
 test('consent opens local information and returns focus without leaving signup', async ({ page }) => {
   await page.goto('/?desk=1&scene=signup');
   const phone = page.frameLocator('iframe');
-  for (const name of ['Условиями использования', 'Политикой конфиденциальности']) {
+  for (const name of ['условиями', 'политикой конфиденциальности']) {
     const link = phone.getByRole('button', { name });
     await link.click();
     await expect(phone.getByRole('dialog')).toBeVisible();
