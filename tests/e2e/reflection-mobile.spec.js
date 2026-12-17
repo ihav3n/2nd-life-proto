@@ -206,8 +206,9 @@ for (const mode of ['practice', 'reflection']) {
     await expect.poll(() => centerY(line)).toBeCloseTo(205, 0);
     await expect(line).toHaveCSS('text-shadow', 'none');
     await expect(field).toHaveCSS('text-shadow', 'none');
-    const visibleCenter = await line.locator('.stream-character.is-visible').evaluateAll(letters => {
-      // WebKit can advance a moving layer between two reads of the same glyph.
+    const visibleCenter = await line.evaluate(node => {
+      // Read the characters and their bounds in the same frame as new letters arrive.
+      const letters = [...node.querySelectorAll('.stream-character.is-visible')];
       const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
       const first = rects[0];
       const last = rects.findLast(rect => Math.abs(rect.top - first.top) < 1);

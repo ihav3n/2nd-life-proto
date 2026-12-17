@@ -38,18 +38,19 @@ test('dragging from Start moves only visible cases and leaves the action usable'
 });
 
 test('a second drag catches the moving case without snapping back', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openPractice(page);
   await page.locator('#mode-open').tap();
   const stage = page.locator('#case-carousel');
   const first = stage.locator('.case-card').first();
   await expect(stage).toHaveJSProperty('inert', false);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await stage.focus();
-  await first.evaluate(card => {
+  await first.evaluate(async card => {
     // Sample before the next paint, even on a slow software renderer.
     card.closest('#case-carousel').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     const turn = card.getAnimations().find(a => a.effect.getKeyframes()[0].transform);
     turn.pause();
+    await turn.ready;
     turn.currentTime = turn.effect.getTiming().duration * .45;
   });
   const left = async () => (await first.boundingBox()).x;
