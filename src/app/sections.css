@@ -139,10 +139,7 @@
   grid-column: 1 / -1;
   height: 6px;
   border-radius: 3px;
-  /* Cover the unused part without rescaling the palette from profile-thermal.js. */
-  background:
-    linear-gradient(to right, transparent var(--score), #2c2d32 var(--score)),
-    linear-gradient(to right, #040c45, #092ec2, #0086ff, #00e6f5, #84f9a7, #ffe829, #ff7300, #ff1e06, #b60400);
+  background: linear-gradient(to right, #bdc7db var(--score), #2c2d32 var(--score));
   mask-image: repeating-linear-gradient(to right, black 0 calc(78% / 32), transparent calc(78% / 32) calc(100% / 32));
 }
 :is(.profile-metrics, .quiz-result-metrics) dt {
