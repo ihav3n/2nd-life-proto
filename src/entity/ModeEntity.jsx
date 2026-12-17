@@ -69,6 +69,7 @@ export function createModeArtwork(layer, model) {
     material.dataset.presencePaused = String(state.paused);
     material.dataset.presencePhase = state.phase;
     material.dataset.targetEmotion = state.emotionId;
+    material.dataset.emotion = model.getEmotion();
   };
   model.subscribe(publishPresence);
   model.observeFrames(({ frame, time, emotion }) => {

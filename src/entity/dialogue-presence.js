@@ -43,7 +43,7 @@ export function createDialoguePresence(personality, wallClock = () => performanc
       now();
       const session = detail.session ?? state.session;
       const restarted = session !== state.session || (detail.phase === 'speaking' && detail.turn === 0 && (state.turn > 0 || state.phase === 'review'));
-      if (restarted) { reactions.reset(personality); cachedFrame = null; }
+      if (restarted || detail.phase === 'idle') { reactions.reset(personality); cachedFrame = null; }
       state = {
         phase: detail.phase,
         turn: detail.turn,

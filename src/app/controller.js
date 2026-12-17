@@ -198,6 +198,7 @@ export function mountApp(model) {
     if (dialogue === scenario) {
       actorEmotion = getReplyReaction(index, draft).emotionId;
     } else {
+      actorEmotion = dialogue.replyEmotions[index];
       spaces.recordCase(dialogue);
     }
     history.push({ speaker: 'user', text: draft });

@@ -305,7 +305,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     onDive: moveInsideReflection,
-    onConversationChange: (inside) => reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия'),
+    onConversationChange(inside) {
+      artwork.setDialogue(inside);
+      reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия');
+    },
   });
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });

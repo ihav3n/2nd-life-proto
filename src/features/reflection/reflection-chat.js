@@ -30,6 +30,23 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   let withdrawingChat = false;
   let step = 0;
   let reviewing = false;
+  let turn = 0;
+  let emotionId = 'Neutral';
+
+  function publishState(phase) {
+    screen.dataset.phase = phase;
+    if (phase === 'idle') {
+      turn = 0;
+      emotionId = 'Neutral';
+    }
+    window.dispatchEvent(new CustomEvent('dialogue:state', {
+      detail: {
+        scenario: 'reflection', session: 'reflection', phase, turn, emotionId,
+        speaker: phase === 'speaking' ? 'guide' : phase === 'user' ? 'user' : null,
+        paused: phase === 'idle',
+      },
+    }));
+  }
 
   const greeting = guideMessage('Здесь можно говорить как есть.\nЯ выслушаю без осуждения.');
   document.getElementById('reflection-welcome-copy').append(greeting);
@@ -45,12 +62,12 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   function speak(message, before) {
     stopSpeech();
-    screen.dataset.phase = 'speaking';
+    publishState('speaking');
     const line = message.querySelector('.talk-line');
     const text = line.textContent;
     stage.present(message, null, { before, fromDraft: draft, recedeDuration: 320 });
     const finish = () => {
-      screen.dataset.phase = 'user';
+      publishState('user');
       if (!input) demoReply.open();
     };
     cancelSpeech = playTypedLine(line, text, {
@@ -78,7 +95,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   function enter(instant = false) {
     if (state !== 'welcome') return;
     state = 'entering';
-    screen.dataset.phase = 'speaking';
+    publishState('speaking');
     paint();
     // iOS needs focus within the original tap, before the dive animation completes.
     if (input) demoReply.focusInput();
@@ -94,6 +111,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     if (state === 'welcome' || state === 'leaving') return;
     withdrawingChat = state === 'chat';
     stopSpeech();
+    publishState('idle');
     state = 'leaving';
     demoReply.close();
     paint();
@@ -113,6 +131,12 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     snapshot: stage.snapshot,
     getExample: () => example()[0],
     onSubmit(text, before) {
+      // The guide listens, explores the situation, then helps rehearse the answer.
+      if (reviewing) emotionId = 'Curious';
+      else if (step === 0) emotionId = 'Tender';
+      else if (step === 1) emotionId = 'Focused';
+      else emotionId = emotionId === 'Hopeful' ? 'Serene' : 'Hopeful';
+      turn += 1;
       latest = guideMessage(example()[1]);
       speak(latest, before);
       if (reviewing) reviewing = false;
@@ -151,6 +175,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     },
     hide() {
       stopSpeech();
+      if (state === 'entering' || state === 'chat') publishState('idle');
       state = 'welcome';
       demoReply.close(false, false);
     },
