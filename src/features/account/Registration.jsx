@@ -1,19 +1,34 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 import { demoCode, getIdentity, saveIdentity, validateAnswer } from './identity.js';
+import { PreviewKeyboard } from './PreviewKeyboard.jsx';
 import { Providers } from './Providers.jsx';
 
 const prompts = {
   email: { title: 'Какая у тебя почта?', placeholder: 'Адрес почты', autoComplete: 'email', maxLength: 254 },
-  code: { title: 'Введи код', placeholder: '000000', autoComplete: 'one-time-code' },
+  code: { title: 'Введи код', autoComplete: 'one-time-code' },
   name: { title: 'Как я могу к тебе обращаться?', placeholder: 'Твоё имя', autoComplete: 'nickname', maxLength: 48 },
   age: { title: 'Сколько тебе лет?', placeholder: 'Возраст', autoComplete: 'off', maxLength: 3 },
 };
+
+function CodeSlots({ value, selection }) {
+  const [start, end] = selection;
+  return (
+    <div className="signup-code" aria-hidden="true">
+      {Array.from({ length: demoCode.length }, (_, index) => (
+        <span key={index} data-code-slot=""
+          data-active={start === end && index === Math.min(start, demoCode.length - 1) || undefined}
+          data-selected={index >= start && index < end || undefined}>{value[index]}</span>
+      ))}
+    </div>
+  );
+}
 
 export function Registration({ navigate }) {
   const [step, setStep] = useState('welcome');
   const [draft, setDraft] = useState({});
   const [error, setError] = useState('');
+  const [selection, setSelection] = useState([0, 0]);
   const title = useRef(null);
   const input = useRef(null);
   const prompt = prompts[step];
@@ -38,6 +53,7 @@ export function Registration({ navigate }) {
 
   function go(next) {
     setError('');
+    if (next === 'code') setSelection([0, 0]);
     setStep(next);
   }
 
@@ -80,7 +96,7 @@ export function Registration({ navigate }) {
   return (
     <section className="space-view signup" id="signup" data-scene-panel="signup" hidden
       data-step={step} aria-labelledby="signup-title"
-      onKeyDown={event => { if (event.key === 'Escape') back(); }}>
+      onKeyDown={event => { if (event.key === 'Escape' && !event.target.closest('dialog')) back(); }}>
       <header>
         {prompt && <button type="button" className="icon-button" aria-label="Назад" onClick={back}>
           <NavIcon name="back" />
@@ -100,19 +116,25 @@ export function Registration({ navigate }) {
           {step === 'code' && <p id="signup-demo"><span>{draft.email}</span>Тестовый код {demoCode}</p>}
           {prompt && (
             <form key={step + '-form'} id="signup-form" onSubmit={submit} noValidate>
-              <input ref={input} type={step === 'email' ? 'email' : 'text'}
-                inputMode={numeric ? 'numeric' : step === 'email' ? 'email' : 'text'}
-                autoComplete={prompt.autoComplete} autoCapitalize={step === 'name' ? 'words' : 'none'}
-                enterKeyHint={step === 'age' ? 'done' : 'next'} maxLength={prompt.maxLength}
-                aria-labelledby="signup-title" aria-invalid={Boolean(error)}
-                aria-describedby={step === 'code' ? 'signup-demo signup-error' : 'signup-error'}
-                placeholder={prompt.placeholder} value={draft[step] ?? ''}
-                onChange={event => {
-                  const raw = event.target.value;
-                  const value = step === 'code' ? raw.replace(/\D/g, '').slice(0, 6) : raw;
-                  setDraft({ ...draft, [step]: value, ...(step === 'email' && { code: '' }) });
-                  setError('');
-                }} />
+              <div className="signup-answer">
+                {step === 'code' && <CodeSlots value={draft.code ?? ''} selection={selection} />}
+                <input ref={input} type="text" spellCheck={false}
+                  inputMode={numeric ? 'numeric' : step === 'email' ? 'email' : 'text'}
+                  autoComplete={prompt.autoComplete} autoCapitalize={step === 'name' ? 'words' : 'none'}
+                  enterKeyHint={step === 'age' ? 'done' : 'next'} maxLength={prompt.maxLength}
+                  aria-labelledby="signup-title" aria-invalid={Boolean(error)}
+                  aria-describedby={step === 'code' ? 'signup-demo signup-error' : 'signup-error'}
+                  placeholder={prompt.placeholder} value={draft[step] ?? ''}
+                  onSelect={step === 'code' ? event => {
+                    setSelection([event.target.selectionStart, event.target.selectionEnd]);
+                  } : undefined}
+                  onChange={event => {
+                    const raw = event.target.value;
+                    const value = step === 'code' ? raw.replace(/\D/g, '').slice(0, demoCode.length) : raw;
+                    setDraft({ ...draft, [step]: value, ...(step === 'email' && { code: '' }) });
+                    setError('');
+                  }} />
+              </div>
               <p role="alert" id="signup-error">{error}</p>
             </form>
           )}
@@ -121,6 +143,7 @@ export function Registration({ navigate }) {
       {step === 'welcome' && <Providers choose={choose} />}
       {prompt && <button type="submit" className="primary-button" form="signup-form">Далее</button>}
       {done && <button type="button" className="primary-button" onClick={() => exit('practice')}>К практике</button>}
+      {prompt && <PreviewKeyboard step={step} inputRef={input} />}
     </section>
   );
 }

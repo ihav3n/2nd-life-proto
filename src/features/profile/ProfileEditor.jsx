@@ -1,6 +1,10 @@
+import { useRef, useState } from 'react';
+import { PreviewKeyboard } from '../account/PreviewKeyboard.jsx';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
 export function ProfileEditor() {
+  const name = useRef(null);
+  const [editing, setEditing] = useState(false);
   return (
     <section
       className="profile-editor space-view"
@@ -17,12 +21,19 @@ export function ProfileEditor() {
           Данные профиля
         </h1>
       </header>
-      <form id="profile-editor-form" className="profile-editor-form">
+      <form id="profile-editor-form" className="profile-editor-form"
+        onMouseDown={event => {
+          // Keep the keyboard in place until the clicked control receives its click.
+          if (editing && event.target.closest('button')) event.preventDefault();
+        }}>
         <label htmlFor="profile-name-input">Имя</label>
         <input
           type="text"
           name="name"
           id="profile-name-input"
+          ref={name}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
           maxLength="48"
           autoComplete="nickname"
           enterKeyHint="done"
@@ -54,6 +65,7 @@ export function ProfileEditor() {
           Сохранить
         </button>
       </form>
+      {editing && <PreviewKeyboard step="name" inputRef={name} />}
     </section>
   );
 }

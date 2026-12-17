@@ -97,3 +97,74 @@ test('a compact keyboard viewport keeps the code, error and action in reach', as
   await expect(page.locator('#signup input')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
 });
+
+test('desktop signup preview shows step-specific keyboards while physical typing uses one code input', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/?desk=1&scene=signup&device=se');
+  const phone = page.frameLocator('iframe');
+  const signup = phone.locator('#signup');
+  const keyboard = phone.locator('.preview-keyboard');
+  const field = signup.locator('#signup-form input');
+  const submit = signup.getByRole('button', { name: 'Далее', exact: true });
+
+  await phone.getByText('Продолжить с почтой').click();
+  await expect(signup).toHaveAttribute('data-step', 'email');
+  await expect(keyboard).toBeVisible();
+  await expect(keyboard).toContainText(/[a-z]/i);
+  await field.pressSequentially('anya@example.org');
+  await expect(field).toHaveValue('anya@example.org');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
+
+  await expect(signup).toHaveAttribute('data-step', 'code');
+  await expect(keyboard).toBeVisible();
+  await expect(keyboard).toContainText(/\d/);
+  await expect(signup.locator('#signup-form input[autocomplete="one-time-code"]')).toHaveCount(1);
+  await expect(signup.locator('[data-code-slot]')).toHaveCount(6);
+  await field.pressSequentially('123456');
+  await expect(field).toHaveValue('123456');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
+
+  await expect(signup).toHaveAttribute('data-step', 'name');
+  await expect(keyboard).toBeVisible();
+  await expect(keyboard).toContainText(/[а-я]/i);
+  await field.pressSequentially('Анна');
+  await expect(field).toHaveValue('Анна');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
+
+  await expect(signup).toHaveAttribute('data-step', 'age');
+  await expect(keyboard).toBeVisible();
+  await expect(keyboard).toContainText(/\d/);
+  await field.pressSequentially('27');
+  await expect(field).toHaveValue('27');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+});
+
+test('plain mobile signup has no preview keyboard and keeps its action visible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?plain=1');
+  await page.locator('#onboarding-skip').click();
+  await page.locator('[data-space="profile"]').click();
+  await page.locator('.profile-login').click();
+  await page.getByText('Продолжить с почтой').click();
+
+  const signup = page.locator('#signup');
+  await expect(signup).toHaveAttribute('data-step', 'email');
+  await expect(signup.locator('.preview-keyboard')).toHaveCount(0);
+  await expect(signup.getByRole('button', { name: 'Далее', exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test('consent opens local information and returns focus without leaving signup', async ({ page }) => {
+  await page.goto('/?desk=1&scene=signup');
+  const phone = page.frameLocator('iframe');
+  for (const name of ['Условиями использования', 'Политикой конфиденциальности']) {
+    const link = phone.getByRole('button', { name });
+    await link.click();
+    await expect(phone.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(link).toBeFocused();
+    await expect(phone.locator('#signup')).toHaveAttribute('data-step', 'welcome');
+  }
+});

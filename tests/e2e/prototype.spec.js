@@ -104,3 +104,17 @@ test('the portrait keeps all six scores on a small screen after saving and reope
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport();
 });
+
+test('the desktop editor accepts preview keyboard taps and saves the focused name', async ({ page }) => {
+  await page.goto('/?desk=1&scene=profile&device=se');
+  const phone = page.frameLocator('iframe');
+  await phone.locator('#profile-edit-button').click();
+  await phone.locator('#profile-name-input').focus();
+  const keyboard = phone.locator('#profile-editor .preview-keyboard');
+  await keyboard.getByText('Я', { exact: true }).click();
+  await keyboard.getByText('н', { exact: true }).click();
+  await expect(phone.locator('#profile-name-input')).toHaveValue('Ян');
+  await phone.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(phone.locator('#profile-title')).toHaveText('Ян');
+  await expect(keyboard).not.toBeVisible();
+});

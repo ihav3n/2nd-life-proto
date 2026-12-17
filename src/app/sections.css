@@ -50,6 +50,11 @@
 }
 .space-shell[data-profile-keyboard] .profile-editor-form { bottom: 12px; }
 .space-shell[data-profile-keyboard] .mode-device-indicator { display: none; }
+.profile-editor { --keyboard-height: min(33dvh, 320px); }
+.profile-editor > .preview-keyboard { position: absolute; inset: auto 0 0; }
+.profile-editor:has(> .preview-keyboard) .profile-editor-form {
+  bottom: calc(var(--keyboard-height) + 16px);
+}
 .profile-editor-form {
   position: absolute;
   inset: calc(var(--scene-top) + 82px) var(--scene-gutter) max(40px, calc(env(safe-area-inset-bottom) + 12px));
@@ -108,6 +113,12 @@
   .profile-editor-form fieldset input { appearance: auto; }
 }
 .profile-editor-form button { flex: none; margin-top: auto; }
+.profile-editor-form:has(+ .preview-keyboard) fieldset { margin-block: 12px 8px; }
+.profile-editor-form:has(+ .preview-keyboard) .primary-button {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 0 0 6px black, 0 -12px 12px black;
+}
 .profile-chart {
   align-self: center;
   flex: none;

@@ -1,3 +1,4 @@
+import { useId, useRef } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
 function GoogleMark() {
@@ -19,6 +20,28 @@ function AppleMark() {
   );
 }
 
+function Disclosure({ label, title, children }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>{label}</button>
+      <dialog className="account-settings" ref={dialog} aria-labelledby={titleId}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
+        <div className="settings-sheet">
+          <header>
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" className="icon-button" aria-label="Закрыть" onClick={() => dialog.current.close()}>
+              <NavIcon name="close" />
+            </button>
+          </header>
+          {children}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 export function Providers({ choose }) {
   return (
     <div className="signup-providers">
@@ -26,6 +49,17 @@ export function Providers({ choose }) {
       <button type="button" onClick={() => choose('apple')}><AppleMark />Продолжить с Apple</button>
       <button type="button" onClick={() => choose('email')}><NavIcon name="email" />Продолжить с почтой</button>
       <p>Деморежим · без подключения аккаунтов</p>
+      <div className="signup-consent">
+        Продолжая, вы соглашаетесь с{' '}
+        <Disclosure label="Условиями использования" title="Условия использования">
+          <p>Вы пробуете прототип э́мси. Вход через Google и Apple работает на примере вымышленного адреса.</p>
+          <p>Для входа по почте укажите тестовый адрес. Код появится на экране. Письмо мы не отправляем.</p>
+        </Disclosure>{' '}и{' '}
+        <Disclosure label="Политикой конфиденциальности" title="Политика конфиденциальности">
+          <p>Прототип хранит имя, возраст, адрес почты и способ входа только в этом браузере. На стенде данные доступны до закрытия вкладки.</p>
+          <p>Чтобы удалить данные регистрации, выйдите из аккаунта в настройках профиля. Результаты опроса сохранятся.</p>
+        </Disclosure>
+      </div>
     </div>
   );
 }
