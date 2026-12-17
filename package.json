@@ -17,6 +17,7 @@
     "check:all": "npm run check && npm run check:tools && playwright test"
   },
   "dependencies": {
+    "distortion-waves": "0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

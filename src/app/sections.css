@@ -1,28 +1,35 @@
 .profile-screen {
-  inset-block-end: calc(var(--space-tab-bottom) + 52px);
+  --profile-fade: calc(var(--space-tab-bottom) + 98px);
+  scroll-padding-bottom: var(--profile-fade);
   display: flex;
   flex-direction: column;
   gap: clamp(12px, 2dvh, 18px);
-  padding: var(--scene-top) var(--scene-gutter) 8px;
+  padding: var(--scene-top) var(--scene-gutter) var(--profile-fade);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 .profile-heading {
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr) 68px;
+  grid-template-columns: 72px minmax(0, 1fr) 72px;
   align-items: center;
   margin-inline: -4px;
   text-align: center;
 }
 .profile-heading > div { min-width: 0; }
-.profile-heading:has([aria-haspopup]) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.profile-heading:has([aria-haspopup]) { grid-template-columns: 48px minmax(0, 1fr) 48px; }
 .profile-heading h1 {
-  font: 400 var(--scene-display)/1.1 var(--font);
+  font: 400 21px/1.2 var(--font);
   letter-spacing: -.019em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.profile-heading[data-anonymous] h1 {
+  font: 400 12px/1.4 var(--speaker-font);
+  text-transform: uppercase;
+  color: var(--secondary);
+  letter-spacing: .035em;
 }
 .profile-heading h1:focus, .space-conversation-header h1:focus { outline: none; }
 .profile-heading p {
@@ -34,9 +41,9 @@
 }
 .profile-heading > :last-child { justify-self: end; }
 .profile-login {
-  min-height: 44px;
-  padding: 4px 0;
-  width: 68px;
+  min-height: 48px;
+  padding: 0;
+  width: 72px;
   border-radius: 24px;
   border: none;
   background: rgb(255 255 255 / 9%) content-box;
@@ -124,48 +131,66 @@
   flex: none;
   width: min(86%, 324px, 35dvh);
 }
-.profile-scale {
-  color: var(--quiet);
-  font: 400 10px/1.5 var(--speaker-font);
-  letter-spacing: .025em;
-  text-align: center;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
 .profile-metrics, .quiz-result-metrics {
-  display: grid;
-  gap: clamp(16px, 2.25dvh, 22px);
   width: 100%;
-  flex: none;
   margin: 0;
+  flex: none;
+  border-radius: 24px;
+  padding: 4px 20px;
+  background: #131315;
 }
 :is(.profile-metrics, .quiz-result-metrics) > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px 12px;
+  gap: 11px;
+  padding-block: 16px;
+}
+:is(.profile-metrics, .quiz-result-metrics) > div + div {
+  border-top: 1px solid rgb(255 255 255 / 7%);
 }
 :is(.profile-metrics, .quiz-result-metrics) > div::after {
   content: '';
   grid-column: 1 / -1;
-  height: 2px;
-  background: linear-gradient(to right,
-    color-mix(in srgb, var(--metric) 60%, var(--text)) var(--score),
-    rgb(255 255 255 / 16%) var(--score));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #bdc7db var(--score), #2c2d32 var(--score));
+  mask-image: linear-gradient(to right, black 78%, transparent 78%);
+  mask-size: calc(100% / 32) 100%;
 }
 :is(.profile-metrics, .quiz-result-metrics) dt {
-  font: 400 17px/1.3 var(--font);
-  overflow-wrap: anywhere;
+  color: var(--text);
+  font: 400 16px/1.3 var(--font);
 }
 :is(.profile-metrics, .quiz-result-metrics) dd {
   margin: 0;
-  font: 400 16px/1.3 var(--speaker-font);
+  color: #c5c5ca;
+  font: 400 14px/1.3 var(--speaker-font);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .profile-screen[data-no-portrait] {
+  inset-block-end: calc(var(--space-tab-bottom) + 52px);
+  padding-bottom: 8px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* Two masked blur levels keep the list crisp above the navigation. */
+.space-shell[data-view='profile']:has(.profile-screen:not([data-no-portrait])) .space-tabs::before,
+.space-shell[data-view='profile']:has(.profile-screen:not([data-no-portrait])) .space-tabs::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -60px 0 calc(-1 * var(--space-tab-bottom));
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, #000 64px);
+  backdrop-filter: blur(3px);
+  mask-image: linear-gradient(to bottom, transparent, black 54px);
+}
+.space-shell[data-view='profile']:has(.profile-screen:not([data-no-portrait])) .space-tabs::after {
+  background: transparent;
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to bottom, transparent 16px, black 61px);
 }
 .profile-empty {
   display: flex;
@@ -199,7 +224,7 @@
   top: var(--scene-top);
   inset-inline: var(--scene-gutter);
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 48px 1fr 48px;
   align-items: center;
   z-index: 1;
 }

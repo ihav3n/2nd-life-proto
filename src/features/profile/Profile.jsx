@@ -13,9 +13,6 @@ export function Profile({ navigate }) {
     >
       <AccountHeader navigate={navigate} />
       <div className="profile-chart" id="profile-chart" aria-hidden="true"></div>
-      <p className="profile-scale" id="profile-scale" hidden>
-        Теплее и дальше от центра — выше показатель
-      </p>
       <ProfileMetrics id="profile-metrics" hidden />
       <section className="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
         <div className="quiz-offer-stage">

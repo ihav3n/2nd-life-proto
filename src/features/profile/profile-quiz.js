@@ -1,7 +1,7 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
 import { makeProfileChart, renderProfileMetrics, revealProfileChart } from './profile-chart.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
-import { revealSpaceElements } from '../../app/mode-flight.js';
+import { playPortraitWave } from './portrait-wave.js';
 
 const choicesForAddress = [
   ['Он / его', 'он/его'],
@@ -9,9 +9,9 @@ const choicesForAddress = [
   ['Не указывать', ''],
 ];
 const resultSummaries = {
-  secure: 'В этих ситуациях вы чаще выбирали говорить прямо или спокойно принимать то, что происходит.',
-  anxious: 'В этих ситуациях вы чаще беспокоились о реакции собеседника или старались быстро прояснить отношения.',
-  avoidant: 'В этих ситуациях вы чаще выбирали дистанцию, паузу или смену темы.',
+  secure: 'Вы чаще говорили прямо о своих чувствах.',
+  anxious: 'Вам было важно понять реакцию собеседника.',
+  avoidant: 'Вы чаще брали паузу в разговоре.',
 };
 const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
@@ -101,7 +101,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
         button.dataset.chosen = '';
         if (index === QUIZ_SCENES.length - 1) {
           portrait = scoreProfile(choices, pronouns ?? '');
-          await completeQuiz();
+          await completeQuiz(button);
         } else {
           await moveQuestion(index + 1);
         }
@@ -119,45 +119,27 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     return chart;
   }
 
-  async function completeQuiz() {
+  async function completeQuiz(source) {
     setBusy(true);
     const chart = drawResult(portrait);
     const resultTitle = byId('quiz-result-title');
     result.hidden = false;
     result.querySelector('.quiz-result-body').scrollTop = 0;
-    if (reducedMotion.matches || !result.animate) {
+    try {
+      if (!reducedMotion.matches && result.animate) {
+        screen.dataset.panel = 'result';
+        const animations = revealProfileChart(chart);
+        try {
+          await playPortraitWave(screen, questions, result, source);
+        } finally {
+          animations.forEach(animation => animation.cancel());
+        }
+      }
+    } finally {
       showPanel('result');
       setBusy(false);
       resultTitle.focus({ preventScroll: true });
-      return;
     }
-
-    // Put the result in place immediately. Keep the previous question only for the crossfade.
-    screen.dataset.panel = 'result';
-    const footer = result.querySelector('.intro-footer');
-    footer.inert = true;
-    const { animations, duration } = revealProfileChart(chart);
-    const scoreRows = byId('quiz-result-metrics').children;
-    const detailReveals = revealSpaceElements([byId('quiz-result-summary'), ...scoreRows, footer], {
-      delay: duration + 30, duration: 340, stagger: 60,
-    });
-    const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
-    const exit = questions.animate([
-      { opacity: 1 }, { opacity: 0 },
-    ], { duration: 260, easing: 'ease-out', fill: 'forwards' });
-    const entrance = result.animate([
-      { opacity: 0, translate: '0 6px' },
-      { opacity: 1, translate: 'none' },
-    ], { duration: 410, easing });
-
-    await exit.finished.catch(() => {});
-    showPanel('result');
-    exit.cancel();
-    setBusy(false);
-    resultTitle.focus({ preventScroll: true });
-    await Promise.allSettled([entrance.finished, ...[...animations, ...detailReveals].map((animation) => animation.finished)]);
-    [...animations, ...detailReveals].forEach((animation) => animation.cancel());
-    footer.inert = false;
   }
 
   async function transition(panel, heading, update) {

@@ -487,7 +487,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     setPortrait(portrait) {
       artwork.setPortraitMetrics(portrait?.metrics);
       profile.toggleAttribute('data-no-portrait', !portrait);
-      byId('profile-scale').hidden = !portrait;
+      profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       byId('profile-metrics').hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);

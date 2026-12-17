@@ -118,3 +118,22 @@ test('the desktop editor accepts preview keyboard taps and saves the focused nam
   await expect(phone.locator('#profile-title')).toHaveText('Ян');
   await expect(keyboard).not.toBeVisible();
 });
+
+test('finishing a quiz releases the wave and permits a second run', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?desk=1&scene=profile&device=se');
+  const phone = page.frameLocator('iframe');
+  await phone.locator('#profile-start-quiz').click();
+  for (let step = 1; step <= 6; step++) {
+    await expect(phone.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
+    await phone.locator('#quiz-answers button').first().click();
+  }
+  await expect(phone.locator('#quiz-result-title')).toBeFocused();
+  await expect(phone.locator('#profile-quiz > canvas')).toHaveCount(0);
+  await phone.locator('#quiz-done').click();
+  await phone.locator('#profile-edit-button').click();
+  await phone.locator('#profile-retake').click();
+  await expect(phone.locator('#quiz-answers button').first()).toBeVisible();
+  await phone.locator('#quiz-answers button').first().click();
+  await expect(phone.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', '2');
+});

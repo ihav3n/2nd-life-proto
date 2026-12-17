@@ -13,7 +13,7 @@ export function AccountHeader({ navigate }) {
 
   return (
     <>
-      <header className="profile-heading">
+      <header className="profile-heading" data-anonymous={!account.name || undefined}>
         <button className="icon-button" id="profile-edit-button" type="button" aria-label="Редактировать профиль">
           <NavIcon name="edit" size={19} />
         </button>
