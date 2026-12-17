@@ -1,7 +1,7 @@
 import { WaveController } from 'distortion-waves';
 
-// The wave switches to the live panel around 1.4s. The rim stays until 2.3s.
-export const portraitRevealDelay = 1430;
+// Start the live heading as the wave sweeps upward. The rim fades until 2.3s.
+export const portraitRevealDelay = 1180;
 
 // Float the last answer into the portrait. The controller owns the layers only
 // during this handoff. The quiz reuses both panels on the next attempt.

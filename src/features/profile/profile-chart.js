@@ -55,7 +55,7 @@ export function makeProfileChart(metrics) {
   chart.dataset.empty = String(!metrics);
 
   // Canvas clipping and the SVG share the exact same vertices, even on WebKit.
-  const size = metrics ? 332 : 274;
+  const size = metrics ? 364 : 274;
   const origin = center - size / 2;
   const fraction = value => (value - origin) / size;
   const field = createField(points.map(({ x, y, score }) => ({
@@ -82,8 +82,9 @@ export function makeProfileChart(metrics) {
     const dy = edge.y - center;
     const vertical = Math.abs(dx) < 1;
     const label = svgElement('text', {
-      x: center + dx * 1.4, y: center + dy * (vertical ? 1.2 : 1.77) + 4,
-      fill: '#e4e4e8', stroke: 'none', class: 'portrait-axis-label',
+      x: vertical ? center : center + Math.sign(dx) * (size / 2 - 8),
+      y: center + Math.sign(dy) * (vertical ? 160 : 128) + 4,
+      fill: 'var(--quiet)', stroke: 'none', class: 'portrait-axis-label',
       'text-anchor': vertical ? 'middle' : dx > 0 ? 'end' : 'start',
     });
     label.textContent = name;
@@ -103,15 +104,15 @@ export function makeProfileChart(metrics) {
   return chart;
 }
 
-export function revealProfileChart(chart) {
+export function revealProfileChart(chart, start = 0) {
   const animations = [];
   function fade(element, delay, duration) {
     animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }], {
-      delay, duration, easing: 'ease-out', fill: 'backwards',
+      delay: start + delay, duration, easing: 'ease-out', fill: 'backwards',
     }));
   }
-  fade(chart.querySelector('emsi-thermal'), 0, 460);
-  fade(chart.querySelector('svg'), 100, 320);
-  chart.querySelectorAll('[data-portrait-point]').forEach((point, index) => fade(point, 180 + index * 55, 180));
+  fade(chart.querySelector('emsi-thermal'), 0, 620);
+  fade(chart.querySelector('svg'), 120, 440);
+  chart.querySelectorAll('[data-portrait-point]').forEach((point, index) => fade(point, 220 + index * 75, 280));
   return animations;
 }

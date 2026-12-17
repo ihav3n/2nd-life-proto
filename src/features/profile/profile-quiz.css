@@ -145,16 +145,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
+  gap: clamp(24px, 4dvh, 36px);
   padding-block: 12px 28px;
   scrollbar-width: none;
 }
 /* The heading is the first live content over the fading wave canvas. */
 .quiz-result header { z-index: 2; text-align: center; }
-.quiz-questions, .quiz-result { background: var(--background); }
+.quiz-questions, .quiz-result, .quiz-wave-backdrop { background: var(--background); }
+.quiz-wave-backdrop { position: absolute; inset: 0; }
+.quiz-wave-backdrop + .quiz-result { background: transparent; }
 .quiz-result h1 { font-size: clamp(23px, 6.5vw, 27px); letter-spacing: -.025em; }
 .quiz-result header p {
-  margin: 10px auto 0;
+  margin: 16px auto 0;
   max-width: 31ch;
   color: var(--secondary);
   font: 400 16px/1.38 var(--font);
@@ -165,9 +167,9 @@
   width: 100%;
   display: grid;
   justify-items: center;
-  gap: clamp(16px, 3dvh, 28px);
+  gap: clamp(24px, 4dvh, 36px);
 }
-.quiz-result .quiz-chart { inline-size: min(82%, 274px, 35dvh); }
+.quiz-result .quiz-chart { inline-size: min(100%, 304px, max(240px, 39dvh)); }
 
 @media (max-height: 660px) {
   .quiz-question-body { gap: 16px; padding-top: 12px; }
@@ -177,7 +179,6 @@
   .quiz-prompt p { font-size: 12px; }
   .quiz-answers { gap: 6px; }
   .quiz-option { min-height: 52px; font-size: 15px; padding: 9px 14px; }
-  .quiz-result-body { gap: 14px; }
 }
 @media (max-height: 600px) and (max-width: 300px) {
   .quiz-question-body { gap: 10px; padding-block: 8px 1px; }

@@ -152,22 +152,21 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   }
 
   function revealResult(chart, start) {
-    const animations = revealProfileChart(chart);
-    for (const { effect } of animations) {
-      effect.updateTiming({ delay: start + 220 + effect.getTiming().delay });
-    }
+    const animations = revealProfileChart(chart, start + 360);
     animations.push(
-      rise(byId('quiz-result-title'), start, 320),
-      rise(byId('quiz-result-summary'), start + 110, 320),
+      byId('quiz-result-title').animate([{ opacity: 0 }, { opacity: 1 }], {
+        delay: start, duration: 620, easing: 'ease', fill: 'backwards',
+      }),
+      rise(byId('quiz-result-summary'), start + 180, 460),
     );
     const metrics = byId('quiz-result-metrics');
     animations.push(metrics.animate([{ opacity: 0 }, { opacity: 1 }], {
-      delay: start + 360, duration: 280, easing, fill: 'backwards',
+      delay: start + 600, duration: 440, easing, fill: 'backwards',
     }));
     for (const [index, row] of Array.from(metrics.children).entries()) {
-      animations.push(rise(row, start + 430 + index * 65, 280));
+      animations.push(rise(row, start + 680 + index * 80, 440));
     }
-    animations.push(rise(result.querySelector('footer'), start + 820, 280));
+    animations.push(rise(result.querySelector('footer'), start + 1160, 440));
     return animations;
   }
 
@@ -175,12 +174,18 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     setBusy(true);
     const chart = drawResult(portrait);
     const resultTitle = byId('quiz-result-title');
+    let backdrop;
     result.hidden = false;
     result.querySelector('.quiz-result-body').scrollTop = 0;
     try {
       if (!reducedMotion.matches && result.animate) {
         screen.dataset.panel = 'result';
-        const wave = playPortraitWave(screen, questions, result, source);
+        // The lens hides its destination until the sweep clears the whole screen.
+        // Give it only the background so the live heading can fade in earlier.
+        backdrop = document.createElement('div');
+        backdrop.className = 'quiz-wave-backdrop';
+        result.before(backdrop);
+        const wave = playPortraitWave(screen, questions, backdrop, source);
         // Without WebGL the library runs a short crossfade instead of the lens.
         const delay = screen.querySelector(':scope > canvas') ? portraitRevealDelay : 180;
         const animations = revealResult(chart, delay);
@@ -192,6 +197,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
         }
       }
     } finally {
+      backdrop?.remove();
       showPanel('result');
       setBusy(false);
       resultTitle.focus({ preventScroll: true });
