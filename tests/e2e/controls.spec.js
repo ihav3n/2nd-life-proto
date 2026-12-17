@@ -24,3 +24,36 @@ test('keyboard focus follows the current card and reduced motion keeps presses s
   await page.keyboard.up('Space');
   await expect(page.locator('#onboarding-position')).toContainText('3 /');
 });
+
+test('glass edges stay inside the controls and leave text actions plain', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?plain=1');
+  const skip = page.locator('#onboarding-skip');
+  await expect(skip).toHaveCSS('position', 'absolute');
+  await skip.click();
+  const profile = page.locator('[data-space="profile"]');
+  await expect(profile).toHaveCSS('background-image', 'none');
+  await profile.click();
+  await page.locator('.profile-login').click();
+
+  const providers = page.locator('.signup-providers > button');
+  await expect(providers.first()).toBeVisible();
+  for (const button of [providers.first(), providers.nth(1)]) {
+    const edge = await button.evaluate(node => {
+      const style = getComputedStyle(node, '::after');
+      return {
+        image: style.backgroundImage,
+        mask: style.maskComposite,
+        pointerEvents: style.pointerEvents,
+        radius: style.borderRadius,
+        buttonRadius: getComputedStyle(node).borderRadius,
+      };
+    });
+    expect(edge.image).toMatch(/radial-gradient.*radial-gradient/);
+    expect(edge.mask).toContain('exclude');
+    expect(edge.pointerEvents).toBe('none');
+    expect(edge.radius).toBe(edge.buttonRadius);
+    await expect(button).toHaveCSS('backdrop-filter', 'none');
+  }
+  await expect(page.locator('.signup-consent > button').first()).toHaveCSS('background-image', 'none');
+});
