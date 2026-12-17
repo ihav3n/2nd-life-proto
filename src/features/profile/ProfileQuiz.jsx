@@ -46,7 +46,7 @@ export function ProfileQuiz() {
             <NavIcon name="back" />
           </button>
           <div className="quiz-progress" id="quiz-progress" role="progressbar" aria-label="Прогресс опроса">
-            <span className="quiz-progress-track" id="quiz-progress-track" aria-hidden="true"></span>
+            <span className="progress-track" id="quiz-progress-track" aria-hidden="true"></span>
           </div>
           <button
             className="icon-button quiz-skip"

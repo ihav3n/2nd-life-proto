@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { openQuizOffer } from './onboarding.js';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', error => { throw error; });
 });
 
-test('the phone saves skipped onboarding and opens the profile', async ({ page }) => {
+test('the phone saves completed onboarding and opens the profile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.locator('#onboarding-skip').click();
+  await openQuizOffer(page);
+  await page.locator('#quiz-offer .quiz-close').click();
   await expect(page.locator('#mode-selection')).toBeVisible();
   await page.reload();
   await expect(page.locator('#mode-selection')).toBeVisible();
@@ -33,7 +35,8 @@ test('the preview follows the active palette without touching phone progress', a
   await phone.locator('#reflection-composer .talk-send').click();
   await expect(phone.locator('#reflection-transcript')).toContainText('Кому вам было трудно отказать');
   await page.locator('#preview-scene').selectOption('intro');
-  await phone.locator('#onboarding-skip').click();
+  await openQuizOffer(phone);
+  await phone.locator('#quiz-offer .quiz-close').click();
   await expect(phone.locator('#mode-selection')).toBeVisible();
   await page.goto('/?plain=1');
   await expect(page.locator('#onboarding')).toBeVisible();

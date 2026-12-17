@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test('quiz and profile share neutral bars and aligned radar labels at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await page.locator('#profile-start-quiz').click();
   for (let step = 1; step <= 6; step++) {

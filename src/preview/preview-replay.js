@@ -64,14 +64,14 @@ export async function playStandReplay(replay, spaces) {
       };
       const button = query(selectors[replay]);
       if (signal.aborted || !button) return;
-      const introPosition = query('#onboarding-position')?.textContent;
+      const introPosition = query('#onboarding-position')?.getAttribute('aria-valuenow');
       play(() => button.click());
       const results = {
         modes: () => shell.dataset.view === 'reflection' &&
           !query('.mode-material')?.getAnimations().some(animation => animation.playState === 'running'),
         dive: () => Boolean(query('#reflection-screen[data-state="chat"]')),
         retreat: () => Boolean(query('#reflection-screen[data-state="welcome"]')),
-        intro: () => query('#onboarding-position')?.textContent !== introPosition,
+        intro: () => query('#onboarding-position')?.getAttribute('aria-valuenow') !== introPosition,
       };
       settled = results[replay];
     }

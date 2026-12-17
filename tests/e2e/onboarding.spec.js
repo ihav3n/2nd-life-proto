@@ -65,11 +65,14 @@ for (const width of [320, 390]) {
         const below = next.y - card.y - card.height;
         expect(next.height).toBe(53);
         expect(below).toBeGreaterThanOrEqual(24);
-        for (const selector of ['#onboarding-skip', '#onboarding-position']) {
-          const control = await page.locator(selector).boundingBox();
-          expect(control.y).toBeGreaterThanOrEqual(safeTop);
-          expect(card.y - control.y - control.height).toBeCloseTo(below - 8, 1);
-        }
+        const progress = await page.getByRole('progressbar', { name: 'Знакомство' }).boundingBox();
+        expect(progress.y).toBeGreaterThanOrEqual(safeTop);
+        expect(progress.height).toBe(2);
+        expect(card.y - progress.y - progress.height).toBeCloseTo(below - 8, 1);
+        expect(card.width).toBeGreaterThan(width * .84);
+        await expect(page.locator('.onboarding-card').nth(1)).toContainText('отношения с другими людьми.');
+        expect(await page.locator('.onboarding-card').nth(1).evaluate(card =>
+          card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth)).toBe(true);
       }
     });
 
@@ -117,11 +120,8 @@ test('the next button reaches the quiz offer and its back action returns to card
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
   }
-  const skip = await page.locator('#onboarding-skip').boundingBox();
   await page.locator('#onboarding-next').click();
   await expect(page.locator('#quiz-offer')).toBeVisible();
-  const close = await page.locator('#quiz-offer .quiz-close').boundingBox();
-  expect(close.y).toBeCloseTo(skip.y, 0);
   const reveals = await page.locator('#quiz-offer').evaluate(panel =>
     ['.quiz-chart', 'h1', 'p', 'footer'].map(selector =>
       panel.querySelector(selector).getAnimations()[0].effect.getTiming()));
@@ -159,34 +159,29 @@ test('reduced motion changes cards and opens and returns from the quiz offer', a
   await expect(onboarding).toHaveAttribute('data-step', '4');
 });
 
-test('gloss uses a single WebGL surface for the moving deck and releases it on exit', async ({ page }) => {
-  const gloss = page.locator('.onboarding-gloss');
-  await expect(gloss).toHaveCount(1);
-  await expect(gloss).toHaveCSS('pointer-events', 'none');
-  expect(await gloss.evaluate(canvas => canvas.getContext('webgl2').getError())).toBe(0);
-  await page.mouse.move(260, 400);
-  await page.mouse.down();
-  await page.mouse.move(130, 400, { steps: 6 });
-  const tilt = await page.locator('.onboarding-card.is-current').evaluate(card =>
-    new DOMMatrix(getComputedStyle(card).transform).m13);
-  expect(tilt).toBeGreaterThan(.2);
-  await page.mouse.up();
-  await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '1');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(gloss).toHaveCount(0);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect(gloss).toHaveCount(1);
-  await page.locator('#onboarding-skip').click();
-  await expect(gloss).toHaveCount(0);
+test('five quiet segments track the cards in both directions without skip or gloss', async ({ page }) => {
+  const progress = page.getByRole('progressbar', { name: 'Знакомство' });
+  const reached = progress.locator('[data-reached]');
+  await expect(page.locator('#onboarding-skip, .onboarding-gloss')).toHaveCount(0);
+  await expect(progress.locator('.progress-track span')).toHaveCount(5);
+  await expect(reached).toHaveCount(1);
+  await drag(page, 140);
+  await expect(progress).toHaveAttribute('aria-valuenow', '2');
+  await expect(reached).toHaveCount(2);
+  const card = page.locator('.onboarding-card.is-current');
+  await expect(card.locator('h1')).toHaveText('В основе — психология');
+  await expect(card.locator('p')).toHaveText('Мы создаём э́мси вместе с психологами. В основе наших упражнений и ситуаций — научно обоснованные методы, которые помогают лучше понимать себя, свои реакции и отношения с другими людьми.');
+  await drag(page, -140);
+  await expect(reached).toHaveCount(1);
 });
 
 test('the intro link replays the cards without resetting existing progress', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('#onboarding-next').click();
-  await page.locator('#onboarding-skip').click();
+  await page.evaluate(() =>
+    localStorage.setItem('uptou-onboarding-progress', JSON.stringify({ status: 'skipped', step: 1 })));
   await page.goto('/?scene=intro');
-  await expect(page.locator('#onboarding-position')).toHaveText('1 / 5');
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '1');
   await page.goto('/');
   await page.locator('#mode-resume-intro').click();
-  await expect(page.locator('#onboarding-position')).toHaveText('2 / 5');
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '2');
 });

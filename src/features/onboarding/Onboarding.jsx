@@ -1,4 +1,4 @@
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { ONBOARDING_CARDS } from './onboarding-data.js';
 
 export function Onboarding() {
   return (
@@ -10,10 +10,19 @@ export function Onboarding() {
       aria-label="Знакомство с э́мси"
       hidden
     >
-      <output className="onboarding-position" id="onboarding-position" aria-hidden="true"></output>
-      <button className="icon-button onboarding-skip" id="onboarding-skip" type="button" aria-label="Пропустить" title="Пропустить знакомство">
-        <NavIcon name="close" />
-      </button>
+      <div
+        className="onboarding-position"
+        id="onboarding-position"
+        role="progressbar"
+        aria-label="Знакомство"
+        aria-valuemin="1"
+        aria-valuemax={ONBOARDING_CARDS.length}
+        aria-valuenow="1"
+      >
+        <span className="progress-track" aria-hidden="true">
+          {ONBOARDING_CARDS.map(card => <span key={card.motif} />)}
+        </span>
+      </div>
       <div className="onboarding-stage">
         <div
           className="onboarding-track"

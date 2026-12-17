@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').tap();
+  await openPractice(page);
 });
 
 async function respond(page, mode, text, emotion) {

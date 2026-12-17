@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openQuizOffer } from './onboarding.js';
 
 async function actionStyle(button) {
   await expect(button).toBeVisible();
@@ -51,7 +52,8 @@ test('only case actions use the compact primary size in practice', async ({ page
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
   const primary = await actionStyle(page.locator('#onboarding-next'));
-  await page.locator('#onboarding-skip').click();
+  await openQuizOffer(page);
+  await page.locator('#quiz-offer .quiz-close').click();
   await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
   await expect(page.locator('#case-carousel')).toHaveJSProperty('inert', false);
   const start = page.locator('.case-card[aria-hidden="false"] .case-start');
@@ -70,7 +72,7 @@ test('keyboard focus follows the current card and reduced motion keeps presses s
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?plain=1');
 
-  await page.locator('#onboarding-skip').focus();
+  await expect(page.locator('#onboarding-track')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('#onboarding-track')).toBeFocused();
   const cards = page.locator('.onboarding-card');
@@ -87,16 +89,15 @@ test('keyboard focus follows the current card and reduced motion keeps presses s
   await expect(next).toHaveCSS('scale', 'none');
   await expect(next).toHaveCSS('transform', 'none');
   await page.keyboard.up('Space');
-  await expect(page.locator('#onboarding-position')).toContainText('3 /');
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '3');
 });
 
 test('glass edges stay inside the controls and leave text actions plain', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
-  const skip = page.locator('#onboarding-skip');
   const primary = await actionStyle(page.locator('#onboarding-next'));
-  await expect(skip).toHaveCSS('position', 'absolute');
-  await skip.click();
+  await openQuizOffer(page);
+  await page.locator('#quiz-offer .quiz-close').click();
   const profile = page.locator('[data-space="profile"]');
   await expect(profile).toHaveCSS('background-image', 'none');
   await profile.click();

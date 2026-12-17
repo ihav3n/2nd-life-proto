@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 test('dragging from Start moves only visible cases and leaves the action usable', async ({ page }) => {
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').tap();
+  await openPractice(page);
   await page.locator('#mode-open').tap();
   const stage = page.locator('#case-carousel');
   await expect(stage).toHaveJSProperty('inert', false);
@@ -39,8 +39,7 @@ test('dragging from Start moves only visible cases and leaves the action usable'
 
 test('a second drag catches the moving case without snapping back', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').tap();
+  await openPractice(page);
   await page.locator('#mode-open').tap();
   const stage = page.locator('#case-carousel');
   const first = stage.locator('.case-card').first();

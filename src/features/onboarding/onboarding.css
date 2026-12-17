@@ -2,15 +2,12 @@
   --intro-gutter: var(--scene-gutter);
   --intro-top: max(var(--intro-gutter), var(--safe-top));
   --intro-bottom: var(--action-bottom);
-  --intro-card-width: 81%;
 }
 .onboarding {
-  --card-clearance: clamp(24px, 3.5dvh, 32px);
-  --controls-top: var(--intro-top);
-  --controls-height: 48px;
+  --card-clearance: clamp(18px, 2.65dvh, 26px);
   display: flex;
   flex-direction: column;
-  padding-block: calc(var(--controls-top) + var(--controls-height)) var(--intro-bottom);
+  padding-block: max(var(--intro-top), calc(var(--safe-top) + 10px)) var(--intro-bottom);
   overflow: hidden;
   color: var(--text);
 }
@@ -42,8 +39,8 @@
   margin: auto;
   visibility: hidden;
   display: flex;
-  width: var(--intro-card-width);
-  height: min(calc(100% - 2 * var(--card-clearance)), 700px);
+  width: 86%;
+  height: min(calc(100% - 2 * var(--card-clearance)), 810px);
   min-height: 0;
   flex-direction: column;
   justify-content: center;
@@ -68,6 +65,7 @@
 .onboarding-card-art {
   display: block;
   width: min(48%, 118px);
+  min-height: 0;
   max-height: 120px;
   overflow: visible;
   pointer-events: none;
@@ -79,10 +77,10 @@
   text-wrap: balance;
 }
 .onboarding-card-copy p {
-  max-width: 31ch;
+  max-width: 34ch;
   color: var(--secondary);
   font: 400 16px/1.38 var(--font);
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 .intro-footer {
@@ -91,32 +89,17 @@
   flex: 0 0 auto;
   padding: 12px var(--intro-gutter) 0;
 }
-.onboarding-skip {
-  position: absolute;
-  z-index: 3;
-  top: var(--controls-top);
-  right: max(var(--intro-gutter), env(safe-area-inset-right));
-}
 .onboarding-position {
-  position: absolute;
-  z-index: 3;
-  top: var(--controls-top);
-  left: var(--scene-gutter);
-  min-height: var(--controls-height);
-  display: grid;
-  align-items: center;
-  color: var(--quiet);
-  font: 400 11px/1.2 var(--speaker-font);
-  letter-spacing: .07em;
-}
-.onboarding :is(.onboarding-skip, .onboarding-position) {
+  margin-inline: var(--intro-gutter);
   transition: opacity 190ms ease-out, visibility 0s;
 }
-.onboarding:not([data-view='focus']) :is(.onboarding-skip, .onboarding-position) {
+.onboarding:not([data-view='focus']) .onboarding-position {
   opacity: 0;
   visibility: hidden;
   transition-delay: 0s, 190ms;
 }
+.onboarding-position .progress-track span { height: 2px; background: #303033; }
+.onboarding-position .progress-track span::after { background: #bbb; }
 @media (max-height: 680px) {
   .onboarding-card { gap: 22px; padding: 18px; }
   .onboarding-card-copy { gap: 10px; }
@@ -142,11 +125,3 @@
 /* The reverse slide already faded the offer. Do not replay the scene fade
    when its travel styles are cleared and the backdrop is hidden. */
 .space-shell[data-view='intro'] .profile-quiz[hidden] { transition: none; }
-
-.onboarding-gloss {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}

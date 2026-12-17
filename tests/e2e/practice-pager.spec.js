@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('a short drag commits the practice shelf, a reversal cancels and a new drag can interrupt', async ({ page }) => {
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const scroll = page.locator('#practice-scroll');
   const move = y => page.mouse.move(190, y, { steps: 5 });
@@ -51,8 +51,7 @@ test('a short drag commits the practice shelf, a reversal cancels and a new drag
 });
 
 test('practice pages remain reachable from the keyboard with reduced motion', async ({ page }) => {
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   const scroll = page.locator('#practice-scroll');
   await scroll.focus();
   await page.keyboard.press('PageDown');

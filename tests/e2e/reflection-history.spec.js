@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 async function expectCurrentTurn(stream) {
   await expect.poll(() => stream.evaluate(el =>
@@ -10,8 +11,7 @@ test.describe('reflection touch navigation', () => {
 
   test('pull down into history and swipe up to the draft', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Native swipe input uses CDP');
-    await page.goto('/?plain=1');
-    await page.locator('#onboarding-skip').tap();
+    await openPractice(page);
     await page.locator('[data-space="reflection"]').tap();
     await page.locator('#reflection-start').tap();
     const field = page.locator('#reflection-composer textarea');
@@ -49,8 +49,7 @@ test.describe('reflection touch navigation', () => {
 
 test('reflection scrolls through completed turns without losing the current draft', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   const tab = page.locator('[data-space="reflection"]');
   await tab.click();
   await page.locator('#reflection-start').click();
@@ -103,8 +102,7 @@ test('reflection scrolls through completed turns without losing the current draf
 
 test('history opens on the latest answer and older exchanges remain reachable above the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="reflection"]').click();
   await page.locator('#reflection-start').click();
   const stream = page.locator('#reflection-stream');

@@ -36,13 +36,9 @@
   box-shadow: inset 0 -2px 5px rgb(0 0 0 / 5%);
 }
 
-/* Оставляем переходы видимости у кнопки пропуска и скрытых элементов. */
 .space-shell :is(.icon-button, .profile-login, .primary-button, .talk-send,
-  .signup-providers > button, .quiz-option):not(.onboarding-skip, [hidden]) {
+  .signup-providers > button, .quiz-option):not([hidden]) {
   transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease;
-}
-.onboarding[data-view='focus'] .onboarding-skip {
-  transition: opacity 190ms ease-out, visibility 0s, scale 150ms var(--dialogue-ease), background-color 140ms ease;
 }
 .space-shell .icon-button:active { transform: none; }
 .signup-providers > button:not(:first-child):enabled:active { background-color: rgb(255 255 255 / 18%); }
@@ -99,3 +95,30 @@
 }
 .space-shell .quiz-option:focus-visible { outline-color: currentColor; }
 .space-shell .signup-consent > button:focus-visible { outline-offset: 1px; }
+
+.progress-track {
+  display: flex;
+  gap: 4px;
+}
+.progress-track span {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #353535;
+}
+.progress-track span::after {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #e1e1e1;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 250ms var(--dialogue-ease);
+  content: '';
+}
+.progress-track [data-reached]::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) {
+  .progress-track span::after { transition: none; }
+}

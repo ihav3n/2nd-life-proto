@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openQuizOffer } from './onboarding.js';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('the chart moves into practice before the title and tabs settle', async ({ page }) => {
   await page.goto('/?plain=1');
-  for (let i = 0; i < 5; i++) await page.locator('#onboarding-next').click();
+  await openQuizOffer(page);
   await page.locator('#quiz-start').click();
   for (let i = 0; i < 6; i++) await page.locator('#quiz-answers button').first().click();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -43,10 +44,11 @@ test('the chart moves into practice before the title and tabs settle', async ({ 
   await expect(page.locator('#profile-metrics')).toBeVisible();
 });
 
-test('skipping onboarding also reveals practice and allows an immediate scroll', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('closing the quiz offer reveals practice and allows an immediate scroll', async ({ page }) => {
   await page.goto('/?plain=1');
-  const start = await page.locator('#onboarding-skip').evaluate(button => {
+  await openQuizOffer(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const start = await page.locator('#quiz-offer .quiz-close').evaluate(button => {
     button.click();
     return getComputedStyle(document.querySelector('#practice-heading')).opacity;
   });
@@ -54,5 +56,6 @@ test('skipping onboarding also reveals practice and allows an immediate scroll',
   await page.locator('#practice-scroll').evaluate(node => { node.scrollTop = node.scrollHeight; });
   await expect(page.locator('.case-card[aria-hidden="false"] .case-start')).toBeInViewport();
   await expect(page.locator('#onboarding')).toBeHidden();
+  await expect(page.locator('#profile-quiz')).toBeHidden();
   await expect(page.locator('#space-tabs')).toHaveCSS('opacity', '1');
 });

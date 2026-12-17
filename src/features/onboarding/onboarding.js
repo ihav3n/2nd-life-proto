@@ -10,13 +10,13 @@ const commitDistance = .22;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const smoothstep = t => t * t * (3 - 2 * t);
 
-export function mountOnboarding({ onComplete, onSkip }) {
+export function mountOnboarding({ onComplete }) {
   const screen = document.getElementById('onboarding');
   const stage = screen.querySelector('.onboarding-stage');
   const track = document.getElementById('onboarding-track');
   const nextButton = document.getElementById('onboarding-next');
-  const skipButton = document.getElementById('onboarding-skip');
   const progress = document.getElementById('onboarding-position');
+  const segments = progress.querySelectorAll('.progress-track span');
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
   const offerTitle = document.getElementById('quiz-offer-title');
@@ -29,9 +29,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
   let lastCardDrag = 0;
   let swipeStart;
   let carousel;
-  let gloss;
-  let glossRequested = false;
-  const faces = [];
 
   const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
     const card = document.createElement('article');
@@ -58,25 +55,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
 
   function measure() {
     const width = cards[0].offsetWidth;
-    if (!width || reduceMotion.matches) {
-      gloss?.destroy();
-      gloss = undefined;
-      glossRequested = false;
-      if (!width) return;
-    } else if (!glossRequested) {
-      glossRequested = true;
-      import('./card-gloss.js').then(({ createCardGloss }) => {
-        if (!glossRequested || gloss || !track.clientWidth) return;
-        gloss = createCardGloss(track);
-        gloss?.resize(cards[0].offsetWidth, cards[0].offsetHeight);
-        carousel.repaint();
-      }).catch(() => {
-        // A missing optional shader must leave the carousel usable.
-        glossRequested = false;
-      });
-    } else {
-      gloss?.resize(width, cards[0].offsetHeight);
-    }
+    if (!width) return;
     perspective = width * 3;
     stride = width * (1 + sideScale) / 2 + cardGap;
     offerExtra = Math.max(0, (quizCard.offsetWidth - width) / 2);
@@ -93,9 +72,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
     const depth = perspective * (1 - scale / projectedScale);
     const tilt = 4 * edge * (1 - edge);
     const yaw = reduceMotion.matches ? 0 : Math.sign(offset) * (edge * 14 + tilt * 11);
-    if (gloss && Math.abs(offset) < 1 && card !== quizCard) {
-      faces.push([travel * offset, yaw * Math.PI / 180, projectedScale, opacity * (1 - edge)]);
-    }
     card.style.transform = edge
       ? `translateX(${travel * offset}px) perspective(${perspective}px) translateZ(${depth}px) rotateY(${yaw}deg) scale(${scale})`
       : 'none';
@@ -106,7 +82,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
   function paint(index, phase = 0) {
     lastCardDrag = index === cards.length - 1 ? Math.max(0, phase) : 0;
     const position = index + phase + offerProgress;
-    faces.length = 0;
     cards.forEach((card, order) => {
       const offset = order - position;
       const distance = Math.abs(offset);
@@ -115,7 +90,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
       if (!visible) return;
       placeCard(card, offset, 1 - smoothstep(offerProgress), stride + offerExtra * offerProgress);
     });
-    gloss?.draw(faces);
     if (screen.dataset.view === 'quiz-travel') {
       placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
       const controls = smoothstep(clamp((offerProgress - .62) / .38, 0, 1));
@@ -126,8 +100,9 @@ export function mountOnboarding({ onComplete, onSkip }) {
 
   function select(index) {
     screen.dataset.step = String(index);
-    progress.textContent = `${index + 1} / ${cards.length}`;
+    progress.setAttribute('aria-valuenow', String(index + 1));
     cards.forEach((card, order) => {
+      segments[order].toggleAttribute('data-reached', order <= index);
       card.classList.toggle('is-current', order === index);
       card.setAttribute('aria-hidden', String(order !== index));
     });
@@ -177,9 +152,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
     if (screen.hidden || stage.inert) return;
     if (carousel.getIndex() < cards.length - 1) carousel.moveBy(1, { deliberate: true });
     else if (!track.classList.contains('is-dragging')) onComplete();
-  });
-  skipButton.addEventListener('click', () => {
-    if (!screen.hidden && !stage.inert) onSkip(carousel.getIndex());
   });
   new ResizeObserver(measure).observe(track);
   reduceMotion.addEventListener('change', measure);
@@ -237,7 +209,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
       screen.dataset.view = 'quiz-travel';
       stage.inert = true;
       nextButton.inert = true;
-      skipButton.inert = true;
       measure();
       carousel.cancel();
       await slideOffer(1);
@@ -251,7 +222,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
       screen.dataset.view = 'focus';
       stage.inert = false;
       nextButton.inert = false;
-      skipButton.inert = false;
       resetOfferStyles();
       nextButton.focus({ preventScroll: true });
     },
@@ -259,7 +229,6 @@ export function mountOnboarding({ onComplete, onSkip }) {
       offerProgress = 0;
       stage.inert = false;
       nextButton.inert = false;
-      skipButton.inert = false;
       carousel.cancel();
     },
     show(step = 0) {

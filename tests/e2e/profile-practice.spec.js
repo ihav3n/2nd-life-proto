@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test('a completed case opens in reflection without adding a shortcut to the profile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('#mode-open').click();
   const card = page.locator('.case-card[aria-hidden="false"]');
   const title = await card.locator('h2').textContent();

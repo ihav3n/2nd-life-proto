@@ -529,11 +529,6 @@ export function mountApp(model) {
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
     onComplete: () => startQuiz('chooser', true),
-    onSkip(step) {
-      if (onboardingProgress?.status !== 'complete') updateOnboardingProgress('skipped', step);
-      onboardingController.reset();
-      spaces.show();
-    },
   });
   if (homePreview) {
     const destination = { home: 'chooser', cases: 'practice' }[preview] ?? preview;

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -16,8 +17,7 @@ async function expectGlowAtSend(orb, send) {
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error; });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').tap();
+  await openPractice(page);
   await expect(page.locator('.talk-keyboard, .talk-composer .talk-reply')).toHaveCount(0);
 });
 

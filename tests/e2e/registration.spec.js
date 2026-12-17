@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', error => { throw error; });
@@ -13,8 +14,7 @@ async function next(app, value) {
 
 test('email, retry, profile details, practice, saved settings and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   const profile = page.locator('[data-space="profile"]');
   const login = page.getByRole('button', { name: 'Войти' });
   await profile.click();
@@ -77,8 +77,7 @@ for (const provider of ['Apple', 'Google']) {
     await phone.getByRole('button', { name: 'Настройки' }).click();
     await expect(phone.getByRole('dialog')).toContainText('Кирилл');
     await expect(phone.getByRole('dialog')).toContainText(provider.toLowerCase() + '@example.com');
-    await page.goto('/?plain=1');
-    await page.locator('#onboarding-skip').click();
+    await openPractice(page);
     await page.locator('[data-space="profile"]').click();
     await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible();
   });
@@ -86,8 +85,7 @@ for (const provider of ['Apple', 'Google']) {
 
 test('a compact keyboard viewport keeps the code, error and action in reach', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await page.locator('.profile-login').click();
   await page.getByText('Продолжить с почтой').click();
@@ -152,8 +150,7 @@ test('desktop signup preview shows step-specific keyboards while physical typing
 
 test('mobile signup keeps focus and follows keyboard resize and dismissal', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await page.locator('.profile-login').click();
   const signup = page.locator('#signup');
@@ -213,8 +210,7 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
 test('a single keyboard dismissal resize keeps the success artwork fixed while the form expands', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await page.locator('.profile-login').click();
   const signup = page.locator('#signup');

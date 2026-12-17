@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ hasTouch: true, isMobile: true });
 
 async function openCatalog(page, viewport) {
   await page.setViewportSize(viewport);
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').tap();
-  await expect(page.locator('#mode-selection')).toBeVisible();
+  await openPractice(page);
   await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
   await expect(page.locator('#case-carousel')).toHaveJSProperty('inert', false);
   return page.locator('#case-carousel .case-card[aria-hidden="false"]');

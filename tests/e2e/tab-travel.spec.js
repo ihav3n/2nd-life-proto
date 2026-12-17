@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
 
 test.use({ viewport: { width: 393, height: 690 }, reducedMotion: 'no-preference' });
 
@@ -8,8 +9,7 @@ test('portrait controls stay above scrolling metrics and the top fade follows th
   await page.addInitScript(() => localStorage.setItem('uptou-profile-portrait', JSON.stringify({
     metrics: { u: 83, eq: 79, sg: 69, tp: 58, sm: 71, au: 87 },
   })));
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await expect(page.locator('#space-shell')).toHaveAttribute('data-view', 'profile');
   const profile = page.locator('#profile-screen');
@@ -27,8 +27,7 @@ test('portrait controls stay above scrolling metrics and the top fade follows th
 
 test('the shelf follows tab swipes, including cancellation and a return from reflection', async ({ page }) => {
   page.on('pageerror', error => { throw error; });
-  await page.goto('/?plain=1');
-  await page.locator('#onboarding-skip').click();
+  await openPractice(page);
   const shell = page.locator('#space-shell');
   const tabs = page.locator('#space-tabs');
   const practice = page.locator('#mode-selection');
