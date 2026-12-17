@@ -19,6 +19,11 @@ export function Reflection() {
         </button>
       </div>
       <div className="reflection-stream" id="reflection-stream" hidden>
+        <section className="reflection-archive" id="reflection-archive" aria-label="История рефлексии" hidden>
+          <ol />
+          <button className="text-button reflection-history-link" id="reflection-archive-back"
+            type="button" aria-controls="reflection-transcript">К разговору</button>
+        </section>
         <div className="reflection-turn">
           <button className="text-button reflection-history-link" id="reflection-archive-open"
             type="button" aria-controls="reflection-archive" hidden>История</button>
@@ -43,11 +48,6 @@ export function Reflection() {
             </div>
           </footer>
         </div>
-        <section className="reflection-archive" id="reflection-archive" aria-label="История рефлексии" hidden>
-          <button className="text-button reflection-history-link" id="reflection-archive-back"
-            type="button" aria-controls="reflection-transcript">К разговору</button>
-          <ol />
-        </section>
       </div>
     </section>
   );

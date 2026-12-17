@@ -93,8 +93,12 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     historyOpen.hidden = archive.hidden = false;
   }
 
+  function scrollToTurn(behavior = 'instant') {
+    stream.scrollTo({ top: stream.scrollHeight, behavior });
+  }
+
   function returnToTurn() {
-    stream.scrollTo({ top: 0 });
+    scrollToTurn('auto');
     if (input) demoReply.focusInput();
     else historyOpen.focus({ preventScroll: true });
   }
@@ -107,11 +111,11 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     const enteringWithInput = state === 'entering' && input;
     stream.hidden = !showConversation && !enteringWithInput;
     stream.inert = state !== 'chat' && !enteringWithInput;
-    if (!showConversation) stream.scrollTop = 0;
     transcript.hidden = !showConversation;
     transcript.inert = state !== 'chat';
     footer.hidden = !showConversation && !enteringWithInput;
     footer.inert = state !== 'chat' && !enteringWithInput;
+    if (enteringWithInput || state === 'chat') scrollToTurn();
     onConversationChange(state === 'entering' || state === 'chat');
   }
 
@@ -155,7 +159,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     getExample: () => example()[0],
     onSubmit(text, before) {
       remember(text);
-      stream.scrollTop = 0;
+      scrollToTurn();
       // The guide listens, explores the situation, then helps rehearse the answer.
       if (reviewing) emotionId = 'Curious';
       else if (step === 0) emotionId = 'Tender';
@@ -177,15 +181,22 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   if (input) transcript.addEventListener('click', () => input.blur());
   historyOpen.addEventListener('click', () => {
     historyBack.focus({ preventScroll: true });
-    stream.scrollTo({ top: stream.clientHeight });
+    stream.scrollTo({ top: archive.offsetHeight - stream.clientHeight });
   });
   historyBack.addEventListener('click', returnToTurn);
   start.addEventListener('click', () => enter());
+  // Consume Escape in history before the preview keyboard discards its draft.
+  stream.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented ||
+        stream.scrollTop + stream.clientHeight >= stream.scrollHeight - 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    returnToTurn();
+  });
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
-    if (stream.scrollTop > 0) returnToTurn();
-    else returnToWelcome();
+    returnToWelcome();
   });
 
   return {

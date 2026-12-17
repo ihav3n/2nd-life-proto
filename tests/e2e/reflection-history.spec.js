@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+async function expectCurrentTurn(stream) {
+  await expect.poll(() => stream.evaluate(el =>
+    Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThan(1);
+}
+
 test('reflection scrolls through completed turns without losing the current draft', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
@@ -14,6 +19,7 @@ test('reflection scrolls through completed turns without losing the current draf
   const send = page.locator('#reflection-composer .talk-send');
   await expect(link).toBeHidden();
   await expect(history).toBeHidden();
+  await expectCurrentTurn(stream);
   for (const answer of ['Мне трудно отказать', 'Коллеге', 'Могу помочь завтра']) {
     await field.fill(answer);
     await send.click();
@@ -24,13 +30,18 @@ test('reflection scrolls through completed turns without losing the current draf
     'Кому вам было трудно отказать в последний раз?', 'Коллеге',
     'Что вам тогда хотелось ему ответить?', 'Могу помочь завтра',
   ]);
-  await expect(history).not.toBeInViewport();
+  await expectCurrentTurn(stream);
+  await expect(history.locator('li').last()).not.toBeInViewport();
   await field.fill('Мой черновик');
   await page.mouse.move(160, 240);
-  await page.mouse.wheel(0, 750);
-  await expect(history.locator('li').first()).toBeInViewport();
+  await page.mouse.wheel(0, -750);
+  await expect(history.locator('li').last()).toBeInViewport();
   await expect(send).not.toBeInViewport();
   await expect(history).not.toContainText('Мой черновик');
+  await page.mouse.wheel(0, 900);
+  await expectCurrentTurn(stream);
+  await expect(field).toHaveValue('Мой черновик');
+  await link.click();
   await page.locator('#reflection-archive-back').click();
   await expect(field).toBeInViewport();
   await expect(field).toBeFocused();
@@ -38,11 +49,55 @@ test('reflection scrolls through completed turns without losing the current draf
   await link.click();
   await expect(history.locator('li').last()).toBeInViewport();
   await page.keyboard.press('Escape');
-  await expect.poll(() => stream.evaluate(el => el.scrollTop)).toBe(0);
+  await expectCurrentTurn(stream);
+  await link.click();
+  await expect(send).not.toBeInViewport();
   await tab.click();
   await page.locator('#reflection-start').click();
   await expect(history.locator('li')).toHaveCount(3);
+  await expectCurrentTurn(stream);
   await expect(send).toBeInViewport();
+});
+
+test('history opens on the latest answer and older exchanges remain reachable above the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/?plain=1');
+  await page.locator('#onboarding-skip').click();
+  await page.locator('[data-space="reflection"]').click();
+  await page.locator('#reflection-start').click();
+  const stream = page.locator('#reflection-stream');
+  const pairs = page.locator('#reflection-archive li');
+  const field = page.locator('#reflection-composer textarea');
+  const send = page.locator('#reflection-composer .talk-send');
+  for (let i = 1; i <= 8; i++) {
+    await field.fill(`Ответ ${i}`);
+    await send.click();
+  }
+  await field.fill('Черновик');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 300 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('#reflection-screen')).toHaveAttribute('data-talk-keyboard');
+  await expectCurrentTurn(stream);
+  await expect.poll(() => field.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top + rect.height / 2;
+  })).toBeCloseTo(150, 0);
+  await page.locator('#reflection-archive-open').focus();
+  await page.keyboard.press('Enter');
+  const back = page.locator('#reflection-archive-back');
+  await expect(back).toBeFocused();
+  await expect(back).toBeInViewport();
+  await expect(pairs.last().getByText('Ответ 8')).toBeInViewport();
+  await expect(pairs.first()).not.toBeInViewport();
+  await page.mouse.move(120, 160);
+  await page.mouse.wheel(0, -4000);
+  await expect(pairs.first()).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expectCurrentTurn(stream);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Черновик');
 });
 
 test('preview keyboard and history are reachable after a reflection reply', async ({ page }) => {
@@ -59,4 +114,10 @@ test('preview keyboard and history are reachable after a reflection reply', asyn
   await expect(pair).toContainText('Мне трудно отказывать');
   await phone.locator('#reflection-archive-back').click();
   await expect(keyboard).toBeInViewport();
+  await keyboard.click();
+  await phone.locator('#reflection-archive-open').click();
+  await expect(phone.locator('#reflection-archive-back')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(keyboard).toBeInViewport();
+  await expect(phone.locator('#reflection-draft')).toContainText('На работе');
 });
