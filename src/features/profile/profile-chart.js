@@ -81,8 +81,11 @@ export function makeProfileChart(metrics) {
     const dx = edge.x - center;
     const dy = edge.y - center;
     const vertical = Math.abs(dx) < 1;
+    // The two upper labels need a little more clearance from the slopes.
+    const column = dx > 0 ? center + 96 : origin + 8;
+    const inset = dy < 0 ? Math.sign(dx) * 7 : 0;
     const label = svgElement('text', {
-      x: vertical ? center : dx > 0 ? center + 96 : origin + 8,
+      x: vertical ? center : column + inset,
       y: center + Math.sign(dy) * (vertical ? 160 : 128) + 4,
       fill: 'var(--quiet)', stroke: 'none', class: 'portrait-axis-label',
       'text-anchor': vertical ? 'middle' : 'start',

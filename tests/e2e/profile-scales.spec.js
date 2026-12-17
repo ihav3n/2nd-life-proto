@@ -19,7 +19,11 @@ test('quiz and profile share neutral bars and aligned radar labels at 320px', as
       return nodes.map(node => node.getBoundingClientRect().toJSON());
     });
     expect(labels).toHaveLength(6);
-    expect(labels[1].left).toBeCloseTo(labels[2].left, 0);
+    const right = labels[1].left - labels[2].left;
+    const left = labels[4].left - labels[5].left;
+    expect(right).toBeGreaterThan(3);
+    expect(right).toBeLessThan(8);
+    expect(left).toBeCloseTo(right, 0);
     for (const [index, label] of labels.entries()) {
       expect(label.left).toBeGreaterThanOrEqual(0);
       expect(label.right).toBeLessThanOrEqual(320);
@@ -31,12 +35,14 @@ test('quiz and profile share neutral bars and aligned radar labels at 320px', as
 
     const bars = await page.locator('#' + prefix + '-metrics > div').evaluateAll(rows =>
       rows.map(row => ({
+        divider: getComputedStyle(row).borderTopWidth,
         score: row.querySelector('dd').textContent,
         image: getComputedStyle(row, '::after').backgroundImage,
       })),
     );
     expect(bars).toHaveLength(6);
-    for (const { score, image } of bars) {
+    for (const { score, image, divider } of bars) {
+      expect(divider).toBe('0px');
       expect(image).toContain('rgb(44, 45, 50) ' + score);
       expect(image).toContain('rgb(189, 199, 219) ' + score);
     }
