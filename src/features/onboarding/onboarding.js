@@ -159,16 +159,16 @@ export function mountOnboarding({ onComplete, onSkip }) {
   // Keep the sweep continuous with the drag. Give the content its own time
   // to settle even when the swipe has already covered most of the distance.
   function revealOffer(travel) {
-    const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
+    const easing = 'cubic-bezier(.23, 1, .32, 1)';
     const reveal = (element, delay, distance, scale = 1) => element.animate([
       { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
       { opacity: 1, transform: 'none' },
-    ], { delay, duration: motionTime('intro', 385), easing, fill: 'backwards' });
+    ], { delay, duration: motionTime('intro', 740), easing, fill: 'backwards' });
     return [
       reveal(quizCard.querySelector('.quiz-chart'), travel * .4, 0, .81),
       reveal(offerTitle, travel * .8, 18),
-      reveal(offerDescription, travel * .8 + motionTime('intro', 80), 16),
-      reveal(quizOffer.querySelector('.intro-footer'), travel * .8 + motionTime('intro', 160), 16),
+      reveal(offerDescription, travel * .8 + motionTime('intro', 140), 16),
+      reveal(quizOffer.querySelector('.intro-footer'), travel * .8 + motionTime('intro', 280), 16),
     ];
   }
 
@@ -180,7 +180,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
       return;
     }
     const start = performance.now();
-    const duration = motionTime('intro', glideDuration) * Math.abs(to - from);
+    const duration = motionTime('intro', to ? 610 : glideDuration) * Math.abs(to - from);
     const reveal = to ? revealOffer(duration) : [];
     await new Promise((resolve) => {
       function frame(now) {

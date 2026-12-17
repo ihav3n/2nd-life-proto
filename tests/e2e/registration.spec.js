@@ -247,7 +247,14 @@ test('a single keyboard dismissal resize keeps the success artwork fixed while t
     document.querySelector('#scene-art .mode-material'), panel.querySelector('h1'),
     panel.querySelector('.signup-copy p'), panel.querySelector('.primary-button'),
   ].map(node => node.getAnimations().find(a => a.effect.getTiming().delay > 0).effect.getTiming().delay));
-  expect(delays[0]).toBeGreaterThan(240);
+  const wave = page.locator('#scene-art > canvas');
+  if (await wave.count()) {
+    expect(delays[0]).toBe(1180);
+    await expect.poll(() => drop.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
+    await expect(wave).toBeVisible();
+  } else {
+    expect(delays[0]).toBe(180);
+  }
   for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   const pose = await drop.evaluate(el => el.style.transform);
   await expect(drop).toHaveCSS('opacity', '1');

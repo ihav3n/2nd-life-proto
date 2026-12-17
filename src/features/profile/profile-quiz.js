@@ -1,7 +1,8 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
 import { makeProfileChart, renderProfileMetrics, revealProfileChart } from './profile-chart.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
-import { playPortraitWave, portraitRevealDelay } from './portrait-wave.js';
+import { successRevealDelay } from '../../shared/success-wave.js';
+import { playPortraitWave } from './portrait-wave.js';
 
 const choicesForAddress = [
   ['Он / его', 'он/его'],
@@ -146,20 +147,17 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     return animations;
   }
 
-  function foldInvitation() {
-    const chart = offer.querySelector('.quiz-chart');
-    const from = chart.getBoundingClientRect();
-    const to = motif.getBoundingClientRect();
-    const dy = to.top + to.height / 2 - from.top - from.height / 2;
-    const scale = to.width / from.width;
+  function transitionQuestion(outgoing, direction, entering = false) {
+    // The invitation has more content. Give the same slide 120ms more
+    // and leave its chart at its natural size until it fades away.
+    const extra = entering ? 120 : 0;
+    const shift = `translateX(${-direction * 42}px)`;
     return [
-      chart.animate([
+      outgoing.animate([
         { opacity: 1, transform: 'none' },
-        { opacity: .9, transform: `translateY(${dy}px) scale(${scale})`, offset: .74 },
-        { opacity: 0, transform: `translateY(${dy}px) scale(${scale * .8})` },
-      ], { duration: 520, easing: 'ease-in-out', fill: 'both' }),
-      ...Array.from(offer.querySelectorAll('.onboarding-card-copy, footer, header'), node =>
-        node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing, fill: 'both' })),
+        { opacity: 0, transform: entering ? shift : shift + ' scale(.94)' },
+      ], { duration: 220 + extra, easing: 'ease-in-out', fill: 'both' }),
+      ...revealQuestion(200 + extra, direction),
     ];
   }
 
@@ -172,15 +170,15 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       showPanel('questions');
       if (!reducedMotion.matches && questions.animate) {
         if (fromProfile) {
-          animations.push(questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing }));
+          animations.push(
+            questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing }),
+            ...revealQuestion(90),
+          );
         } else {
           offer.hidden = false;
-          animations.push(...foldInvitation());
+          animations.push(...transitionQuestion(offer, 1, true));
         }
-        animations.push(
-          rise(questions.querySelector('.quiz-header'), 160, 280),
-          ...revealQuestion(fromProfile ? 90 : 320),
-        );
+        animations.push(rise(questions.querySelector('.quiz-header'), 160, 280));
         await Promise.allSettled(animations.map(animation => animation.finished));
       }
     } finally {
@@ -246,7 +244,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
         result.before(backdrop);
         const wave = playPortraitWave(screen, questions, backdrop, source);
         // Without WebGL the library runs a short crossfade instead of the lens.
-        const delay = screen.querySelector(':scope > canvas') ? portraitRevealDelay : 180;
+        const delay = screen.querySelector(':scope > canvas') ? successRevealDelay : 180;
         const animations = revealResult(chart, delay);
         try {
           const reveal = Promise.allSettled(animations.map(animation => animation.finished));
@@ -279,13 +277,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       }
       drawQuestion(index);
       if (outgoing) {
-        const animations = [
-          outgoing.animate([
-            { opacity: 1, transform: 'none' },
-            { opacity: 0, transform: `translateX(${-direction * 42}px) scale(.94)` },
-          ], { duration: 220, easing: 'ease-in-out', fill: 'both' }),
-          ...revealQuestion(200, direction),
-        ];
+        const animations = transitionQuestion(outgoing, direction);
         await Promise.allSettled(animations.map(animation => animation.finished));
       }
     } finally {

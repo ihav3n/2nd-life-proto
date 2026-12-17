@@ -18,15 +18,19 @@ test('question steps crossfade in both directions with answers following the pro
   const entry = await phone.locator('#quiz-start').evaluate(button => {
     button.click();
     const chart = document.querySelector('#quiz-offer .quiz-chart');
-    const collapse = chart.getAnimations()[0].effect;
+    const slide = document.querySelector('#quiz-offer').getAnimations()[0].effect;
+    const end = new DOMMatrix(slide.getKeyframes().at(-1).transform);
     const draw = document.querySelector('#quiz-motif ellipse').getAnimations()[0].effect;
     return {
-      endScale: new DOMMatrix(collapse.getKeyframes().at(-1).transform).a,
-      overlap: collapse.getTiming().duration - draw.getTiming().delay,
+      scale: end.a, x: end.m41,
+      chartAnimations: chart.getAnimations().length,
+      exitEnd: slide.getTiming().duration,
+      promptDelay: draw.getTiming().delay,
     };
   });
-  expect(entry.endScale).toBeLessThan(.5);
-  expect(entry.overlap).toBeGreaterThan(0);
+  expect(entry.scale).toBe(1);
+  expect(entry.x).toBeLessThan(0);
+  expect(entry.chartAnimations).toBe(0);
   const quiz = phone.locator('#profile-quiz');
   const title = phone.locator('#quiz-title');
   await expect(quiz).not.toHaveAttribute('inert');
@@ -48,6 +52,8 @@ test('question steps crossfade in both directions with answers following the pro
         duplicateIds: previous.querySelectorAll('[id]').length,
       };
     });
+    expect(entry.exitEnd - motion.exitEnd).toBe(120);
+    expect(entry.promptDelay - motion.promptDelay).toBe(120);
     expect(motion.offset * direction).toBeGreaterThan(0);
     expect(motion.promptDelay).toBeLessThan(motion.exitEnd);
     expect(motion.answersDelay).toBeGreaterThan(motion.promptDelay);

@@ -122,9 +122,14 @@ test('the next button reaches the quiz offer and its back action returns to card
   await expect(page.locator('#quiz-offer')).toBeVisible();
   const close = await page.locator('#quiz-offer .quiz-close').boundingBox();
   expect(close.y).toBeCloseTo(skip.y, 0);
-  const delays = await page.locator('#quiz-offer').evaluate(panel =>
+  const reveals = await page.locator('#quiz-offer').evaluate(panel =>
     ['.quiz-chart', 'h1', 'p', 'footer'].map(selector =>
-      panel.querySelector(selector).getAnimations()[0].effect.getTiming().delay));
+      panel.querySelector(selector).getAnimations()[0].effect.getTiming()));
+  const delays = reveals.map(reveal => reveal.delay);
+  for (const reveal of reveals) {
+    expect(reveal.duration).toBeGreaterThan(600);
+    expect(reveal.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  }
   expect(delays[0]).toBeGreaterThan(0);
   for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   await expect(onboarding).toHaveAttribute('data-view', 'quiz');

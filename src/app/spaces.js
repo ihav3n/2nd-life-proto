@@ -1,3 +1,4 @@
+import { successRevealDelay } from '../shared/success-wave.js';
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { mountHome } from '../features/practice/home.js';
@@ -349,17 +350,18 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       // Place the orb at its final centre before the first visible frame.
       // Never interpolate from the previous keyboard-height rectangle.
       stage.show(anchor, { animate: false });
-      artwork.setMode(signupSuccess, null, 1800);
+      artwork.setMode(signupSuccess, null, 2480);
       if (reducedMotion.matches) return;
       stopSignupWave = playSignupWave(layer, anchor);
+      const delay = layer.querySelector(':scope > canvas') ? successRevealDelay : 180;
       // Let the wave lead. The orb stays fixed as the keyboard retreats.
       arrival = [
         artwork.material.animate([{ opacity: 0 }, { opacity: 1 }], {
-          delay: 520, duration: 960, easing: 'ease-in-out', fill: 'backwards',
+          delay, duration: 960, easing: 'cubic-bezier(.19,.64,.37,1)', fill: 'backwards',
         }),
         ...revealSpaceElements([
           byId('signup-title'), signup.querySelector('.signup-copy p'), signup.querySelector('.primary-button'),
-        ], { delay: 960, duration: 620, stagger: 180, distance: 16 }),
+        ], { delay: delay + 360, duration: 620, stagger: 180, distance: 16 }),
       ];
       return;
     }
