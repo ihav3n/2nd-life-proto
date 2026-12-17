@@ -187,6 +187,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';
+    send.textContent = 'Вставить пример';
     draft.hidden = true;
     line.textContent = '';
     line.removeAttribute('aria-busy');
@@ -213,6 +214,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     const example = getExample();
     if (!example) return;
     answer = example;
+    send.textContent = 'Отправить';
     draft.hidden = false;
     keyboard.setAttribute('aria-disabled', 'true');
     cancelTyping = playTypedLine(line, answer, {

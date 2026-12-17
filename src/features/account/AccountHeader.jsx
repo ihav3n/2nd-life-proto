@@ -40,12 +40,13 @@ export function AccountHeader({ navigate }) {
           </header>
           <h3>Аккаунт</h3>
           <button type="button" className="settings-row" onClick={() => leaveSettings('profile-edit')}>
+            <span className="sr-only">Редактировать профиль</span>
             <span>{account.name}<small>{account.email}</small></span>
             <NavIcon name="edit" size={18} />
           </button>
           <h3>Приложение</h3>
           <button type="button" className="settings-row" onClick={() => leaveSettings('quiz')}>
-            Тест для профиля <NavIcon name="next" size={17} />
+            Пройти тест <NavIcon name="next" size={17} />
           </button>
           <button type="button" className="settings-row" onClick={() => leaveSettings('intro')}>
             Знакомство с э́мси <NavIcon name="next" size={17} />

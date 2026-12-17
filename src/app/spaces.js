@@ -93,7 +93,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (active) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
       const label = button.textContent.trim();
-      button.setAttribute('aria-label', active && scene.current === 'profile' ? `${label}. К выбору режима` : label);
+      button.setAttribute('aria-label', active && scene.current === 'profile' ? `${label}. К практике` : label);
     });
   }
 
@@ -519,6 +519,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     setPortrait(portrait) {
       profile.toggleAttribute('data-no-portrait', !portrait);
+      byId('profile-retake').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       byId('profile-metrics').hidden = !portrait;

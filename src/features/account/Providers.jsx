@@ -48,9 +48,9 @@ function Disclosure({ label, title, children }) {
 export function Providers({ choose }) {
   return (
     <div className="signup-providers">
-      <button type="button" onClick={() => choose('google')}><GoogleMark />Продолжить с Google</button>
-      <button type="button" onClick={() => choose('apple')}><AppleMark />Продолжить с Apple</button>
-      <button type="button" onClick={() => choose('email')}><NavIcon name="email" />Продолжить с почтой</button>
+      <button type="button" onClick={() => choose('google')}><GoogleMark />Войти через Google</button>
+      <button type="button" onClick={() => choose('apple')}><AppleMark />Войти через Apple</button>
+      <button type="button" onClick={() => choose('email')}><NavIcon name="email" />Войти по почте</button>
       <div className="signup-consent">
         Продолжая, вы соглашаетесь с{' '}
         <Disclosure label="условиями" title="Условия использования">

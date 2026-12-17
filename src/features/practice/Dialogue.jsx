@@ -13,7 +13,7 @@ export function Dialogue() {
       hidden
     >
       <header className="call-header talk-header">
-        <button className="icon-button talk-exit" id="exit-practice" aria-label="Выйти" type="button" aria-haspopup="dialog">
+        <button className="icon-button talk-exit" id="exit-practice" aria-label="Выйти из разговора" type="button" aria-haspopup="dialog">
           <NavIcon name="close" />
         </button>
         <div className="talk-identity">

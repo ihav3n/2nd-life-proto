@@ -16,6 +16,7 @@ test('the phone saves completed onboarding and opens the profile', async ({ page
   await page.locator('[data-space="profile"]').click();
   await expect(page.locator('#profile-empty-title')).toBeVisible();
   await page.locator('#profile-edit-button').click();
+  await expect(page.locator('#profile-retake')).toHaveAccessibleName('Начать тест');
   await page.getByLabel('Имя', { exact: true }).fill('Лена');
   await page.getByRole('button', { name: 'Сохранить' }).click();
   await expect(page.locator('.profile-heading')).not.toContainText('Лена');
@@ -65,7 +66,8 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   const composer = phone.locator('#practice-composer');
   await expect(composer.locator('.talk-keyboard')).toBeVisible();
   await expect(composer.locator('.talk-reply')).toBeHidden();
-  await composer.locator('.talk-keyboard').click();
+  await composer.getByRole('button', { name: 'Вставить пример', exact: true }).click();
+  await expect(composer.locator('.talk-send')).toHaveAccessibleName('Отправить');
   const draft = phone.locator('#practice-draft');
   await expect(draft).toContainText('Я записал это для тебя');
   await composer.locator('.talk-send').click();
@@ -102,6 +104,7 @@ test('the portrait keeps all six scores on a small screen after saving and reope
   const scores = await values.allTextContents();
   expect(scores).toHaveLength(6);
   await values.last().scrollIntoViewIfNeeded();
+  await expect(phone.locator('#quiz-done')).toHaveAccessibleName('В профиль');
   await expect(phone.locator('#quiz-done')).toBeInViewport();
   await phone.locator('#quiz-done').click();
   await page.reload();
@@ -144,7 +147,7 @@ test('finishing a quiz releases the wave and permits a second run', async ({ pag
   await expect(phone.locator('#profile-quiz > canvas')).toHaveCount(0);
   await phone.locator('#quiz-done').click();
   await phone.locator('#profile-edit-button').click();
-  await phone.locator('#profile-retake').click();
+  await phone.getByRole('button', { name: 'Пройти тест заново' }).click();
   await expect(phone.locator('#quiz-answers button').first()).toBeVisible();
   await phone.locator('#quiz-answers button').first().click();
   await expect(phone.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', '2');

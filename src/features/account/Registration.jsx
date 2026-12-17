@@ -5,10 +5,10 @@ import { PreviewKeyboard } from './PreviewKeyboard.jsx';
 import { Providers } from './Providers.jsx';
 
 const prompts = {
-  email: { title: 'Какая у тебя почта?', placeholder: 'Адрес почты', autoComplete: 'email', maxLength: 254 },
-  code: { title: 'Введи код из письма', placeholder: '6 цифр', autoComplete: 'one-time-code' },
-  name: { title: 'Как я могу к тебе обращаться?', placeholder: 'Твоё имя', autoComplete: 'nickname', maxLength: 48 },
-  age: { title: 'Сколько тебе лет?', placeholder: 'Возраст', autoComplete: 'off', maxLength: 3 },
+  email: { action: 'К вводу кода', title: 'Какая у тебя почта?', placeholder: 'Адрес почты', autoComplete: 'email', maxLength: 254 },
+  code: { action: 'Дальше', title: 'Введи код из письма', placeholder: '6 цифр', autoComplete: 'one-time-code' },
+  name: { action: 'Дальше', title: 'Как я могу к тебе обращаться?', placeholder: 'Твоё имя', autoComplete: 'nickname', maxLength: 48 },
+  age: { action: 'Завершить регистрацию', title: 'Сколько тебе лет?', placeholder: 'Возраст', autoComplete: 'off', maxLength: 3 },
 };
 
 export function Registration({ navigate }) {
@@ -139,7 +139,7 @@ export function Registration({ navigate }) {
       </div>
       {step === 'welcome' && <Providers choose={choose} />}
       {prompt && <button type="submit" className="primary-button" form="signup-form"
-        onPointerDown={event => event.preventDefault()}>Далее</button>}
+        onPointerDown={event => event.preventDefault()}>{prompt.action}</button>}
       {done && <button type="button" className="primary-button" onClick={() => exit('practice')}>К практике</button>}
       {prompt && <PreviewKeyboard step={step} inputRef={input} />}
     </section>

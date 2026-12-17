@@ -22,8 +22,8 @@ function makeCard(item, start, introLimited) {
   const button = document.createElement('button');
   button.className = 'primary-button case-start';
   button.type = 'button';
-  button.textContent = locked ? 'К первому кейсу' : 'Начать';
-  if (!locked) button.setAttribute('aria-label', `Начать кейс «${item.title.replace('\n', ' ')}»`);
+  button.textContent = locked ? 'К первому кейсу' : 'Начать разговор';
+  if (!locked) button.setAttribute('aria-label', `Начать разговор «${item.title.replace('\n', ' ')}»`);
   button.addEventListener('click', () => start(item));
   const content = document.createElement('div');
   content.className = 'case-card-content';
