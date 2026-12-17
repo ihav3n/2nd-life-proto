@@ -246,8 +246,9 @@ test('a single keyboard dismissal resize keeps the success artwork fixed while t
   const wave = page.locator('#scene-art > canvas');
   if (await wave.count()) {
     expect(delays[0]).toBe(1180);
-    await expect.poll(() => drop.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
-    await expect(wave).toBeVisible();
+    await expect.poll(() => drop.evaluate(el =>
+      Number(getComputedStyle(el).opacity) > 0 && document.querySelector('#scene-art > canvas')?.checkVisibility(),
+    )).toBe(true);
   } else {
     expect(delays[0]).toBe(180);
   }

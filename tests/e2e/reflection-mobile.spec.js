@@ -165,18 +165,19 @@ for (const mode of ['reflection', 'practice']) {
     expect(box.y).toBeGreaterThan(53);
     expect(box.height).toBeGreaterThan(24);
     expect(box.y + box.height).toBeLessThan((await send.boundingBox()).y);
-    await input.blur();
-    await expect(page.locator('[data-talk-keyboard]')).toHaveCount(1);
-    const during = await send.evaluate(async node => {
+    const during = await composer.evaluate(async panel => {
+      panel.querySelector('textarea').blur();
+      const tracked = Boolean(panel.closest('[data-talk-keyboard]'));
       delete visualViewport.height;
       visualViewport.dispatchEvent(new Event('resize'));
       await new Promise(requestAnimationFrame);
-      const bottom = node.getBoundingClientRect().bottom;
+      const bottom = panel.querySelector('.talk-send').getBoundingClientRect().bottom;
       delete visualViewport.offsetTop;
       visualViewport.dispatchEvent(new Event('scroll'));
-      return bottom;
+      return { tracked, bottom };
     });
-    expect(during).toBeLessThan(450);
+    expect(during.tracked).toBe(true);
+    expect(during.bottom).toBeLessThan(450);
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThan(480);
     await expectConversationArt();
     await expect(input).toHaveValue(answer);

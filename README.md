@@ -59,6 +59,8 @@ npm run dev
 
 Для запуска браузерных тестов с уже установленным Google Chrome на macOS и Linux можно выполнить `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`.
 
+В браузерных заданиях GitHub Actions WebGL работает на процессоре. Для них сборка задаёт `VITE_MAX_BUFFER_DPR=0.125`, чтобы уменьшить размер буфера Color Drop. Локально и при обычной сборке приложение использует разрешение устройства.
+
 ## Где искать код
 
 - [src/main.jsx](src/main.jsx) выбирает приложение или стенд. [App.jsx](src/app/App.jsx) собирает экраны React.

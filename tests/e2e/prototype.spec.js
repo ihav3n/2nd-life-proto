@@ -66,8 +66,10 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await expect(composer.locator('.talk-keyboard')).toBeVisible();
   await expect(composer.locator('.talk-reply')).toBeHidden();
   await composer.locator('.talk-keyboard').click();
+  const draft = phone.locator('#practice-draft');
+  await expect(draft).toContainText('Я записал это для тебя');
   await composer.locator('.talk-send').click();
-  await expect(phone.locator('#practice-draft')).toBeHidden();
+  await expect(draft).toHaveText('');
   await expect(phone.locator('#call')).toHaveAttribute('data-phase', 'user');
   await expect(phone.locator('#practice-history')).toHaveCount(0);
   await phone.locator('#hint-button').click();

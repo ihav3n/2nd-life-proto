@@ -39,3 +39,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list
+        env:
+          VITE_MAX_BUFFER_DPR: '0.125'

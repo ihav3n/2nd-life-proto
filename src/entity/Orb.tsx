@@ -129,6 +129,8 @@ const DEFAULTS = {
 
 const MAX_STOPS = 4;
 const MAX_DPR = 1.5;
+// Software WebGL runners can cap the backing buffer without changing layout.
+const bufferDpr = Number(import.meta.env.VITE_MAX_BUFFER_DPR);
 const RGB_MAX = 255;
 const SRGB_KNEE = 0.040_45;
 const TAU = Math.PI * 2;
@@ -735,9 +737,10 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       // a rotated canvas or a scene in flight has a different bounding rect.
       const box = entry.devicePixelContentBoxSize?.[0];
       const native = window.devicePixelRatio || 1;
-      const w = Math.max(1, Math.round(box?.inlineSize ?? width * native));
-      const h = Math.max(1, Math.round(box?.blockSize ?? height * native));
-      const scale = Math.min(1, MAX_DPR / native);
+      const dpr = bufferDpr > 0 ? Math.min(native, bufferDpr) : native;
+      const w = Math.max(1, Math.round((box?.inlineSize ?? width * native) * (dpr / native)));
+      const h = Math.max(1, Math.round((box?.blockSize ?? height * native) * (dpr / native)));
+      const scale = Math.min(1, MAX_DPR / dpr);
       const sourceW = Math.max(1, Math.round(w * scale));
       const sourceH = Math.max(1, Math.round(h * scale));
       if (wasVisible && canvas.width === w && canvas.height === h && renderWidth === sourceW && renderHeight === sourceH) return;

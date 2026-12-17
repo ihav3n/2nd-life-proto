@@ -45,8 +45,9 @@ test('a second drag catches the moving case without snapping back', async ({ pag
   const first = stage.locator('.case-card').first();
   await expect(stage).toHaveJSProperty('inert', false);
   await stage.focus();
-  await page.keyboard.press('ArrowRight');
   await first.evaluate(card => {
+    // Sample before the next paint, even on a slow software renderer.
+    card.closest('#case-carousel').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     const turn = card.getAnimations().find(a => a.effect.getKeyframes()[0].transform);
     turn.pause();
     turn.currentTime = turn.effect.getTiming().duration * .45;
