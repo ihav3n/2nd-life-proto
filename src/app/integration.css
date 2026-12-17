@@ -1,12 +1,14 @@
-/* The renderer takes diameter from width and the centre from the anchor box.
-   Its height tracks the keyboard without shrinking the entity. */
+/* The renderer uses the anchor's width and centre. Follow the visible bottom
+   edge and resize on viewport pans too, so ResizeObserver updates the pose. */
 .talk-screen :is(.presence, .reflection-interior) {
-  grid-area: 1 / 1;
-  place-self: start center;
-  width: min(100%, 364px);
-  height: max(60%, 100% - 354px);
+  grid-area: 1 / 1 / -1;
+  place-self: end center;
+  width: min(100% + 2 * var(--scene-gutter), 416px);
+  height: calc(100% + var(--talk-viewport-top, 0px));
+  translate: 0 calc(50% - var(--talk-bottom));
   pointer-events: none;
 }
 .talk-screen[data-composing] :is(.presence, .reflection-interior) {
-  height: 90%;
+  height: calc(100% - var(--talk-keyboard-height));
+  align-self: start;
 }

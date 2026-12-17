@@ -3,13 +3,10 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 48px minmax(0, 1fr) auto;
   height: var(--signup-height, 100%);
-  padding: calc(var(--scene-top) + var(--signup-top, 0px)) var(--scene-gutter) max(30px, calc(env(safe-area-inset-bottom) + 16px));
+  padding: calc(var(--scene-top) + var(--signup-top, 0px)) var(--scene-gutter) var(--action-bottom);
   container-type: size;
 }
 .signup[data-step='welcome'] { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-.signup:has(form) {
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
-}
 .signup:has(> .preview-keyboard) { padding-bottom: 0; }
 .signup > .preview-keyboard { margin-inline: calc(-1 * var(--scene-gutter)); }
 .signup > header, .settings-sheet header {
@@ -143,22 +140,13 @@
 }
 #signup-error { min-height: 20px; color: #ffaea0; font-size: 14px; }
 .signup-providers { display: grid; gap: 10px; }
-.signup-providers > button {
-  display: flex;
-  position: relative;
-  align-items: center;
-  justify-content: center;
-  min-height: 52px;
-  padding: 8px 38px;
-  border: none;
-  border-radius: 99px;
+.signup-providers > button { padding-inline: 38px; }
+.signup-providers > button:not(:first-child) {
   background: var(--surface);
   color: var(--text);
-  font-size: 17px;
 }
 .signup-providers > button svg { position: absolute; left: 19px; }
-.signup-providers > button:first-child { color: #000; background: var(--action-fill); }
-.signup-providers > button:active, .settings-row:active { opacity: .76; }
+.settings-row:active { opacity: .76; }
 .signup-consent {
   margin-top: 8px;
   color: var(--quiet);
@@ -182,7 +170,6 @@
 .signup-consent p { margin: 16px 4px 0; font-size: 16px; line-height: 1.45; color: var(--secondary); }
 @container (height < 550px) {
   .signup-providers { gap: 8px; }
-  .signup-providers > button { min-height: 47px; font-size: 16px; }
 }
 @container stage (height < 320px) {
   .signup[data-step='welcome'] h1 { font-size: 38px; }

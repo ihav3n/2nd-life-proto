@@ -44,8 +44,7 @@
 .onboarding[data-view='focus'] .onboarding-skip {
   transition: opacity 190ms ease-out, visibility 0s, scale 150ms var(--dialogue-ease), background-color 140ms ease;
 }
-.space-shell :is(.primary-button, .icon-button, .talk-send):active { transform: none; }
-.space-shell .signup-providers > button:active { opacity: 1; }
+.space-shell .icon-button:active { transform: none; }
 .signup-providers > button:not(:first-child):enabled:active { background-color: rgb(255 255 255 / 18%); }
 .space-shell :is(.primary-button, .talk-send, .signup-providers > button):enabled:active {
   background-image: linear-gradient(rgb(0 0 0 / 8%), transparent);
@@ -74,7 +73,6 @@
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:hover:not(:active) {
     background-color: #fff;
   }
-  .space-shell .primary-button.case-start:enabled:hover:not(:active) { background-color: var(--action-fill); }
   .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
   .settings-row:enabled:hover { background-color: rgb(255 255 255 / 4%); }
   .space-tabs:not(.is-turning) button:enabled:hover span { opacity: 1; }

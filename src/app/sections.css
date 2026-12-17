@@ -49,7 +49,7 @@
 }
 .profile-editor-form {
   position: absolute;
-  inset: calc(var(--scene-top) + 82px) var(--scene-gutter) max(40px, calc(env(safe-area-inset-bottom) + 12px));
+  inset: calc(var(--scene-top) + 82px) var(--scene-gutter) var(--action-bottom);
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -157,7 +157,8 @@
   inset-block-end: calc(var(--space-tab-bottom) + 52px);
   padding-bottom: 8px;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* Only a visible last practice needs a row and gap below the action. */
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 /* The two edges share the same falloff, mirrored around the scrolling content. */

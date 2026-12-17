@@ -108,8 +108,7 @@
   max-width: 34ch;
   margin-inline: auto;
 }
-.primary-button.case-start { flex: none; min-height: 53px; background: #fff; }
-.primary-button.case-start:focus-visible { outline-offset: -4px; outline-color: #222; }
+.primary-button.case-start { flex: none; min-height: 48px; }
 
 @media (max-height: 680px) {
   .home-screen {
@@ -117,5 +116,4 @@
   }
   .case-card-content { gap: 12px; }
   .case-copy p { margin-top: 7px; }
-  .primary-button.case-start { min-height: 48px; }
 }

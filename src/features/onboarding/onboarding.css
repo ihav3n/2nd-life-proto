@@ -1,7 +1,7 @@
 .onboarding, .profile-quiz {
   --intro-gutter: var(--scene-gutter);
   --intro-top: max(var(--intro-gutter), var(--safe-top));
-  --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
+  --intro-bottom: var(--action-bottom);
   --intro-card-width: 81%;
 }
 .onboarding {
@@ -123,7 +123,6 @@
   .intro-footer { padding-top: 8px; }
 }
 .onboarding-footer { padding-top: 0; }
-.onboarding-footer .primary-button { min-height: 53px; }
 .onboarding[data-view='quiz'],
 .onboarding[data-view='quiz-travel'] {
   z-index: 2;

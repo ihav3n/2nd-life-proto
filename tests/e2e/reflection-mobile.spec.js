@@ -2,6 +2,18 @@ import { expect, test } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+const centerY = locator => locator.evaluate(node => {
+  const rect = node.getBoundingClientRect();
+  return rect.y + rect.height / 2;
+});
+
+async function expectGlowAtSend(orb, send) {
+  await expect.poll(async () => {
+    const button = await send.boundingBox();
+    return (await centerY(orb)) - (button.y + button.height);
+  }).toBeCloseTo(0, 0);
+}
+
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error; });
   await page.goto('/?plain=1');
@@ -112,7 +124,8 @@ for (const mode of ['reflection', 'practice']) {
     const send = composer.locator('.talk-send');
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(321);
     const orb = page.locator('.mode-material');
-    await expect.poll(async () => (await orb.boundingBox()).width).toBeGreaterThan(255);
+    await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
+    await expectGlowAtSend(orb, send);
     await expect(input).not.toHaveAttribute('placeholder');
     await expect(send).toBeEnabled();
     await send.tap();
@@ -137,6 +150,7 @@ for (const mode of ['reflection', 'practice']) {
     });
     expect(during).toBeLessThan(450);
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThan(480);
+    await expectGlowAtSend(orb, send);
     await expect(input).toHaveValue(answer);
   });
 }
@@ -159,18 +173,24 @@ for (const mode of ['practice', 'reflection']) {
     });
     await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
     await expect(screen).toHaveAttribute('data-phase', 'speaking');
-    const message = screen.locator('.talk-live .talk-message').first();
-    const center = locator => locator.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return rect.y + rect.height / 2;
+    const line = screen.locator('.talk-live .talk-line').first();
+    await expect.poll(() => centerY(line)).toBeCloseTo(205, 0);
+    await expect(line).toHaveCSS('text-shadow', 'none');
+    await expect(field).toHaveCSS('text-shadow', 'none');
+    const visibleCenter = await line.locator('.stream-character.is-visible').evaluateAll(letters => {
+      const first = letters[0].getBoundingClientRect();
+      const last = letters.findLast(letter =>
+        letter.textContent.trim() && letter.getBoundingClientRect().top === first.top,
+      ).getBoundingClientRect();
+      return (first.left + last.right) / 2;
     });
-    await expect.poll(() => center(message)).toBeCloseTo(205, 0);
+    expect(visibleCenter).toBeCloseTo(195, 0);
     await expect(send).toBeHidden();
     await field.fill('Мне важно');
     await expect(send).toBeVisible();
     await expect(send).toBeEnabled();
-    await expect.poll(() => center(message)).toBeLessThan(140);
-    expect(await center(field)).toBeCloseTo(205, 0);
+    await expect.poll(() => centerY(line)).toBeLessThan(140);
+    expect(await centerY(field)).toBeCloseTo(205, 0);
     await expect(field).toHaveValue('Мне важно');
     await expect(screen.getByText('Вы', { exact: true })).toHaveCount(0);
     const size = () => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize));

@@ -49,6 +49,9 @@
 
 :root[data-preview-frame] { --safe-top: var(--preview-safe-top, 62px); }
 
+/* The tab inset also accounts for the simulated home indicator in the preview. */
+.space-shell { --action-bottom: max(16px, var(--space-tab-bottom)); }
+
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
 button { font: inherit; }
@@ -98,8 +101,6 @@ h1, h2, p { margin: 0; }
   line-height: 1.4;
   min-height: 44px;
   transition: color 160ms ease;
-}
-.primary-button, .text-button {
   font-family: var(--speaker-font);
   text-transform: uppercase;
 }
@@ -122,20 +123,20 @@ h1, h2, p { margin: 0; }
 .stream-character { visibility: hidden; }
 .stream-character.is-visible { visibility: visible; }
 .hint-note:empty { display: none; }
-.primary-button {
-  display: block;
+.primary-button, .talk-send, .signup-providers > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  min-height: 49px;
+  min-height: 53px;
   padding: 12px 20px;
   border: 0;
   border-radius: 999px;
   color: #000;
   background: var(--action-fill);
-  font-size: 13px;
-  line-height: 1.4;
-  font-weight: 400;
+  font: 400 13px/1.4 var(--speaker-font);
+  text-transform: uppercase;
   letter-spacing: .045em;
-  transition: background-color 160ms ease, transform 160ms ease;
 }
 @media (max-height: 680px) {
   :root {
@@ -145,11 +146,7 @@ h1, h2, p { margin: 0; }
     --card-copy-leading: 15px;
   }
 }
-@media (hover: hover) and (pointer: fine) {
-  .primary-button:not(:disabled):hover { background: #fff; }
-}
-.primary-button:not(:disabled):active { transform: scale(.99); }
-.primary-button:disabled { background: #242424; color: #777; }
+:is(.primary-button, .talk-send, .signup-providers > button):disabled { background: #242424; color: #777; }
 
 dialog { padding: 0; color: var(--text); background: #000; border: 0; font-family: var(--font); }
 dialog::backdrop { background: #000; }
@@ -166,7 +163,7 @@ dialog::backdrop { background: #000; }
   transition: background-color var(--assistance-duration) ease-out, backdrop-filter var(--assistance-duration) ease-out;
 }
 .hint-dialog.is-active::backdrop { background: rgb(0 0 0 / 72%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, var(--safe-top)) var(--inset) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, var(--safe-top)) var(--inset) var(--action-bottom); display: flex; flex-direction: column; }
 .dialog-header { display: grid; flex-shrink: 0; grid-template-columns: 48px 1fr 48px; align-items: center; }
 .helper-identity { text-align: center; }
 .helper-identity > p { font-size: .9375rem; line-height: 1.4; font-weight: 500; }
@@ -221,7 +218,7 @@ dialog::backdrop { background: #000; }
 
 .review {
   overflow-y: auto;
-  padding: var(--scene-top) var(--scene-gutter) max(36px, env(safe-area-inset-bottom));
+  padding: var(--scene-top) var(--scene-gutter) var(--action-bottom);
   display: flex;
   flex-direction: column;
 }
@@ -247,7 +244,7 @@ noscript { display: block; padding: 30px; }
 
 @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 1000px) {
-  .review, .dialog-layout { padding-top: 44px; padding-bottom: 40px; }
+  .review, .dialog-layout { padding-top: 44px; }
   .dialog-footer { max-width: 480px; width: 100%; margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
