@@ -22,7 +22,9 @@ vec3 plasmaToneMap(vec3 radiance){
 // The outer contour depends only on direction. Along every ray from the
 // center it has one boundary, and positive carrier density joins all folds.
 vec4 plasmaMedium(vec3 p,float phase,float complexity,float softness){
-  vec3 support=p;
+  // The support envelope is zero beyond this radius, even for light rays.
+  float supportRadius=length(p);
+  if(supportRadius>=1.16)return vec4(0.0);
   p=emotionalVolumePosition(p);
   softness=clamp(softness+uFeelingEdge.y*feelingFormGain(),0.0,1.0);
   vec3 shape=p*vec3(1.12,.97,1.18);
@@ -33,7 +35,7 @@ vec4 plasmaMedium(vec3 p,float phase,float complexity,float softness){
   float radial=radius/contour;
   float radial2=radial*radial;
   float envelope=exp(-mix(3.0,1.9,softness)*radial2*radial2);
-  envelope*=1.0-smoothstep(1.08,1.16,length(support));
+  envelope*=1.0-smoothstep(1.08,1.16,supportRadius);
   if(envelope<=0.0)return vec4(0.0);
 
   // Warping belongs to the interior. Two thick, curved folds cross the
@@ -61,10 +63,14 @@ vec4 plasmaMatter(vec3 p,float phase,float complexity,float softness){
   return medium;
 }
 
+bool outsidePlasma(vec2 xy){
+  float projection=mix(3.5,.38,uDive)/3.5;
+  return dot(xy,xy)*projection*projection>1.65;
+}
+
 vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float complexity,vec4 lighting,vec3 lightDirection,float softness){
   float cameraZ=mix(3.5,.38,uDive);
-  float projection=cameraZ/3.5;
-  if(dot(xy,xy)*projection*projection>1.65)return vec4(0.0);
+  if(outsidePlasma(xy))return vec4(0.0);
   vec3 angles=uCloudRotation+vec3(0.0,.12*sin(phase),0.0);
   vec3 cs=cos(angles),sn=sin(angles);
   mat3 rx=mat3(1,0,0,0,cs.x,-sn.x,0,sn.x,cs.x);

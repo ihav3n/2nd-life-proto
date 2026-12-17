@@ -133,7 +133,8 @@ const RGB_MAX = 255;
 const SRGB_KNEE = 0.040_45;
 const TAU = Math.PI * 2;
 /** Ambient motion gains nothing from 120 Hz. */
-const FRAME_CAP_MS = 1000 / 30;
+const AMBIENT_FRAME_MS = 1000 / 30;
+const TRANSITION_FRAME_MS = 1000 / 60;
 const LIGHT_Z = 0.65;
 const BALANCE_BASE = 5;
 /** Keeps rendering slightly before the orb scrolls into view. */
@@ -317,6 +318,11 @@ void main() {
     uv *= 1.0 - strength * wob * smoothstep(0.0, 0.5, r0);
   }
 
+  // A missed ray is transparent. Portrait and daylight can still fill it.
+  if (uPortrait <= .001 && uDive <= .57 && outsidePlasma(uv)) {
+    fragColor = vec4(0.0);
+    return;
+  }
   float r = length(uv);
   vec2 pd = uv / max(r, 1.0);
   float z = sqrt(max(1.0 - dot(pd, pd), 0.0));
@@ -609,23 +615,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);
     };
 
-    let renderWidth=1,renderHeight=1;
-    const resize = (entry?: ResizeObserverEntry) => {
-      const box=entry?.devicePixelContentBoxSize;
-      const native=window.devicePixelRatio||1;
-      const rect=canvas.getBoundingClientRect();
-      const w=Math.max(1,Math.round(box?.length?box[0].inlineSize:rect.width*native));
-      const h=Math.max(1,Math.round(box?.length?box[0].blockSize:rect.height*native));
-      const scale=Math.min(1,MAX_DPR/native);
-      const sourceW=Math.max(1,Math.round(w*scale)),sourceH=Math.max(1,Math.round(h*scale));
-      if(canvas.width===w && canvas.height===h && renderWidth===sourceW && renderHeight===sourceH)return false;
-      renderWidth=sourceW;renderHeight=sourceH;
-      canvas.width=w;canvas.height=h;
-      gl.uniform2f(u.res,sourceW,sourceH);
-      return true;
-    };
+    let renderWidth = 0, renderHeight = 0;
+    let hasSize = false;
+    let lastDive = 0, lastPortrait = 0;
 
     const draw = () => {
+      if (!hasSize) return;
       const time = clockRef.current?.() ?? performance.now();
       const live = appearanceRef.current?.current;
       const light = live?.lighting ?? lightingRef.current;
@@ -644,8 +639,10 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         gl.uniform4fv(u.colorMotion, frame.motion);
       }
       const map = portraitRef.current;
-      gl.uniform1f(u.dive, cameraRef.current?.depth ?? 0);
-      gl.uniform1f(u.portrait, map?.amount ?? 0);
+      lastDive = cameraRef.current?.depth ?? 0;
+      lastPortrait = map?.amount ?? 0;
+      gl.uniform1f(u.dive, lastDive);
+      gl.uniform1f(u.portrait, lastPortrait);
       if (map && map.amount > 0) {
         gl.uniform1fv(u.portraitScores, map.scores);
         gl.uniform1f(u.hasPortrait, Number(map.hasData));
@@ -668,12 +665,18 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       if (config.current.paused) { stop(); return; }
       raf = requestAnimationFrame(tick);
       const time = clockRef.current?.() ?? now;
-      const dt = last ? Math.min(Math.max(0, time - last), 100) : FRAME_CAP_MS;
+      // Match changing colours and camera motion to the gesture. Keep the
+      // quieter cadence for drift and compositor-only shifts of the canvas.
+      const inTransition = uploadedAppearance !== appearanceRef.current?.current
+        || lastDive !== (cameraRef.current?.depth ?? 0)
+        || lastPortrait !== (portraitRef.current?.amount ?? 0);
+      const interval = inTransition ? TRANSITION_FRAME_MS : AMBIENT_FRAME_MS;
+      const dt = last ? Math.min(Math.max(0, time - last), 100) : interval;
       last = time;
       pending += dt;
       /* Half a frame of slack: without it, a display whose vsync divides the
          cap almost exactly drops an extra frame and the cadence stutters. */
-      if (pending < FRAME_CAP_MS - dt * 0.5) {
+      if (pending < interval - dt * 0.5) {
         return;
       }
       const duration = appearanceRef.current?.current?.settings.duration ?? config.current.duration;
@@ -719,14 +722,31 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     };
 
     pushConfig();
-    resize();
     gl.uniform1f(u.phase, 0);
-    draw();
 
-    const observer = new ResizeObserver((entries) => {
-      if (resize(entries[0]) && !running) {
-        draw();
-      }
+    const observer = new ResizeObserver(([entry]) => {
+      // Keep the buffers across hidden scenes. A zero-sized box is temporary.
+      const { width, height } = entry.contentRect;
+      const wasVisible = hasSize;
+      hasSize = width > 0 && height > 0;
+      if (!hasSize) return;
+
+      // WebKit may only expose CSS pixels. Use the untransformed content box:
+      // a rotated canvas or a scene in flight has a different bounding rect.
+      const box = entry.devicePixelContentBoxSize?.[0];
+      const native = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(box?.inlineSize ?? width * native));
+      const h = Math.max(1, Math.round(box?.blockSize ?? height * native));
+      const scale = Math.min(1, MAX_DPR / native);
+      const sourceW = Math.max(1, Math.round(w * scale));
+      const sourceH = Math.max(1, Math.round(h * scale));
+      if (wasVisible && canvas.width === w && canvas.height === h && renderWidth === sourceW && renderHeight === sourceH) return;
+      renderWidth = sourceW;
+      renderHeight = sourceH;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      gl.uniform2f(u.res, sourceW, sourceH);
+      draw();
     });
     try {
       observer.observe(canvas, { box: "device-pixel-content-box" });

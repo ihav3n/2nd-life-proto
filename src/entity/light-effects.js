@@ -117,6 +117,12 @@ void main() {
   vec4 red = source(uv + aberration), green = source(uv), blue = source(uv - aberration);
   vec3 base = vec3(red.r, green.g, blue.b);
   float alpha = max(red.a, max(green.a, blue.a));
+  // Only the base image survives outside the halo. Skip the disk and mip taps.
+  float radius = length(p);
+  if (radius >= .98) {
+    fragColor = vec4(min(base, vec3(alpha)), alpha);
+    return;
+  }
 
   // Filter the actual image pyramid rather than accumulating sparse image
   // copies. Trilinear mip filtering gives a continuous defocused light field.
@@ -166,7 +172,7 @@ void main() {
   if(circular)bloom*=1.0-.82*smoothstep(.3,.9,green.a);
   // C2-continuous fade belongs only to the halo. It removes the curvature
   // break where light meets black without filtering the entity image.
-  float fade=clamp((length(p)-.83)/(.98-.83),0.0,1.0);
+  float fade=clamp((radius-.83)/(.98-.83),0.0,1.0);
   float support=1.0-fade*fade*fade*(fade*(fade*6.0-15.0)+10.0);
   bloom *= support;
   vec3 color = 1.0 - (1.0 - base) * (1.0 - bloom);
