@@ -32,17 +32,14 @@
   --secondary: var(--quiet);
   --action-fill: var(--reflection-ink);
   --action-hover: #214d64;
+  --action-pressed: #0e2939;
 }
 .space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
 .space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
 .space-shell[data-reflection-lit] :is(button, .reflection-transcript):focus-visible {
   outline-color: var(--reflection-ink);
 }
-.space-shell[data-reflection-lit] .reflection-screen .talk-send {
-  color: white;
-  --glass-glint: rgb(255 255 255 / 5%);
-  --glass-edge: rgb(255 255 255 / 17.5%);
-}
+.space-shell[data-reflection-lit] .reflection-screen .talk-send { color: white; }
 .space-shell[data-reflection-lit] .talk-cancel { background: transparent; }
 .space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
 .space-shell[data-reflection-lit] .talk-keyboard img { filter: invert(.9); }
