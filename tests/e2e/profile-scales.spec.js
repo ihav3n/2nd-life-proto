@@ -49,3 +49,20 @@ test('quiz and profile share neutral bars and aligned radar labels at 320px', as
     if (prefix === 'quiz-result') await page.locator('#quiz-done').click();
   }
 });
+
+test('the portrait remains visible after the shared canvas loses its context', async ({ page }) => {
+  await page.goto('/?desk=1&scene=portrait');
+  const phone = page.frameLocator('iframe');
+  const shared = phone.locator('.mode-material[data-portrait-plane="1"] canvas');
+  const chart = phone.locator('#profile-chart');
+  await expect(shared).toBeVisible();
+  await expect(chart.locator('emsi-thermal')).toBeHidden();
+  await shared.evaluate(canvas => {
+    const loss = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    if (loss) loss.loseContext();
+    else canvas.dispatchEvent(new Event('webglcontextlost'));
+  });
+  await expect(shared).toHaveCount(0);
+  await expect(chart.locator('emsi-thermal canvas')).toBeVisible();
+  await expect(chart.locator('[data-portrait-point]')).toHaveCount(6);
+});

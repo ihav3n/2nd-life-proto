@@ -775,6 +775,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     );
     seen.observe(canvas);
 
+    // Removing the shared canvas reveals the current scene's fallback.
+    const onContextLost = () => {
+      stop();
+      setSupported(false);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     reduce.addEventListener("change", applyMotionPreference);
     applyMotionPreference();
 
@@ -783,6 +789,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       stop();
       observer.disconnect();
       seen.disconnect();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       reduce.removeEventListener("change", applyMotionPreference);
       portraitUniforms.dispose();
       lens.dispose();
@@ -793,7 +800,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
          the component latches into its fallback for good. Dropping the canvas
          is enough; the context goes with it. */
     };
-  }, []);
+  }, [supported]);
 
   // Synchronize committed props even when animation is paused or reduced.
   // Keep the GPU resources stable; never convert colors on every frame.
