@@ -297,7 +297,7 @@
   text-align: center;
   overflow-wrap: anywhere;
   overflow-y: auto;
-  caret-color: white;
+  caret-color: currentColor;
   overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
@@ -314,7 +314,3 @@
   padding-block: calc(var(--talk-viewport-top) + 10px) calc(var(--talk-viewport-bottom) + 10px);
 }
 .space-shell:has(.talk-screen[data-talk-keyboard]) .space-tabs { display: none; }
-/* Keep the tabs legible over the reflection glow after keyboard dismissal. */
-.reflection-screen[data-state='chat']:not([data-talk-keyboard], [data-composing]) {
-  background: linear-gradient(transparent calc(100% - var(--talk-bottom)), rgb(0 0 0 / 65%) calc(100% - var(--talk-bottom) + 24px));
-}

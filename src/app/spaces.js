@@ -188,6 +188,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     };
   }
 
+  function setReflectionLight(depth) {
+    artwork.setDive(depth);
+    shell.toggleAttribute('data-reflection-lit', depth >= .76);
+  }
+
   function animateReflectionDepth(to, { duration, draw, done } = {}) {
     cancelAnimationFrame(reflectionFrame);
     const from = reflectionDepth;
@@ -197,7 +202,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     function paint(progress) {
       reflectionDepth = from + (to - from) * progress;
-      artwork.setDive(reflectionDepth * .14);
+      setReflectionLight(reflectionDepth);
       reflectionScreen.style.setProperty('--reflection-depth', String(reflectionDepth));
       draw?.(progress);
     }
@@ -440,7 +445,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, position);
     if (depth) {
-      artwork.setDive(depth * .14 * (1 - amount));
+      setReflectionLight(depth * (1 - amount));
     }
     stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
     if (!amount) {

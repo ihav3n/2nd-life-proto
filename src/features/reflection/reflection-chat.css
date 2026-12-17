@@ -2,16 +2,50 @@
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
   touch-action: pan-y pinch-zoom;
 }
-.reflection-entity {
+.reflection-entity, .reflection-interior {
   position: absolute;
   left: 50%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+.reflection-interior {
+  top: 50%;
+  width: max(115%, 118dvh);
+}
+.reflection-entity {
   top: var(--mode-art-center);
   width: min(91%, 335px, 40dvh);
   opacity: .85;
 }
+.space-shell[data-reflection-lit] {
+  --reflection-ink: #143649;
+}
+.space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
+  background: #dceffa;
+}
+.space-shell[data-reflection-lit] .reflection-screen {
+  color-scheme: light;
+  color: var(--reflection-ink);
+  --text: var(--reflection-ink);
+  --quiet: #2d5063;
+  --secondary: var(--quiet);
+  --action-fill: var(--reflection-ink);
+}
+.space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
+.space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
+.space-shell[data-reflection-lit] :is(button, .reflection-transcript):focus-visible {
+  outline-color: var(--reflection-ink);
+}
+.space-shell[data-reflection-lit] .reflection-screen .talk-send {
+  color: white;
+  --glass-glint: rgb(255 255 255 / 10%);
+  --glass-edge: rgb(255 255 255 / 35%);
+  background-color: var(--reflection-ink);
+}
+.space-shell[data-reflection-lit] .talk-cancel { background: transparent; }
+.space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
+.space-shell[data-reflection-lit] .talk-keyboard img { filter: invert(.9); }
 .reflection-welcome {
   position: absolute;
   inset: 0;

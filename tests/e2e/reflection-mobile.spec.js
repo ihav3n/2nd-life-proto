@@ -65,10 +65,28 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   });
   await tab.tap();
   await expect(page.locator('#reflection-screen')).toHaveAttribute('data-state', 'welcome');
+  await expect(page.locator('#space-shell')).not.toHaveAttribute('data-reflection-lit');
   await expect(start).toBeVisible();
   await expect(input).toBeHidden();
   await start.tap();
   await expect(input).toBeFocused();
+});
+
+test('reflection dives through the drop and returns to the dark greeting', async ({ page }) => {
+  const tab = page.locator('[data-space="reflection"]');
+  await tab.tap();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const orb = page.locator('.mode-material');
+  const initial = await orb.boundingBox();
+  await page.locator('#reflection-start').tap();
+  const depth = () => orb.evaluate(node => Number(node.style.getPropertyValue('--reflection-depth')));
+  await expect.poll(depth).toBeGreaterThan(0);
+  await expect.poll(depth).toBe(1);
+  expect((await orb.boundingBox()).width).toBeGreaterThan(initial.width * 2);
+  await tab.tap();
+  await expect.poll(depth).toBe(0);
+  await expect(page.locator('#space-shell')).not.toHaveAttribute('data-reflection-lit');
+  await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(initial.width, 0);
 });
 
 test('practice accepts a native keyboard reply and continues the scenario', async ({ page }) => {
@@ -124,8 +142,18 @@ for (const mode of ['reflection', 'practice']) {
     const send = composer.locator('.talk-send');
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(321);
     const orb = page.locator('.mode-material');
-    await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
-    await expectGlowAtSend(orb, send);
+    async function expectConversationArt() {
+      if (mode === 'practice') {
+        await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
+        return expectGlowAtSend(orb, send);
+      }
+      await expect(page.locator('#space-shell')).toHaveAttribute('data-reflection-lit');
+      await expect(input).toHaveCSS('color', 'rgb(20, 54, 73)');
+      const rect = await orb.boundingBox();
+      expect(rect.y).toBeLessThan(0);
+      expect(rect.height + rect.y).toBeGreaterThan(568);
+    }
+    await expectConversationArt();
     await expect(input).not.toHaveAttribute('placeholder');
     await expect(send).toBeEnabled();
     await send.tap();
@@ -150,7 +178,7 @@ for (const mode of ['reflection', 'practice']) {
     });
     expect(during).toBeLessThan(450);
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThan(480);
-    await expectGlowAtSend(orb, send);
+    await expectConversationArt();
     await expect(input).toHaveValue(answer);
   });
 }

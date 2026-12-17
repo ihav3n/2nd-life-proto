@@ -1,6 +1,6 @@
 /* The renderer uses the anchor's width and centre. Follow the visible bottom
    edge and resize on viewport pans too, so ResizeObserver updates the pose. */
-.talk-screen :is(.presence, .reflection-interior) {
+.talk-screen .presence {
   grid-area: 1 / 1 / -1;
   place-self: end center;
   width: min(100% + 2 * var(--scene-gutter), 416px);
@@ -8,7 +8,7 @@
   translate: 0 calc(50% - var(--talk-bottom));
   pointer-events: none;
 }
-.talk-screen[data-composing] :is(.presence, .reflection-interior) {
+.talk-screen[data-composing] .presence {
   height: calc(100% - var(--talk-keyboard-height));
   align-self: start;
 }
