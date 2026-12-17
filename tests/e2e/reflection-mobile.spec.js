@@ -206,10 +206,10 @@ for (const mode of ['practice', 'reflection']) {
     await expect(line).toHaveCSS('text-shadow', 'none');
     await expect(field).toHaveCSS('text-shadow', 'none');
     const visibleCenter = await line.locator('.stream-character.is-visible').evaluateAll(letters => {
-      const first = letters[0].getBoundingClientRect();
-      const last = letters.findLast(letter =>
-        letter.textContent.trim() && letter.getBoundingClientRect().top === first.top,
-      ).getBoundingClientRect();
+      // WebKit can advance a moving layer between two reads of the same glyph.
+      const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
+      const first = rects[0];
+      const last = rects.findLast(rect => Math.abs(rect.top - first.top) < 1);
       return (first.left + last.right) / 2;
     });
     expect(visibleCenter).toBeCloseTo(195, 0);
