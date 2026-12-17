@@ -3,17 +3,16 @@
   --intro-top: max(var(--intro-gutter), var(--safe-top));
   --intro-bottom: max(var(--intro-gutter), env(safe-area-inset-bottom));
   --intro-card-width: 81%;
-  --intro-card-height: min(calc(100% - 56px), 700px);
-  --intro-perspective: 760px;
-  --intro-perspective-origin: 50% 50%;
+  --intro-card-height: min(calc(100% - 24px), 700px);
 }
 .onboarding {
+  --controls-top: max(4px, var(--safe-top));
+  --controls-height: 48px;
   display: flex;
   flex-direction: column;
-  padding-block: var(--intro-top) var(--intro-bottom);
+  padding-block: calc(var(--controls-top) + var(--controls-height)) var(--intro-bottom);
   overflow: hidden;
   color: var(--text);
-  transform-style: preserve-3d;
 }
 
 .onboarding-stage {
@@ -21,9 +20,6 @@
   z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
-  perspective: var(--intro-perspective);
-  perspective-origin: var(--intro-perspective-origin);
-  transform-style: preserve-3d;
   touch-action: none;
 }
 
@@ -31,9 +27,6 @@
   position: absolute;
   inset: 0;
   overflow: visible;
-  transform-style: preserve-3d;
-  transform: translateZ(0);
-  transform-origin: 50% 50% 0;
   outline: none;
   touch-action: none;
   user-select: none;
@@ -47,6 +40,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
+  translate: -50% -50%;
   visibility: hidden;
   display: flex;
   width: var(--intro-card-width);
@@ -61,9 +55,7 @@
   color: #f4f4f4;
   text-align: center;
   background: #111113;
-  border-radius: 2px;
   cursor: pointer;
-  backface-visibility: hidden;
   will-change: transform, opacity;
 }
 .onboarding-card.is-current { cursor: auto; }
@@ -103,15 +95,15 @@
 .onboarding-skip {
   position: absolute;
   z-index: 3;
-  top: max(4px, var(--safe-top));
+  top: var(--controls-top);
   right: max(calc(var(--scene-gutter) - 4px), env(safe-area-inset-right));
 }
 .onboarding-position {
   position: absolute;
   z-index: 3;
-  top: max(4px, var(--safe-top));
+  top: var(--controls-top);
   left: var(--scene-gutter);
-  min-height: 44px;
+  min-height: var(--controls-height);
   display: grid;
   align-items: center;
   color: var(--quiet);
@@ -127,7 +119,7 @@
   transition-delay: 0s, 190ms;
 }
 @media (max-height: 680px) {
-  .onboarding, .profile-quiz { --intro-card-height: calc(100% - 44px); }
+  .onboarding { --intro-card-height: calc(100% - 16px); }
   .onboarding-card { gap: 22px; padding: 18px; }
   .onboarding-card-copy { gap: 10px; }
   .intro-footer { padding-top: 8px; }

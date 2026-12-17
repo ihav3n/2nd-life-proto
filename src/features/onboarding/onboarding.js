@@ -3,8 +3,11 @@ import { createCardCarousel } from '../../shared/card-carousel.js';
 import { motionTime } from '../../preview/preview-tuning.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
 
-const turnDuration = 440;
+const glideDuration = 440;
+const edgeCompression = .22;
+const cardGap = 12;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const smoothstep = t => t * t * (3 - 2 * t);
 
 export function mountOnboarding({ onComplete, onSkip }) {
   const screen = document.getElementById('onboarding');
@@ -16,8 +19,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let radius = 0;
-  let angleStep = 0;
+  let stride = 0;
   let offerProgress = 0;
   let carousel;
 
@@ -40,56 +42,42 @@ export function mountOnboarding({ onComplete, onSkip }) {
     const art = makeCaseMotif(motif);
     art.classList.add('onboarding-card-art');
     card.append(art, copy);
-    return { card, art, heading, text };
+    return { card, art, copy };
   });
   track.replaceChildren(...cards.map(({ card }) => card));
 
   function measure() {
     const width = cards[0].card.offsetWidth;
     if (!width) return;
-    // A radius of one card width keeps the same turn and a 12px seam on every phone.
-    radius = width;
-    angleStep = 2 * Math.atan(.5) + 12 / radius;
+    // Adjacent cards compress by complementary amounts, keeping the gap constant.
+    stride = width * (1 - edgeCompression / 2) + cardGap;
     carousel.repaint();
   }
 
-  function transform(offset, centered = false) {
-    const angle = offset * angleStep;
-    const x = radius * Math.sin(angle);
-    // Keep the nearer edge in the screen plane, clear of the counter and skip button.
-    const z = -Math.abs(x) / 2;
-    const translation = centered ? '-50%' : '0px';
-    return `translate3d(calc(${translation} + ${x}px), ${translation}, ${z}px) rotateY(${angle}rad)`;
-  }
-
-  function paintLayers({ art, heading, text }, offset) {
-    const distance = Math.abs(offset);
-    const shift = reduceMotion.matches ? 0 : clamp(offset, -1, 1);
-    const depth = Math.abs(shift);
-    art.style.transform = shift ? `translate(${-shift * 62}%, ${-depth * 16}%) scale(${1 + depth * .18})` : '';
-    heading.style.transform = shift ? `translate(${-shift * 9}%, ${depth * 8}%)` : '';
-    text.style.transform = shift ? `translate(${shift * 7}%, ${depth * 34}%)` : '';
-    art.style.opacity = String(.92 * clamp(1.2 - distance * 1.3, 0, 1));
-    heading.style.opacity = String(clamp(1.3 - distance * 1.55, 0, 1));
-    text.style.opacity = String(clamp(1.2 - distance * 1.7, 0, 1));
+  function placeCard(card, offset) {
+    const edge = smoothstep(Math.min(1, Math.abs(offset)));
+    const scaleX = 1 - edgeCompression * edge;
+    const scaleY = 1 - .1 * edge;
+    card.style.transform = `translateX(${stride * offset}px) scale(${scaleX}, ${scaleY})`;
+    return edge;
   }
 
   function paint(index, phase = 0) {
     const position = index + phase + offerProgress;
-    cards.forEach((layers, order) => {
-      const { card } = layers;
+    cards.forEach(({ card, art, copy }, order) => {
       const offset = order - position;
       const distance = Math.abs(offset);
       const visible = distance < 1.65;
       card.style.visibility = visible ? 'visible' : 'hidden';
       if (!visible) return;
-      card.style.transform = transform(offset, true);
-      card.style.opacity = String(1 - Math.min(distance, 1) * .28);
-      paintLayers(layers, offset);
+      const edge = placeCard(card, offset);
+      card.style.opacity = String(1 - edge * .28);
+      card.style.clipPath = `inset(0 round ${2 + 16 * edge}px / ${2 + 160 * edge}px)`;
+      art.style.opacity = copy.style.opacity = String(1 - edge);
     });
     if (screen.dataset.view === 'quiz-travel') {
-      quizCard.style.transform = transform(1 - offerProgress);
-      quizCard.style.opacity = String(clamp(offerProgress * 2.5, 0, 1));
+      const edge = placeCard(quizCard, 1 - offerProgress);
+      quizCard.style.opacity = String(1 - edge);
       quizOffer.style.setProperty('--offer-controls-opacity', String(clamp((offerProgress - .5) * 2, 0, 1)));
       screen.style.setProperty('--onboarding-footer-opacity', String(Math.max(0, 1 - offerProgress * 2)));
     }
@@ -107,7 +95,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
-    glideDuration: () => motionTime('intro', turnDuration),
+    glideDuration: () => motionTime('intro', glideDuration),
     getCount: () => cards.length,
     paint,
     onChange: select,
@@ -118,7 +106,9 @@ export function mountOnboarding({ onComplete, onSkip }) {
       const card = event.target.closest('.onboarding-card');
       return card ? Number(card.dataset.index) : undefined;
     },
-    getWidth: () => radius * angleStep,
+    getWidth: () => stride,
+    // Returning the pointer to its start should cancel even a fast reversal.
+    commitDistance: .22,
     lockAxis: true,
     wheel: true,
   });
@@ -141,11 +131,11 @@ export function mountOnboarding({ onComplete, onSkip }) {
       return Promise.resolve();
     }
     const start = performance.now();
-    const duration = motionTime('intro', turnDuration);
+    const duration = motionTime('intro', glideDuration);
     return new Promise((resolve) => {
       function frame(now) {
         const t = clamp((now - start) / duration, 0, 1);
-        const eased = t * t * (3 - 2 * t);
+        const eased = smoothstep(t);
         offerProgress = from + (to - from) * eased;
         carousel.repaint();
         if (t < 1) requestAnimationFrame(frame);

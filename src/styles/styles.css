@@ -72,11 +72,11 @@ h1, h2, p { margin: 0; }
 .icon-button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / 7%) content-box;
+  background: rgb(255 255 255 / 7%);
   color: var(--text);
   padding: 4px;
   transition: background-color 160ms ease, transform 160ms ease;
@@ -167,7 +167,7 @@ dialog::backdrop { background: #000; }
 }
 .hint-dialog.is-active::backdrop { background: rgb(0 0 0 / 72%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .dialog-layout { height: 100%; min-height: 0; width: min(100%, 720px); margin: 0 auto; padding: max(28px, var(--safe-top)) var(--inset) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
-.dialog-header { display: grid; flex-shrink: 0; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.dialog-header { display: grid; flex-shrink: 0; grid-template-columns: 48px 1fr 48px; align-items: center; }
 .helper-identity { text-align: center; }
 .helper-identity > p { font-size: .9375rem; line-height: 1.4; font-weight: 500; }
 .helper-identity > span { display: block; margin-top: 4px; font-size: .75rem; line-height: 1.4; color: var(--secondary); letter-spacing: .01em; }
