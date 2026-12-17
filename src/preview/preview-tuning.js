@@ -28,7 +28,7 @@ export const motionControls = [
   { key: 'dive', label: 'Погружение', default: 960 },
   { key: 'retreat', label: 'Возврат из капли', default: 640 },
   { key: 'send', label: 'Полёт реплики', default: 560 },
-  { key: 'intro', label: 'Листание онбординга', default: 510 },
+  { key: 'intro', label: 'Листание онбординга', default: 440 },
   { key: 'fade', label: 'Затухание', default: 190 },
 ].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
 
