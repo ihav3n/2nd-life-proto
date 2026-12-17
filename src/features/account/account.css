@@ -50,6 +50,13 @@
   content: '';
   flex: 0 1 calc(50dvh - var(--scene-top) - 48px);
 }
+.signup[data-step='welcome'] .signup-stage {
+  padding-bottom: clamp(40px, 9dvh, 104px);
+}
+.signup[data-step='welcome'] .signup-stage::before {
+  flex-basis: calc(40dvh - var(--scene-top) - 48px);
+}
+.signup[data-step='welcome'] .signup-copy > p { margin-top: 6px; }
 .signup-copy { flex: none; width: 100%; text-align: center; }
 .signup-copy h1 {
   font-size: var(--scene-display);
@@ -70,21 +77,17 @@
   overflow-wrap: anywhere;
 }
 .signup-stage:has(form) h1 {
-  font-size: clamp(19px, 6.4cqw, 24px);
-  line-height: 1.25;
-  letter-spacing: -.012em;
+  font: 400 clamp(17px, 5.4cqw, 21px)/1.3 var(--speaker-font);
+  letter-spacing: 0;
   color: var(--secondary);
 }
-#signup-address {
+#signup-code-hint {
   max-width: 100%;
   font-size: 15px;
   margin-top: 6px;
   color: var(--quiet);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.signup-answer { margin: clamp(12px, 6cqh, 32px) auto 8px; }
+.signup-answer { margin: clamp(24px, 7cqh, 38px) auto 8px; }
 .signup input {
   display: block;
   width: 100%;
@@ -100,44 +103,9 @@
   -webkit-touch-callout: default;
 }
 .signup input:focus { outline: none; }
-.signup input::placeholder { color: #85838a; }
+.signup input::placeholder { color: rgb(255 255 255 / 20%); opacity: 1; }
 .signup input[inputmode='email'] { font-size: clamp(26px, 9cqw, 34px); }
-.signup[data-step='code'] .signup-answer {
-  position: relative;
-  --slot-gap: clamp(6px, 2.4cqw, 10px);
-  container-type: inline-size;
-}
-.signup-code {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--slot-gap);
-  font: 400 clamp(24px, 8cqw, 30px)/1 var(--speaker-font);
-}
-.signup-code span {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
-}
-.signup-answer:focus-within [data-active] { box-shadow: inset 0 0 0 2px var(--text); }
-.signup-answer:focus-within [data-active]:empty::before {
-  content: '';
-  height: 1em;
-  width: 2px;
-  background: currentColor;
-}
-.signup-answer:focus-within [data-selected] { color: var(--background); background: var(--secondary); }
-.signup-code + input {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  opacity: 0;
-  text-align: left;
-  font: 400 clamp(24px, 8cqw, 30px)/1 var(--speaker-font);
-  letter-spacing: calc((100cqw + var(--slot-gap)) / 6 - 1ch);
-}
+.signup input[autocomplete='one-time-code'] { font-variant-numeric: tabular-nums; }
 #signup-error { min-height: 20px; color: #ffaea0; font-size: 14px; }
 .signup-providers { display: grid; gap: 10px; }
 .signup-providers > button { padding-inline: 38px; }
@@ -174,14 +142,16 @@
 @container stage (height < 320px) {
   .signup[data-step='welcome'] h1 { font-size: 38px; }
   .signup-copy > p { margin-top: 6px; font-size: 16px; }
-  #signup-address, #signup-error { font-size: 13px; }
-  .signup-answer { margin-block: 10px 6px; }
+  #signup-code-hint, #signup-error { font-size: 13px; }
+  .signup-answer { margin-block: clamp(18px, 8cqh, 24px) 4px; }
 }
 @container stage (height < 240px) {
-  .signup input:not([autocomplete='one-time-code']) { font-size: 32px; }
+  .signup input { font-size: 32px; }
 }
 @container stage (height < 185px) {
-  .signup-answer { margin-block: 6px 2px; }
+  .signup-stage:has(form) h1 { font-size: 16px; }
+  .signup-answer { margin-block: 14px 2px; }
+  #signup-code-hint { margin-top: 4px; }
 }
 
 .account-settings {

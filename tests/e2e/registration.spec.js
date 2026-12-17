@@ -123,13 +123,12 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/\d/);
   await expect(signup.locator('#signup-form input[autocomplete="one-time-code"]')).toHaveCount(1);
-  await expect(signup.locator('#signup-address')).toHaveText('anya@example.org');
-  await expect(signup).not.toContainText(/тестовый код|деморежим/i);
-  const slots = signup.locator('[data-code-slot]');
-  await expect(slots).toHaveCount(6);
-  await expect(slots.first()).toHaveCSS('border-radius', '50%');
+  await expect(signup.locator('#signup-code-hint')).toContainText('Спам');
+  await expect(signup).not.toContainText(/anya@example.org|тестовый код|деморежим/i);
+  await expect(signup.locator('[data-code-slot]')).toHaveCount(0);
+  await expect(field).toHaveCSS('opacity', '1');
   await field.pressSequentially('000');
-  await expect(slots.nth(3)).toHaveAttribute('data-active', 'true');
+  await expect(field).toHaveValue('000');
   await field.pressSequentially('000');
   await expect(field).toHaveValue('000000');
   await expect(submit).toBeInViewport({ ratio: 1 });
@@ -185,13 +184,15 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
     expect(await first.evaluate(node => document.activeElement === node)).toBe(true);
     const action = await signup.locator('.primary-button').boundingBox();
     expect(action.y + action.height).toBeLessThanOrEqual(384);
+    const title = signup.locator('#signup-title');
+    await expect(title).toHaveCSS('font-family', /JetBrains Mono/);
+    await expect(field).not.toHaveCSS('font-family', /JetBrains Mono/);
     if (await field.getAttribute('autocomplete') === 'one-time-code') {
-      const slots = signup.locator('[data-code-slot]');
-      const firstSlot = await slots.first().boundingBox();
-      const lastSlot = await slots.last().boundingBox();
-      expect(firstSlot.width).toBeCloseTo(firstSlot.height, 0);
-      expect(firstSlot.x).toBeCloseTo(action.x, 0);
-      expect(lastSlot.x + lastSlot.width).toBeCloseTo(action.x + action.width, 0);
+      const label = await title.boundingBox();
+      const help = await signup.locator('#signup-code-hint').boundingBox();
+      const entry = await field.boundingBox();
+      expect(help.y - label.y - label.height).toBeLessThan(entry.y - help.y - help.height);
+      expect(entry.y + entry.height).toBeLessThan(action.y);
     }
     if (mode === 'text') {
       await field.blur();
@@ -242,6 +243,12 @@ test('a single keyboard dismissal resize keeps the success artwork fixed while t
   expect(transition.height).toBeLessThan(844);
   expect(transition.artTop).toBeCloseTo(bounds.y, 0);
   const drop = page.locator('#scene-art .mode-material');
+  const delays = await signup.evaluate(panel => [
+    document.querySelector('#scene-art .mode-material'), panel.querySelector('h1'),
+    panel.querySelector('.signup-copy p'), panel.querySelector('.primary-button'),
+  ].map(node => node.getAnimations().find(a => a.effect.getTiming().delay > 0).effect.getTiming().delay));
+  expect(delays[0]).toBeGreaterThan(240);
+  for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   const pose = await drop.evaluate(el => el.style.transform);
   await expect(drop).toHaveCSS('opacity', '1');
   expect(await drop.evaluate(el => el.style.transform)).toBe(pose);

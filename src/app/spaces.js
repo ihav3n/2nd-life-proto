@@ -349,12 +349,18 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       // Place the orb at its final centre before the first visible frame.
       // Never interpolate from the previous keyboard-height rectangle.
       stage.show(anchor, { animate: false });
-      artwork.setMode(signupSuccess);
+      artwork.setMode(signupSuccess, null, 1800);
       if (reducedMotion.matches) return;
-      arrival = revealSpaceElements([
-        artwork.material, signup.querySelector('.signup-copy'), signup.querySelector('.primary-button'),
-      ], { delay: 160, duration: 740, stagger: 240, distance: 0 });
       stopSignupWave = playSignupWave(layer, anchor);
+      // Let the wave lead. The orb stays fixed as the keyboard retreats.
+      arrival = [
+        artwork.material.animate([{ opacity: 0 }, { opacity: 1 }], {
+          delay: 520, duration: 960, easing: 'ease-in-out', fill: 'backwards',
+        }),
+        ...revealSpaceElements([
+          byId('signup-title'), signup.querySelector('.signup-copy p'), signup.querySelector('.primary-button'),
+        ], { delay: 960, duration: 620, stagger: 180, distance: 16 }),
+      ];
       return;
     }
     artwork.setMode(modes[modeIndex('reflection')]);

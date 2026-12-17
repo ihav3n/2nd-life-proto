@@ -6,29 +6,15 @@ import { Providers } from './Providers.jsx';
 
 const prompts = {
   email: { title: 'Какая у тебя почта?', placeholder: 'Адрес почты', autoComplete: 'email', maxLength: 254 },
-  code: { title: 'Введи код', autoComplete: 'one-time-code' },
+  code: { title: 'Введи код из письма', placeholder: '6 цифр', autoComplete: 'one-time-code' },
   name: { title: 'Как я могу к тебе обращаться?', placeholder: 'Твоё имя', autoComplete: 'nickname', maxLength: 48 },
   age: { title: 'Сколько тебе лет?', placeholder: 'Возраст', autoComplete: 'off', maxLength: 3 },
 };
-
-function CodeSlots({ value, selection }) {
-  const [start, end] = selection;
-  return (
-    <div className="signup-code" aria-hidden="true">
-      {Array.from({ length: codeLength }, (_, index) => (
-        <span key={index} data-code-slot=""
-          data-active={start === end && index === Math.min(start, codeLength - 1) || undefined}
-          data-selected={index >= start && index < end || undefined}>{value[index]}</span>
-      ))}
-    </div>
-  );
-}
 
 export function Registration({ navigate }) {
   const [step, setStep] = useState('welcome');
   const [draft, setDraft] = useState({});
   const [error, setError] = useState('');
-  const [selection, setSelection] = useState([0, 0]);
   const panel = useRef(null);
   const title = useRef(null);
   const input = useRef(null);
@@ -66,7 +52,6 @@ export function Registration({ navigate }) {
 
   function go(next) {
     setError('');
-    if (next === 'code') setSelection([0, 0]);
     setStep(next);
   }
 
@@ -129,21 +114,17 @@ export function Registration({ navigate }) {
           </h1>
           {step === 'welcome' && <p>Пространство для внутреннего роста</p>}
           {done && <p>Давай начнём с практики.</p>}
-          {step === 'code' && <p id="signup-address">{draft.email}</p>}
+          {step === 'code' && <p id="signup-code-hint">Проверь почту и папку «Спам»</p>}
           {prompt && (
             <form id="signup-form" onSubmit={submit} noValidate>
               <div className="signup-answer">
-                {step === 'code' && <CodeSlots value={draft.code ?? ''} selection={selection} />}
                 <input ref={input} type="text" spellCheck={false}
                   inputMode={numeric ? 'numeric' : step === 'email' ? 'email' : 'text'}
                   autoComplete={prompt.autoComplete} autoCapitalize={step === 'name' ? 'words' : 'none'}
                   enterKeyHint={step === 'age' ? 'done' : 'next'} maxLength={prompt.maxLength}
                   aria-labelledby="signup-title" aria-invalid={Boolean(error)}
-                  aria-describedby={step === 'code' ? 'signup-address signup-error' : 'signup-error'}
+                  aria-describedby={step === 'code' ? 'signup-code-hint signup-error' : 'signup-error'}
                   placeholder={prompt.placeholder} value={draft[step] ?? ''}
-                  onSelect={step === 'code' ? event => {
-                    setSelection([event.target.selectionStart, event.target.selectionEnd]);
-                  } : undefined}
                   onChange={event => {
                     const raw = event.target.value;
                     const value = step === 'code' ? raw.replace(/\D/g, '').slice(0, codeLength) : raw;

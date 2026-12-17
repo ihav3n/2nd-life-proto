@@ -130,7 +130,7 @@ export function createModeArtwork(layer, model) {
     frame = 0;
   }
 
-  function setMode(mode, blend) {
+  function setMode(mode, blend, transitionMs = 610) {
     poseRequest = { mode, blend };
     if (blend) {
       stop();
@@ -148,7 +148,7 @@ export function createModeArtwork(layer, model) {
       } else {
         const from = current;
         const start = performance.now();
-        const duration = motionTime('modes', 610);
+        const duration = motionTime('modes', transitionMs);
         const tick = (now) => {
           const time = Math.min(1, (now - start) / duration);
           paint(interpolate(from, next, time * time * (3 - 2 * time)));
