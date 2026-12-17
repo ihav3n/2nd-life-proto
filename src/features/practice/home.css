@@ -46,6 +46,12 @@
   -webkit-user-select: none;
 }
 .case-carousel:focus-visible { outline: 1px solid #777; outline-offset: -2px; }
+/* Keep the tab gradient without sampling the moving cards twice per frame. */
+.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::before,
+.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::after {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .case-card {
   position: absolute;
   inset-block: 0;
@@ -59,11 +65,8 @@
   border-radius: 2px;
   color: var(--text);
   background: transparent;
-  opacity: var(--case-opacity, 0);
-  transform: translate3d(calc(-50% + var(--case-x, 0px)), var(--case-y, 0px), var(--case-z, 0px))
-    rotateY(var(--case-turn, 0deg));
+  opacity: 0;
 }
-.case-card > * { opacity: var(--case-content-opacity, 1); }
 .case-motif {
   display: block;
   /* WebKit resolves a percentage SVG height against the entire card. */
@@ -72,7 +75,6 @@
   width: min(72%, 178px);
   color: #e4e0e0;
   pointer-events: none;
-  transform: translateX(var(--case-parallax, 0px));
 }
 .case-card-content {
   min-height: 0;

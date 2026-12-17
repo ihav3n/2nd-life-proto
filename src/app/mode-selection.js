@@ -1,3 +1,4 @@
+import { mountPracticePager } from './practice-pager.js';
 import { modePalettes } from '../entity/mode-appearance.js';
 
 export const modes = [
@@ -72,25 +73,26 @@ export function mountModeSelection(onScroll) {
     return clamp(scroll.scrollTop / layout.distance, 0, 1);
   }
   let progress = 0;
-  function paintPractice() {
-    const position = scrollFraction();
-    progress = position * position * (3 - 2 * position);
+  let paintedTop;
+  function paintPractice(top = scroll.scrollTop) {
+    paintedTop = top;
+    progress = clamp(top / layout.distance, 0, 1);
     heading.style.transform = `translate3d(0, ${layout.travel * progress}px, 0)`;
     title.style.transform = `scale(${1 + layout.shrink * progress})`;
     options.style.transform = `translateY(${layout.optionsShift * progress}px)`;
     hint.style.opacity = String(Math.max(0, 1 - progress * 2.4));
     categories.style.opacity = String(clamp((progress - .52) * 2.08, 0, 1));
-    const showCategories = position >= .62;
+    const showCategories = progress >= .62;
     if (categories.inert === showCategories) {
       if (!showCategories && categories.contains(document.activeElement)) scroll.focus({ preventScroll: true });
       categories.inert = !showCategories;
       hint.setAttribute('aria-hidden', String(showCategories));
     }
-    const reveal = clamp((position - .44) / .48, 0, 1);
+    const reveal = clamp((progress - .44) / .48, 0, 1);
     // Fade in with the cards, then uncover the action as it settles above the tabs.
     const cover = clamp(reveal * 1.6, 0, 1);
-    const settle = clamp((position - .9) / .1, 0, 1);
-    tabs.style.setProperty('--practice-opacity', String(cover * (1 - .7 * settle)));
+    const uncover = clamp((progress - .86) / .14, 0, 1);
+    tabs.style.setProperty('--practice-opacity', String(cover * (1 - .7 * uncover)));
     const entry = reducedMotion.matches ? Number(showCategories) : reveal * reveal * (3 - 2 * reveal);
     caseCarousel.style.opacity = String(entry);
     caseCarousel.style.scale = String(.78 + .22 * entry);
@@ -99,22 +101,27 @@ export function mountModeSelection(onScroll) {
       caseCarousel.inert = entry < .16;
     }
   }
+  const settle = mountPracticePager(screen, scroll, () => layout.distance, update);
   openTarget.addEventListener('click', () => toShelf());
   function toShelf(instant = false) {
-    scroll.scrollTo({ top: layout.distance, behavior: instant || reducedMotion.matches ? 'instant' : 'smooth' });
+    settle(1, instant);
   }
   function toStart() {
-    scroll.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    settle(0);
   }
-  function update() {
+  function update(top) {
     if (screen.hidden || !layout) return;
-    paintPractice();
+    paintPractice(top);
     onScroll();
   }
-  scroll.addEventListener('scroll', update, { passive: true });
+  scroll.addEventListener('scroll', () => {
+    if (scroll.scrollTop !== paintedTop) update(scroll.scrollTop);
+  }, { passive: true });
   new ResizeObserver(() => {
     if (screen.hidden || !stage.offsetWidth) return;
+    const atShelf = layout && paintedTop === layout.distance;
     measure();
+    if (atShelf) scroll.scrollTop = layout.distance;
     update();
   }).observe(stage);
 
@@ -124,7 +131,7 @@ export function mountModeSelection(onScroll) {
       return { rect: interpolate(layout.start, layout.end, progress), opacity: 1 - progress * .24 };
     },
     show(focus, preserveScroll) {
-      if (!preserveScroll) scroll.scrollTo({ top: 0, behavior: 'instant' });
+      if (!preserveScroll) scroll.scrollTop = 0;
       measure();
       paintPractice();
       if (focus) (scrollFraction() > .5 ? caseCarousel : openTarget).focus({ preventScroll: true });

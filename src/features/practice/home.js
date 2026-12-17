@@ -29,7 +29,7 @@ function makeCard(item, start, introLimited) {
   content.className = 'case-card-content';
   content.append(copy, button);
   card.append(motif, content);
-  return card;
+  return { card, motif, content, button };
 }
 
 export function mountHome({ onStartCase }) {
@@ -41,6 +41,7 @@ export function mountHome({ onStartCase }) {
   let activeIndex = 0;
   let moving = false;
   let cards = [];
+  let stageWidth = 0;
   let spacing = 0;
   let cardWidth = 0;
   let categoryMotion;
@@ -53,7 +54,7 @@ export function mountHome({ onStartCase }) {
       const firstCategory = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === INTRO_CASE_ID));
       const firstIndex = firstCategory.cases.findIndex(({ id }) => id === INTRO_CASE_ID);
       renderCategory(firstCategory, firstIndex);
-      cards[firstIndex].querySelector('.case-start').focus({ preventScroll: true });
+      cards[firstIndex].button.focus({ preventScroll: true });
     } else {
       onStartCase(item);
     }
@@ -62,45 +63,55 @@ export function mountHome({ onStartCase }) {
   function syncSelection() {
     const item = category.cases[activeIndex];
     pagination.textContent = `${activeIndex + 1} из ${category.cases.length}. ${item.title.replace('\n', ' ')}`;
-    if (cards.some((card, index) => index !== activeIndex && card.contains(document.activeElement))) {
+    if (cards.some(({ card }, index) => index !== activeIndex && card.contains(document.activeElement))) {
       stage.focus({ preventScroll: true });
     }
-    cards.forEach((card, index) => {
+    cards.forEach(({ card }, index) => {
       card.inert = index !== activeIndex;
       card.setAttribute('aria-hidden', String(card.inert));
     });
   }
 
   function resizeCards() {
-    cardWidth = cards[0]?.offsetWidth ?? 0;
+    stageWidth = stage.clientWidth;
+    cardWidth = cards[0]?.card.offsetWidth ?? 0;
     spacing = cardWidth + 8;
     carousel.repaint();
   }
 
   function paint(index, phase) {
-    cards.forEach((card, item) => {
+    stage.toggleAttribute('data-swiping', stageWidth > 0 && phase !== 0);
+    if (!stageWidth) return;
+    const reduced = reducedMotion.matches;
+    // Beyond one step cards are flat. Allow a pixel for rounded layout widths.
+    const limit = (stageWidth + cardWidth) / 2 + 1;
+    cards.forEach(({ card, motif, content }, item) => {
       const offset = wrapCarouselOffset(item - index - phase, cards.length);
       const distance = Math.abs(offset);
+      if (distance * spacing > limit) {
+        if (card.style.opacity) card.style.opacity = '';
+        return;
+      }
       const near = Math.min(distance, 1);
       const side = Math.sign(offset);
-      const travel = reducedMotion.matches ? 0 : 4 * near * (1 - near);
+      const travel = reduced ? 0 : 4 * near * (1 - near);
       const depth = travel * 58;
       // Receding cards narrow in perspective. Keep the side peeks aligned at rest.
       const x = offset * spacing + side * (spacing * (depth / 920) - cardWidth * .034 * travel);
-      card.style.setProperty('--case-x', `${x}px`);
-      card.style.setProperty('--case-y', `${travel * 8}px`);
-      card.style.setProperty('--case-z', `${-depth}px`);
-      card.style.setProperty('--case-turn', `${-side * travel * 21}deg`);
-      card.style.setProperty('--case-parallax', `${side * near * -13}px`);
-      card.style.setProperty('--case-opacity', String(Math.max(0, 1 - near * .36 - (distance - near) * .9)));
-      card.style.setProperty('--case-content-opacity', String(Math.max(0, 1 - distance ** 1.35 * 1.04)));
-      card.style.zIndex = Math.round((2 - Math.min(2, distance)) * 50);
+      // Keep animated values local instead of inheriting them through the SVG.
+      card.style.transform = `translate3d(calc(-50% + ${x}px), ${travel * 8}px, ${-depth}px) rotateY(${-side * travel * 21}deg)`;
+      card.style.opacity = String(Math.max(0, 1 - near * .36 - (distance - near) * .9));
+      motif.style.transform = `translateX(${side * near * -13}px)`;
+      const opacity = String(Math.max(0, 1 - distance ** 1.35 * 1.04));
+      motif.style.opacity = opacity;
+      content.style.opacity = opacity;
     });
   }
 
   const carousel = createCardCarousel({
     stage, paint,
     nativeTapSelector: '.case-start',
+    getWidth: () => stageWidth,
     getCount: () => category.cases.length,
     onChange(index) { activeIndex = index; syncSelection(); },
     onMovingChange(value) { moving = value; },
@@ -113,7 +124,7 @@ export function mountHome({ onStartCase }) {
     wheel: true,
     lockAxis: true,
     loop: true,
-    glideDuration: () => motionTime('cases', 570),
+    glideDuration: () => motionTime('cases'),
   });
 
   function renderCategory(next, index = 0, direction = 0) {
@@ -123,7 +134,7 @@ export function mountHome({ onStartCase }) {
     activeIndex = index;
     categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
     cards = category.cases.map((item) => makeCard(item, start, introLimited));
-    stage.replaceChildren(...cards);
+    stage.replaceChildren(...cards.map(({ card }) => card));
     carousel.reset(index);
     resizeCards();
     syncSelection();
@@ -153,11 +164,7 @@ export function mountHome({ onStartCase }) {
       categoryMotion?.cancel();
       carousel.cancel();
     },
-    show(focus, caseId) {
-      if (caseId) {
-        const match = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === caseId));
-        if (match) renderCategory(match, match.cases.findIndex(({ id }) => id === caseId));
-      }
+    show(focus) {
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });
     },
