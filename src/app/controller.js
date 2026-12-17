@@ -8,7 +8,7 @@ import { previewScene } from '../preview/preview-environment.js';
 import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
 import { mountProfileQuiz } from '../features/profile/profile-quiz.js';
 import { mountDemoReply } from '../shared/conversation/demo-reply.js';
-import { mountTalkStage, setTurn } from '../shared/conversation/talk-stage.js';
+import { mountTalkStage } from '../shared/conversation/talk-stage.js';
 import { motionTime } from '../preview/preview-tuning.js';
 import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
 
@@ -118,7 +118,7 @@ export function mountApp(model) {
   }
 
   function render() {
-    setTurn(elements.call, nativeReply, phase);
+    elements.call.dataset.phase = phase;
     elements.call.dataset.paused = String(paused);
     // Focus during the initial tap for iOS. Keep the same field mounted
     // between turns so the keyboard doesn't fall away while the partner types.

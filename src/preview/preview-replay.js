@@ -51,7 +51,8 @@ export async function playStandReplay(replay, spaces) {
       settled = () => current !== carousel.querySelector('.case-card:not([inert])');
     } else if (replay === 'send') {
       query('#practice-composer .talk-keyboard')?.click();
-      if (!await waitFor(() => query('#practice-composer .talk-send:enabled'), signal)) return;
+      if (!await waitFor(() => query('#practice-draft .talk-line')?.textContent &&
+        !query('#practice-draft .talk-line[aria-busy="true"]'), signal)) return;
       play(() => query('#practice-composer .talk-send').click());
       settled = () => Boolean(query('#call[data-phase="speaking"]'));
     } else {

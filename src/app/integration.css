@@ -1,9 +1,12 @@
+/* The renderer takes diameter from width and the centre from the anchor box.
+   Its height tracks the keyboard without shrinking the entity. */
 .talk-screen :is(.presence, .reflection-interior) {
-  grid-row: 2;
-  place-self: center;
-  min-height: 0;
-  height: 100%;
-  aspect-ratio: 1;
-  max-width: 100%;
+  grid-area: 1 / 1;
+  place-self: start center;
+  width: min(100%, 364px);
+  height: max(60%, 100% - 354px);
   pointer-events: none;
+}
+.talk-screen[data-composing] :is(.presence, .reflection-interior) {
+  height: 90%;
 }

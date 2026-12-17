@@ -31,7 +31,11 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   });
   await expect.poll(() => send.evaluate(button => button.getBoundingClientRect().bottom)).toBeLessThan(410);
   await input.fill('  ');
-  await expect(send).toBeDisabled();
+  await expect(send).toBeEnabled();
+  await send.tap();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#reflection-transcript')).toContainText('С чего хочется начать');
   await input.fill('Непросто');
   await input.press('Enter');
   await input.pressSequentially('сказать нет');
@@ -107,9 +111,16 @@ for (const mode of ['reflection', 'practice']) {
     });
     const send = composer.locator('.talk-send');
     await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(321);
+    const orb = page.locator('.mode-material');
+    await expect.poll(async () => (await orb.boundingBox()).width).toBeGreaterThan(255);
+    await expect(input).not.toHaveAttribute('placeholder');
+    await expect(send).toBeEnabled();
+    await send.tap();
+    await expect(input).toBeFocused();
     const answer = 'Первая строка\nВторая строка\n'.repeat(6);
     await input.fill(answer);
     const box = await input.boundingBox();
+    expect(box.y + box.height / 2).toBeCloseTo(53 + 268 / 2, 0);
     expect(box.y).toBeGreaterThan(53);
     expect(box.height).toBeGreaterThan(24);
     expect(box.y + box.height).toBeLessThan((await send.boundingBox()).y);
@@ -142,11 +153,24 @@ for (const mode of ['practice', 'reflection']) {
     const field = screen.locator('textarea');
     const send = screen.locator('.talk-send');
     await expect(field).toBeFocused();
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
     await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
     await expect(screen).toHaveAttribute('data-phase', 'speaking');
+    const message = screen.locator('.talk-live .talk-message').first();
+    const center = locator => locator.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.y + rect.height / 2;
+    });
+    await expect.poll(() => center(message)).toBeCloseTo(205, 0);
     await expect(send).toBeHidden();
     await field.fill('Мне важно');
+    await expect(send).toBeVisible();
     await expect(send).toBeEnabled();
+    await expect.poll(() => center(message)).toBeLessThan(140);
+    expect(await center(field)).toBeCloseTo(205, 0);
     await expect(field).toHaveValue('Мне важно');
     await expect(screen.getByText('Вы', { exact: true })).toHaveCount(0);
     const size = () => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
@@ -169,18 +193,21 @@ test('the practice entrance retargets the entity if the keyboard opens in flight
       animation.pause();
       animation.currentTime = animation.effect.getTiming().duration * .45;
     }
-    const width = node.getBoundingClientRect().width;
+    const anchor = document.querySelector('#presence').getBoundingClientRect();
+    const initial = { width: anchor.width, y: anchor.y + anchor.height / 2 };
     Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
     visualViewport.dispatchEvent(new Event('resize'));
-    return width;
+    return initial;
   });
   await expect(page.locator('#call')).toHaveAttribute('data-talk-keyboard', '');
   const target = await page.locator('#presence').boundingBox();
-  expect(before).toBeGreaterThan(target.width + 30);
+  expect(before.width).toBeGreaterThan(315);
+  expect(target.width).toBeCloseTo(before.width, 0);
+  expect(target.y + target.height / 2).toBeLessThan(before.y - 60);
   await expect.poll(() => orb.evaluate(node => node.getAnimations().length)).toBe(0);
   const after = await orb.boundingBox();
   expect(after.width).toBeCloseTo(target.width, 0);
-  expect(after.y).toBeCloseTo(target.y, 0);
+  expect(after.y + after.height / 2).toBeCloseTo(target.y + target.height / 2, 0);
 });
 
 test('finishing practice keeps review actions separate and retry focuses the next draft', async ({ page }) => {

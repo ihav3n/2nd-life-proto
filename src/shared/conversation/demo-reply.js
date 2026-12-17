@@ -86,12 +86,10 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     input.value = '';
     input.style.removeProperty('--answer-shrink');
     input.style.removeProperty('height');
-    send.disabled = true;
   }
 
   input.addEventListener('input', () => {
     const value = input.value;
-    send.disabled = screen.dataset.phase !== 'user' || !value.trim();
     // Count a hard break as a short line. Measuring wrapped lines at the
     // changing font size would repeatedly grow and shrink at a wrap boundary.
     const breaks = value.match(/\n/g)?.length ?? 0;
@@ -105,9 +103,13 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   send.addEventListener('pointerdown', event => event.preventDefault());
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (screen.dataset.phase !== 'user') return;
+    if (screen.dataset.phase !== 'user' || form.closest('[hidden], [inert]')) return;
     const answer = input.value.trim();
-    if (!answer || send.disabled || form.closest('[hidden], [inert]')) return;
+    if (!answer) {
+      clear();
+      focusInput();
+      return;
+    }
     clear();
     onSubmit(answer, snapshot());
     if (form.closest('[hidden], [inert]')) input.blur();
@@ -162,7 +164,6 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     draft.hidden = true;
     line.textContent = '';
     line.removeAttribute('aria-busy');
-    send.disabled = true;
     keyboard.removeAttribute('aria-disabled');
     panel.hidden = true;
     opener.hidden = false;
@@ -192,14 +193,16 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
       role: 'user',
       maxDuration: 1700,
       onFinish() {
-        send.disabled = false;
         if (document.activeElement === keyboard) send.focus({ preventScroll: true });
       },
     });
     onLayout('type');
   });
   send.addEventListener('click', () => {
-    if (send.disabled || !answer) return;
+    if (!answer) {
+      keyboard.click();
+      return;
+    }
     const reply = answer;
     const keepFocus = send.matches(':focus-visible');
     onSubmit(reply, close(false, false));

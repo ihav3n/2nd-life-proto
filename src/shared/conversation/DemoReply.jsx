@@ -5,9 +5,9 @@ export function DemoReply() {
     return (
       <form className="talk-native">
         <label className="talk-answer">
-          <textarea rows={1} aria-label="Ваш ответ" placeholder="Ваш ответ" autoComplete="off" />
+          <textarea rows={1} aria-label="Ваш ответ" autoComplete="off" />
         </label>
-        <button className="talk-send" type="submit" disabled>
+        <button className="talk-send" type="submit">
           Отправить
         </button>
       </form>
@@ -24,7 +24,7 @@ export function DemoReply() {
           <button className="text-button talk-cancel" type="button">
             Отмена
           </button>
-          <button className="talk-send" type="button" disabled>
+          <button className="talk-send" type="button">
             Отправить
           </button>
         </div>

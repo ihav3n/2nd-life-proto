@@ -1,8 +1,3 @@
-export function setTurn(screen, input, phase) {
-  screen.dataset.phase = phase;
-  if (input) input.form.querySelector('.talk-send').disabled = phase !== 'user' || !input.value.trim();
-}
-
 export function makeTalkMessage(speaker, text) {
   const message = document.createElement('div');
   message.className = 'talk-message';

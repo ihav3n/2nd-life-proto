@@ -1,6 +1,5 @@
 .reflection-screen {
   --talk-bottom: calc(var(--space-tab-bottom) + 54px);
-  grid-template-rows: minmax(0, 1fr) auto;
   touch-action: pan-y pinch-zoom;
 }
 .reflection-entity {
@@ -12,9 +11,6 @@
   top: var(--mode-art-center);
   width: min(91%, 335px, 40dvh);
   opacity: .85;
-}
-.reflection-screen:not([data-state='welcome']) {
-  grid-template-rows: 0 minmax(0, 1fr) minmax(0, 1.2fr) auto;
 }
 .reflection-welcome {
   position: absolute;
@@ -55,12 +51,8 @@
 .reflection-footer { min-height: 44px; }
 
 .reflection-screen[data-state='entering'] .reflection-footer {
-  grid-row: 4;
   opacity: var(--reflection-depth, 0);
 }
 .reflection-screen[data-state='chat'] .reflection-footer:has(.talk-native) {
   animation: none;
-}
-.reflection-screen:has(.talk-native) {
-  grid-template-rows: 0 minmax(0, 1.1fr) minmax(58px, .6fr) minmax(118px, 1.2fr);
 }

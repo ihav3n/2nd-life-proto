@@ -1,5 +1,5 @@
 import { mountDemoReply } from '../../shared/conversation/demo-reply.js';
-import { makeTalkMessage, mountTalkStage, setTurn } from '../../shared/conversation/talk-stage.js';
+import { makeTalkMessage, mountTalkStage } from '../../shared/conversation/talk-stage.js';
 import { playTypedLine } from '../../shared/conversation/typing.js';
 
 const guideName = 'э́мси';
@@ -45,12 +45,12 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   function speak(message, before) {
     stopSpeech();
-    setTurn(screen, input, 'speaking');
+    screen.dataset.phase = 'speaking';
     const line = message.querySelector('.talk-line');
     const text = line.textContent;
     stage.present(message, null, { before, fromDraft: draft, recedeDuration: 320 });
     const finish = () => {
-      setTurn(screen, input, 'user');
+      screen.dataset.phase = 'user';
       if (!input) demoReply.open();
     };
     cancelSpeech = playTypedLine(line, text, {
@@ -78,7 +78,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   function enter(instant = false) {
     if (state !== 'welcome') return;
     state = 'entering';
-    setTurn(screen, input, 'speaking');
+    screen.dataset.phase = 'speaking';
     paint();
     // iOS needs focus within the original tap, before the dive animation completes.
     if (input) demoReply.focusInput();
