@@ -5,6 +5,48 @@ async function expectCurrentTurn(stream) {
     Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThan(1);
 }
 
+test.describe('reflection touch navigation', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('pull down into history and swipe up to the draft', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Native swipe input uses CDP');
+    await page.goto('/?plain=1');
+    await page.locator('#onboarding-skip').tap();
+    await page.locator('[data-space="reflection"]').tap();
+    await page.locator('#reflection-start').tap();
+    const field = page.locator('#reflection-composer textarea');
+    await field.fill('Коллеге');
+    await page.locator('#reflection-composer .talk-send').tap();
+    await field.fill('Мой черновик');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stream = page.locator('#reflection-stream');
+    const list = page.locator('#reflection-archive ol');
+    const turn = stream.locator('.reflection-turn');
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, y) => session.send('Input.dispatchTouchEvent', {
+      type, touchPoints: y === undefined ? [] : [{ x: 145, y }],
+    });
+    await touch('touchStart', 160);
+    for (let y = 190; y <= 460; y += 30) await touch('touchMove', y);
+    await expect(turn).toHaveCSS('opacity', /^0\./);
+    await expect(list).toHaveCSS('opacity', /^0\./);
+    for (let y = 490; y <= 670; y += 30) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expect.poll(() => stream.evaluate(el => el.scrollTop)).toBe(0);
+    await expect(list).toHaveCSS('opacity', '1');
+    await expect(list.getByText('Коллеге')).toBeInViewport();
+    await touch('touchStart', 670);
+    for (let y = 640; y >= 160; y -= 30) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expectCurrentTurn(stream);
+    await expect(turn).toHaveCSS('opacity', '1');
+    await expect(field).toHaveValue('Мой черновик');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(list).toHaveCSS('transform', 'none');
+    await expect(list).toHaveCSS('transition-duration', '0s');
+  });
+});
+
 test('reflection scrolls through completed turns without losing the current draft', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');

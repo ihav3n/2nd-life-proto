@@ -93,8 +93,19 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     historyOpen.hidden = archive.hidden = false;
   }
 
+  // Only the last viewport connects the archive and the current turn.
+  // Leave momentum, snap positions and scrolling older replies to the browser.
+  function syncHistory() {
+    const height = stream.clientHeight;
+    if (!height || archive.hidden) return;
+    const distance = stream.scrollHeight - height - stream.scrollTop;
+    stream.style.setProperty('--history-progress', Math.max(0, Math.min(1, distance / height)));
+  }
+  stream.addEventListener('scroll', syncHistory);
+
   function scrollToTurn(behavior = 'instant') {
     stream.scrollTo({ top: stream.scrollHeight, behavior });
+    if (behavior === 'instant') syncHistory();
   }
 
   function returnToTurn() {

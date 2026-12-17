@@ -93,6 +93,7 @@
 
 /* One native scroll surface. The current turn stays centered in its own page. */
 .reflection-stream {
+  --history-progress: 0;
   grid-area: 1 / 1 / -1;
   min-height: 0;
   margin-inline: calc(-1 * var(--scene-gutter));
@@ -104,7 +105,8 @@
 }
 /* Keep scrolling text clear of the tabs without painting over the shared background. */
 .reflection-screen:not([data-composing], [data-talk-keyboard]) .reflection-stream {
-  clip-path: inset(0 0 calc(var(--talk-bottom) - 8px));
+  mask-image: linear-gradient(transparent, black 24px, black calc(100% - var(--talk-bottom)),
+    transparent calc(100% - var(--talk-bottom) + 32px));
 }
 .reflection-turn, .reflection-archive {
   padding-inline: var(--scene-gutter);
@@ -120,6 +122,7 @@
 .reflection-archive {
   display: flex;
   flex-direction: column;
+  scroll-snap-stop: always;
   min-height: 100%;
   padding-block: var(--scene-top) var(--talk-bottom);
 }
@@ -164,6 +167,24 @@
 .reflection-screen .reflection-archive li .talk-message:last-child .talk-line {
   font: 400 clamp(20px, 6vw, 24px)/1.3 var(--font);
   text-transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reflection-turn {
+    opacity: calc(1 - var(--history-progress) * 1.65);
+    transition: opacity 320ms var(--dialogue-ease);
+  }
+  .reflection-turn > .reflection-history-link { opacity: calc(1 - var(--history-progress) * 4); }
+  .reflection-archive > .reflection-history-link { opacity: calc(var(--history-progress) * 5 - 4); }
+  /* Bring the replies into view early. Only the last part of their travel
+     trails the scroll, so a quick snap still has a soft landing. */
+  .reflection-archive > * {
+    transform: translateY(calc(var(--history-progress) * (1 - var(--history-progress)) * 96cqh));
+  }
+  .reflection-archive ol {
+    opacity: calc(var(--history-progress) * 1.4);
+    translate: 0 calc((var(--history-progress) - 1) * 10cqh);
+    transition: translate 500ms var(--dialogue-ease), opacity 320ms var(--dialogue-ease);
+  }
 }
 /* Touch keyboards can resize the scroll area while the focus moves. */
 @media (prefers-reduced-motion: no-preference) and (pointer: fine) {
