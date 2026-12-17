@@ -1,3 +1,5 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
+import { ProfileMetrics } from './ProfileMetrics.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
 
 export function ProfileQuiz() {
@@ -18,15 +20,7 @@ export function ProfileQuiz() {
             aria-label="Назад к карточкам"
             hidden
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M18 12H6m5-5-5 5 5 5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <NavIcon name="back" />
           </button>
           <button
             className="icon-button quiz-close"
@@ -34,9 +28,7 @@ export function ProfileQuiz() {
             data-quiz-skip=""
             aria-label="Пропустить опрос"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <NavIcon name="close" />
           </button>
         </header>
         <div className="quiz-offer-stage">
@@ -51,15 +43,7 @@ export function ProfileQuiz() {
       <section className="quiz-questions" id="quiz-questions" aria-labelledby="quiz-title" hidden>
         <header className="quiz-header">
           <button className="icon-button" id="quiz-back" type="button" aria-label="Назад">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M18 12H6m5-5-5 5 5 5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <NavIcon name="back" />
           </button>
           <div className="quiz-progress" id="quiz-progress" role="progressbar" aria-label="Прогресс опроса">
             <span className="quiz-progress-track" id="quiz-progress-track" aria-hidden="true"></span>
@@ -70,9 +54,7 @@ export function ProfileQuiz() {
             data-quiz-skip=""
             aria-label="Пропустить опрос"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <NavIcon name="close" />
           </button>
         </header>
         <div className="quiz-question-body">
@@ -94,7 +76,7 @@ export function ProfileQuiz() {
           </header>
           <div className="quiz-result-portrait">
             <div className="quiz-chart" id="quiz-result-chart" aria-hidden="true"></div>
-            <dl className="quiz-result-metrics" id="quiz-result-metrics"></dl>
+            <ProfileMetrics id="quiz-result-metrics" />
           </div>
         </div>
         <footer className="intro-footer">

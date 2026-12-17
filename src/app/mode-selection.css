@@ -55,13 +55,14 @@
 .mode-material, .mode-portrait-bridge:empty { opacity: 0; }
 .scene-art > .mode-portrait-bridge { opacity: 0; }
 .mode-portrait-bridge { display: grid; place-items: center; }
-.mode-portrait-bridge svg { width: 100%; overflow: visible; }
-.profile-chart > svg { transform-origin: center; }
+.portrait-model { position: relative; width: 100%; isolation: isolate; }
+.portrait-model emsi-thermal { position: absolute; pointer-events: none; }
+.portrait-model svg { position: relative; display: block; width: 100%; overflow: visible; }
 .mode-material canvas, .mode-material::before {
   display: block;
   transform: var(--orb-shape);
 }
-[data-mode-preview] > svg { opacity: calc(1 - var(--mode-preview)); }
+[data-mode-preview] > .portrait-model { opacity: calc(1 - var(--mode-preview)); }
 .mode-material:not(:has(canvas))::before {
   content: '';
   position: absolute;

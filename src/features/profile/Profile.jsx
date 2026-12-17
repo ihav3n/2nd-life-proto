@@ -1,6 +1,8 @@
+import { AccountHeader } from '../account/AccountHeader.jsx';
+import { ProfileMetrics } from './ProfileMetrics.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
 
-export function Profile() {
+export function Profile({ navigate }) {
   return (
     <section
       className="profile-screen space-view"
@@ -9,45 +11,12 @@ export function Profile() {
       aria-label="Профиль"
       hidden
     >
-      <header className="profile-heading">
-        <h1 id="profile-title" tabIndex="-1">
-          Саша
-        </h1>
-        <p id="profile-pronouns" hidden></p>
-        <button className="text-button profile-edit-button" id="profile-edit-button" type="button">
-          Редактировать
-        </button>
-      </header>
+      <AccountHeader navigate={navigate} />
       <div className="profile-chart" id="profile-chart" aria-hidden="true"></div>
       <p className="profile-scale" id="profile-scale" hidden>
         Теплее и дальше от центра — выше показатель
       </p>
-      <dl className="profile-metrics" id="profile-metrics" hidden>
-        <div>
-          <dt>Уверенность</dt>
-          <dd data-metric="u"></dd>
-        </div>
-        <div>
-          <dt>EQ</dt>
-          <dd data-metric="eq"></dd>
-        </div>
-        <div>
-          <dt>Гибкость</dt>
-          <dd data-metric="sg"></dd>
-        </div>
-        <div>
-          <dt>Креативность</dt>
-          <dd data-metric="tp"></dd>
-        </div>
-        <div>
-          <dt>Стратегия</dt>
-          <dd data-metric="sm"></dd>
-        </div>
-        <div>
-          <dt>Аутентичность</dt>
-          <dd data-metric="au"></dd>
-        </div>
-      </dl>
+      <ProfileMetrics id="profile-metrics" hidden />
       <section className="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
         <div className="quiz-offer-stage">
           <ProfileInvitation id="profile-empty" empty />

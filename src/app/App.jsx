@@ -1,3 +1,4 @@
+import { Registration } from '../features/account/Registration.jsx';
 import { Onboarding } from '../features/onboarding/Onboarding.jsx';
 import { Dialogue } from '../features/practice/Dialogue.jsx';
 import { HintDialog } from '../features/practice/HintDialog.jsx';
@@ -9,14 +10,15 @@ import { ProfileEditor } from '../features/profile/ProfileEditor.jsx';
 import { ProfileQuiz } from '../features/profile/ProfileQuiz.jsx';
 import { Reflection } from '../features/reflection/Reflection.jsx';
 
-export function App({ onMount }) {
+export function App({ onMount, navigate }) {
   return (
     <main ref={onMount} className="space-shell" id="space-shell" aria-label="э́мси" hidden>
       <div className="scene-art" id="scene-art" aria-hidden="true"></div>
       <Onboarding />
       <ProfileQuiz />
       <Practice />
-      <Profile />
+      <Profile navigate={navigate} />
+      <Registration navigate={navigate} />
       <ProfileEditor />
       <Reflection />
       <nav className="space-tabs" id="space-tabs" aria-label="Разделы">

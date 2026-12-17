@@ -1,4 +1,5 @@
 import { svgElement } from '../../shared/case-motifs.js';
+import { thermalSurface } from './profile-thermal.js';
 
 // The same clockwise order is used by the live shape and the readable radar.
 export const profileAxes = [
@@ -37,10 +38,19 @@ function heatColor(value) {
 }
 
 const scoreTemperature = (score) => .18 + .82 * score / 100;
-export const profileMetricColor = (score) => `rgb(${heatColor(scoreTemperature(score)).map(Math.round).join(' ')})`;
+const profileMetricColor = (score) => `rgb(${heatColor(scoreTemperature(score)).map(Math.round).join(' ')})`;
+
+export function renderProfileMetrics(list, metrics) {
+  for (const value of list.querySelectorAll('[data-metric]')) {
+    const score = metrics[value.dataset.metric];
+    value.parentElement.style.setProperty('--score', score + '%');
+    value.parentElement.style.setProperty('--metric', profileMetricColor(score));
+    value.textContent = score + '%';
+  }
+}
 
 let chartId = 0;
-let demoHeatUrl;
+const ramp = new Uint8Array(Array.from({ length: 256 }, (_, i) => heatColor(i / 255).map(Math.round)).flat());
 
 const margin = -36;
 const fieldSize = 376;
@@ -50,72 +60,57 @@ function smoothstep(low, high, value) {
   return t * t * (3 - 2 * t);
 }
 
-function heatImage(points) {
+// Static relief for devices without WebGL2. A single scanline of heights
+// gives us both slopes without a second pass through the six sources.
+function heatImage(sources) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 400;
+  const size = 320;
+  canvas.width = canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) return null;
-
-  const center = points.reduce((mean, point) => ({
-    x: mean.x + point.x / points.length,
-    y: mean.y + point.y / points.length,
-  }), { x: 0, y: 0 });
-  const sources = points.map((point) => {
-    const dx = center.x - point.x;
-    const dy = center.y - point.y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const radius = 23 + point.score * .045;
-    return {
-      x: point.x, y: point.y,
-      inwardX: dx / distance, inwardY: dy / distance,
-      depth: distance * .53, radius,
-      // Broad lobes overlap inside the polygon and narrower cores retain the color at each vertex.
-      reach: 23 + distance * .23,
-      score: point.score,
-    };
-  });
-
-  const pixels = context.createImageData(canvas.width, canvas.height);
-  const step = fieldSize / canvas.width;
-  for (let row = 0; row < canvas.height; row += 1) {
-    for (let column = 0; column < canvas.width; column += 1) {
-      const px = margin + (column + .5) * step;
-      const py = margin + (row + .5) * step;
-      const x = px;
-      const y = py;
+  const pixels = context.createImageData(size, size);
+  const above = new Float32Array(size);
+  for (let row = 0; row < size; row += 1) {
+    const y = (2 * row + 1) / size - 1;
+    let left = 0;
+    for (let column = 0; column < size; column += 1) {
+      const x = (2 * column + 1) / size - 1;
+      let density = 0;
       let heat = 0;
       let weight = 0;
-      let strength = 0;
-
-      for (const source of sources) {
-        const dx = x - source.x;
-        const dy = y - source.y;
-        const along = dx * source.inwardX + dy * source.inwardY;
-        const across = dy * source.inwardX - dx * source.inwardY;
-        const core = Math.exp(-.5 * ((along / (source.radius * 1.15)) ** 2 + (across / source.radius) ** 2));
-        const lobe = Math.exp(-.5 * (((along - source.depth) / source.reach) ** 2 + (across / (source.radius * .92)) ** 2));
-        const temperature = core + .53 * lobe;
-        const influence = temperature ** 1.65;
-        heat += temperature;
+      for (let i = 0; i < sources.length; i += 3) {
+        const sx = sources[i];
+        const sy = sources[i + 1];
+        const distanceSquared = (x - sx) ** 2 + (y - sy) ** 2;
+        const core = Math.exp(-22 * distanceSquared);
+        const bridge = Math.exp(-13 * ((x - .49 * sx) ** 2 + (y - .49 * sy) ** 2));
+        const influence = (core * core + .085 * bridge * bridge) / (.012 + distanceSquared);
+        density += core + .37 * bridge;
+        heat += influence * sources[i + 2];
         weight += influence;
-        strength += source.score * influence;
       }
-
-      const opacity = smoothstep(.10, 1.05, heat);
-      if (opacity === 0) continue;
-      const intensity = scoreTemperature(strength / weight);
-      const falloff = smoothstep(.29, 1.25, heat);
-      const [r, g, b] = heatColor(falloff * intensity);
-      const offset = (row * canvas.width + column) * 4;
-      pixels.data[offset] = r;
-      pixels.data[offset + 1] = g;
-      pixels.data[offset + 2] = b;
-      pixels.data[offset + 3] = opacity * 245;
+      const score = heat / Math.max(weight, .0001);
+      const body = smoothstep(.29, 1.17, density);
+      const height = Math.sqrt(Math.max(.002, density - .52)) * .22 + body * .105 * score;
+      const dx = (height - left) * size / 2;
+      const dy = (height - above[column]) * size / 2;
+      above[column] = height;
+      left = height;
+      if (density < .045) continue;
+      const normal = 1 / Math.sqrt(1 + dx * dx + dy * dy);
+      const diffuse = Math.max(0, (.48 * dx + .57 * dy + .66) * normal);
+      const rim = (1 - normal) ** 2 * (.35 + .55 * diffuse);
+      const index = Math.round(scoreTemperature(score * 100) * (.42 + .58 * body) * 255) * 3;
+      const offset = (row * size + column) * 4;
+      const light = .56 + .58 * diffuse;
+      pixels.data[offset] = ramp[index] * light + 133 * rim;
+      pixels.data[offset + 1] = ramp[index + 1] * light + 163 * rim;
+      pixels.data[offset + 2] = ramp[index + 2] * light + 255 * rim;
+      pixels.data[offset + 3] = 90 * smoothstep(.045, .52, density) + 165 * smoothstep(.50, .55, density);
     }
   }
-
   context.putImageData(pixels, 0, 0);
-  return canvas.toDataURL();
+  return canvas;
 }
 
 export function makeProfileChart(metrics) {
@@ -123,14 +118,18 @@ export function makeProfileChart(metrics) {
   const empty = metrics === null;
   const points = profileAxes.map(([key, , sample], index) => profilePoint(index, metrics?.[key] ?? sample));
   const svg = svgElement('svg', { viewBox: '-14 -14 332 332', fill: 'none' });
-  if (!empty) {
-    const heatUrl = metrics ? heatImage(points) : (demoHeatUrl ??= heatImage(points));
-    if (heatUrl) svg.append(svgElement('image', {
-      href: heatUrl, x: margin, y: margin, width: fieldSize, height: fieldSize, 'data-portrait-field': '',
-    }));
-  }
-  svg.dataset.portraitId = prefix;
-  svg.dataset.empty = String(empty);
+  const chart = document.createElement('div');
+  chart.className = 'portrait-model';
+  chart.dataset.portraitId = prefix;
+  chart.dataset.empty = String(empty);
+  const sources = points.flatMap(({ x, y, score }) => [
+    (x - center) * 2 / fieldSize, (y - center) * 2 / fieldSize, score / 100,
+  ]);
+  // Keep the WebGL surface below the SVG. WebKit composites canvas in
+  // foreignObject above the axes and ignores its viewBox transform.
+  const field = thermalSurface(sources, ramp, () => heatImage(sources));
+  field.style.inset = (1 - fieldSize / svg.viewBox.baseVal.width) * 50 + '%';
+  chart.append(field, svg);
   const grid = svgElement('g', { stroke: '#fff', 'stroke-width': .65 });
   for (const score of [50, 100]) {
     const ring = profileAxes.map((_, index) => profilePoint(index, score));
@@ -144,17 +143,17 @@ export function makeProfileChart(metrics) {
     const edge = profilePoint(index, 100);
     const dx = edge.x - center;
     const dy = edge.y - center;
-    const x = center + dx * 1.16;
-    const y = center + dy * 1.105 + (index === 0 ? -1 : index === 3 ? 9 : 0);
+    const x = center + dx * 1.37;
+    const y = center + dy * (Math.abs(dx) < 1 ? 1.24 : 1.72) + 4;
     grid.append(svgElement('line', { x1: center, y1: center, x2: edge.x, y2: edge.y, 'stroke-opacity': .16 }));
-    const label = svgElement('text', { x, y, fill: '#b5b3bc', stroke: 'none',
+    const label = svgElement('text', { x, y, fill: '#d9d7df', stroke: '#000', 'stroke-width': 2.5,
+      'paint-order': 'stroke', 'stroke-linejoin': 'round',
       'text-anchor': Math.abs(dx) < 1 ? 'middle' : dx > 0 ? 'end' : 'start',
       class: 'portrait-axis-label' });
     label.textContent = name.toUpperCase();
     grid.append(label);
   });
   svg.append(grid);
-  if (empty) return svg;
   const outline = svgElement('g', { stroke: '#fff', 'stroke-opacity': .76, 'stroke-width': .75 });
 
   points.forEach((point, index) => {
@@ -166,36 +165,35 @@ export function makeProfileChart(metrics) {
 
   svg.append(outline);
   for (const [index, { x, y }] of points.entries()) {
-    svg.append(svgElement('circle', { cx: x, cy: y, r: 3.8, fill: '#fff', 'data-portrait-point': index }));
+    svg.append(svgElement('circle', { cx: x, cy: y, r: 4.3, fill: '#fff', stroke: '#160c22',
+      'stroke-opacity': .48, 'stroke-width': 1.1, 'data-portrait-point': index }));
   }
-  return svg;
+  return chart;
 }
 
 function revealHeat(chart, points, start, step, fade) {
-  const heat = chart.querySelector('[data-portrait-field]');
-  if (!heat) return [];
-
+  const svg = chart.querySelector('svg');
   const prefix = chart.dataset.portraitId;
   const id = `${prefix}-reveal`;
   const frame = { x: margin, y: margin, width: fieldSize, height: fieldSize };
-  const mask = svgElement('mask', { ...frame, id, maskUnits: 'userSpaceOnUse', 'mask-type': 'alpha' });
+  const mask = svgElement('mask', { ...frame, id, maskUnits: 'userSpaceOnUse', 'mask-type': 'luminance' });
   const light = svgElement('radialGradient', { id: `${id}-falloff` });
   for (const [offset, opacity] of [[0, 1], [.35, .9], [1, 0]]) {
-    light.append(svgElement('stop', { offset, 'stop-color': '#fff', 'stop-opacity': opacity }));
+    light.append(svgElement('stop', { offset, 'stop-color': '#000', 'stop-opacity': opacity }));
   }
-  const cover = svgElement('rect', { ...frame, fill: '#fff' });
+  const cover = svgElement('rect', { ...frame, fill: '#000' });
   const spots = points.map((point) => svgElement('circle', {
     cx: point.getAttribute('cx'), cy: point.getAttribute('cy'), r: 118, fill: `url(#${id}-falloff)`,
   }));
-  mask.append(...spots, cover);
+  mask.append(svgElement('rect', { ...frame, fill: '#fff' }), ...spots, cover);
   const defs = svgElement('defs', {});
   defs.append(light, mask);
-  chart.prepend(defs);
-  heat.setAttribute('mask', `url(#${id})`);
+  const veil = svgElement('rect', { ...frame, fill: '#000', mask: `url(#${id})` });
+  svg.prepend(defs, veil);
 
   const finish = fade(cover, start + (points.length - 1) * step + 45, 240);
   function cleanup() {
-    heat.removeAttribute('mask');
+    veil.remove();
     defs.remove();
   }
   finish.finished.then(cleanup, cleanup);

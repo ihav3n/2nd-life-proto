@@ -23,6 +23,7 @@ const scenes = [
   ['dialogue', 'Диалог в практике'],
   ['reflection', 'Рефлексия'],
   ['profile', 'Профиль'],
+  ['signup', 'Регистрация'],
   ['portrait', 'Пример портрета'],
 ];
 const stagePadding = 14;

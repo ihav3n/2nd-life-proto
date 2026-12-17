@@ -18,7 +18,7 @@ export function mountApp(model) {
   const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
   const preview = previewScene() ?? (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview'));
   const standReplay = selectedReplay();
-  const homePreview = ['home', 'cases', 'profile', 'reflection'].includes(preview);
+  const homePreview = ['home', 'cases', 'profile', 'signup', 'reflection'].includes(preview);
   const elements = {
     call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
     practiceComposer: $('practice-composer'), exit: $('exit-practice'),
@@ -482,14 +482,16 @@ export function mountApp(model) {
     heading.focus({ preventScroll: true });
   });
 
+  function showIntro(step = 0) {
+    spaces.show('intro');
+    onboardingController.show(step);
+    $('onboarding-next').focus({ preventScroll: true });
+  }
+
   spaces = mountSpaces({
     model, casePanel: elements.call, openCase: openCatalogCase, closeCase: closeConversation,
     onStartQuiz: () => startQuiz('profile'),
-    onResumeIntro() {
-      spaces.show('intro');
-      onboardingController.show(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0);
-      $('onboarding-next').focus({ preventScroll: true });
-    },
+    onResumeIntro: () => showIntro(onboardingProgress?.status === 'skipped' ? onboardingProgress.step : 0),
   });
   document.fonts.addEventListener('loadingdone', layoutConversation);
   quiz = mountProfileQuiz({
@@ -504,7 +506,7 @@ export function mountApp(model) {
         savePortrait(portrait);
         spaces.setPortrait(portrait);
       }
-      const sourceArtwork = panel?.querySelector('.quiz-chart > svg');
+      const sourceArtwork = panel?.querySelector('.quiz-chart > .portrait-model');
       onboardingController.reset();
       spaces.show(quizReturn, { focus: false, sourceArtwork });
     },
@@ -551,4 +553,10 @@ export function mountApp(model) {
   publishState();
   if (standReplay) void playStandReplay(standReplay, spaces);
   document.fonts.ready.then(layoutConversation);
+
+  return destination => {
+    if (destination === 'quiz') return startQuiz('profile');
+    if (destination === 'intro') return showIntro();
+    spaces.show(destination);
+  };
 }

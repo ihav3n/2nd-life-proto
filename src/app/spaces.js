@@ -1,7 +1,8 @@
+import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
-import { makeProfileChart } from '../features/profile/profile-chart.js';
+import { makeProfileChart, renderProfileMetrics } from '../features/profile/profile-chart.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
@@ -145,8 +146,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       byId('profile-last-title').textContent = lastCase?.title ?? '';
       if (focus) focusProfile();
     }
+    if (destination === 'signup' && focus) byId('signup-title').focus({ preventScroll: true });
     if (destination === 'profile-edit') {
-      profileNameInput.value = profileName.textContent;
+      profileNameInput.value = getIdentity().name ?? '';
       profileForm.elements.pronouns.value = profilePronouns.textContent;
       if (focus) byId('profile-editor-title').focus({ preventScroll: true });
     }
@@ -166,6 +168,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (name === 'chooser') return chooser.scrollFraction() > .99 ? practiceAnchor : shell.querySelector('.mode-art');
     if (name === 'reflection') return reflectionDepth === 1 ? reflectionInterior : reflectionAnchor;
     if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
+    if (name === 'signup') return byId('signup-art');
     if (name === 'case') return caseAnchor;
     if (name === 'review') return byId('review-art');
     return null;
@@ -299,7 +302,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const leavingPortrait = previous === 'profile' ? morphAmount : 0;
 
     const sourceArtwork = options.sourceArtwork ||
-      (previous === 'profile' && !portraitPreview && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('svg') : null);
+      (previous === 'profile' && !portraitPreview && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
     const origin = stage.capture(sourceArtwork);
     arrival.forEach((animation) => animation.cancel());
     arrival = [];
@@ -321,6 +324,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     } else {
       const modeId = destination === 'chooser' ? selectedMode : destination;
       if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
+      else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
       else if (destination === 'profile') artwork.setMode(profileHeatMode);
       else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
       if (returningToPractice) {
@@ -341,12 +345,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         stage.show(anchor, {
           from: origin,
           sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
+          destinationArt: destination === 'profile' ? anchor : null,
           immersion: destination === 'reflection',
           animate: !arrivedWithSwipe && Boolean(previous || sourceArtwork),
         });
       }
-      if (destination === 'profile') shell.setAttribute('data-live-portrait', '');
-      else shell.removeAttribute('data-live-portrait');
+      shell.removeAttribute('data-live-portrait');
       morph(destination === 'profile' ? 1 : 0, !arrivedWithSwipe && Boolean(previous));
     }
     if (anchor && previous && !arrivedWithSwipe && !['profile', 'chooser', 'reflection'].includes(destination)) {
@@ -367,6 +371,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
   shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
+  const signupLayout = new ResizeObserver(() => {
+    if (scene.current === 'signup') stage.sync(true);
+  });
+  signupLayout.observe(byId('signup-art'));
+  signupLayout.observe(shell.querySelector('.signup-copy'));
   profile.addEventListener('scroll', () => { if (scene.current === 'profile') stage.sync(); }, { passive: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
   byId('profile-retake').addEventListener('click', onStartQuiz);
@@ -382,7 +391,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileNameInput.reportValidity();
       return;
     }
-    profileName.textContent = profileNameInput.value.trim();
+    saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim() });
     profilePronouns.textContent = profileForm.elements.pronouns.value;
     profilePronouns.hidden = !profilePronouns.textContent;
     show('profile');
@@ -420,7 +429,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (distance === 0) {
         if (sectionPreview && scene.current !== 'profile') paintModeArtwork(artwork.setMode, position);
         sectionPreview = false;
-        if (portraitPreview) morph(1);
+        if (portraitPreview) {
+          morph(1);
+          stage.show(null, { animate: false });
+        }
         clearPortraitPreview();
         return;
       }
@@ -481,13 +493,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileEmpty.hidden = Boolean(portrait);
       if (!portrait) return;
       profileChart.replaceChildren(makeProfileChart(portrait.metrics));
-      for (const value of profile.querySelectorAll('[data-metric]')) {
-        const score = portrait.metrics[value.dataset.metric];
-        const unit = document.createElement('span');
-        unit.className = 'profile-score-unit';
-        unit.textContent = '%';
-        value.replaceChildren(String(score), unit);
-      }
+      renderProfileMetrics(byId('profile-metrics'), portrait.metrics);
       profilePronouns.textContent = portrait.pronouns ?? '';
       profilePronouns.hidden = !profilePronouns.textContent;
     },

@@ -43,8 +43,7 @@
   text-align: center;
   user-select: none;
 }
-.quiz-chart { position: relative; inline-size: min(75%, 220px, 31dvh); }
-.quiz-chart svg { display: block; width: 100%; overflow: visible; }
+.quiz-chart { position: relative; inline-size: min(100%, 292px, 34dvh); }
 .quiz-offer-card h1, .quiz-result h1, .quiz-prompt h1 {
   color: #fff;
   font: 400 clamp(26px, 7.7vw, 34px)/1.08 var(--heading-font);
@@ -52,6 +51,11 @@
   text-wrap: balance;
 }
 .quiz-offer-card p { max-width: 32ch; }
+.profile-empty .quiz-offer-card { width: 100%; padding-inline: 0; }
+@media (max-height: 680px) {
+  .quiz-offer-card { padding: 8px 0; gap: 16px; }
+  .profile-empty .quiz-chart { inline-size: min(100%, 31dvh); }
+}
 
 .quiz-header {
   z-index: 1;
@@ -150,41 +154,20 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(18px, 3.5dvh, 30px);
-  padding-top: max(16px, calc((100dvh - 625px) * .22));
-  padding-bottom: 6px;
+  gap: clamp(16px, 2.5dvh, 24px);
+  padding-block: 8px 16px;
 }
 .quiz-result header { text-align: center; }
 .quiz-result header p { max-width: 34ch; margin-inline: auto; text-wrap: balance; }
 .quiz-result-portrait {
+  flex: none;
   width: 100%;
   display: grid;
   justify-items: center;
-  gap: clamp(18px, 4dvh, 30px);
+  gap: clamp(16px, 3dvh, 28px);
   margin-block: auto;
 }
 .quiz-result .quiz-chart { inline-size: min(76%, 248px, 34dvh); }
-.quiz-result-metrics {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 18px;
-  row-gap: 11px;
-  margin: 0;
-}
-.quiz-result-metrics > div { display: flex; gap: 4px; justify-content: space-between; align-items: baseline; }
-.quiz-result-metrics dt { font: 400 13px/1.25 var(--font); color: #c3c3c6; }
-.quiz-result-metrics dd { margin: 0; font: 400 11px/1.4 var(--speaker-font); color: #eee; text-transform: uppercase; }
-.quiz-result-metrics dd::before {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--metric);
-  vertical-align: .14em;
-  content: '';
-}
 
 @media (max-height: 660px) {
   .quiz-question-body { gap: 16px; padding-top: 12px; }

@@ -1,5 +1,5 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
-import { makeProfileChart, profileMetricColor, revealProfileChart } from './profile-chart.js';
+import { makeProfileChart, renderProfileMetrics, revealProfileChart } from './profile-chart.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
 import { revealSpaceElements } from '../../app/mode-flight.js';
 
@@ -115,17 +115,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     byId('quiz-result-summary').textContent = resultSummaries[value.attachmentType];
     const chart = makeProfileChart(value.metrics);
     byId('quiz-result-chart').replaceChildren(chart);
-    const metrics = [...byId('profile-metrics').children].map((row) => {
-      const item = row.cloneNode(true);
-      const score = item.querySelector('dd');
-      const percent = value.metrics[score.dataset.metric];
-      score.textContent = `${percent}%`;
-      item.style.setProperty('--metric', profileMetricColor(percent));
-      score.removeAttribute('data-metric');
-      return item;
-    });
-    byId('quiz-result-metrics').replaceChildren(...metrics);
-    result.querySelector('.quiz-result-body').scrollTop = 0;
+    renderProfileMetrics(byId('quiz-result-metrics'), value.metrics);
     return chart;
   }
 
@@ -133,6 +123,8 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     setBusy(true);
     const chart = drawResult(portrait);
     const resultTitle = byId('quiz-result-title');
+    result.hidden = false;
+    result.querySelector('.quiz-result-body').scrollTop = 0;
     if (reducedMotion.matches || !result.animate) {
       showPanel('result');
       setBusy(false);
@@ -141,7 +133,6 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     }
 
     // Put the result in place immediately. Keep the previous question only for the crossfade.
-    result.hidden = false;
     screen.dataset.panel = 'result';
     const footer = result.querySelector('.intro-footer');
     footer.inert = true;
