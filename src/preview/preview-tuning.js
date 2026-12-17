@@ -24,11 +24,11 @@ export const standLightControls = lightingControls.filter(field => field.id !== 
 
 export const motionControls = [
   { key: 'modes', label: 'Смена режима', default: 490 },
-  { key: 'cases', label: 'Листание кейсов', default: 390 },
+  { key: 'cases', label: 'Листание кейсов', default: 500 },
   { key: 'dive', label: 'Погружение', default: 960 },
   { key: 'retreat', label: 'Возврат из капли', default: 640 },
   { key: 'send', label: 'Полёт реплики', default: 560 },
-  { key: 'intro', label: 'Листание онбординга', default: 440 },
+  { key: 'intro', label: 'Листание онбординга', default: 510 },
   { key: 'fade', label: 'Затухание', default: 190 },
 ].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
 

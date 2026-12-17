@@ -23,6 +23,7 @@ test('dragging from Start moves only visible cases and leaves the action usable'
   await page.mouse.move(90, y, { steps: 6 });
   expect(await distant.getAttribute('style')).toBe(before);
   expect(await blur()).toBe('none');
+  await expect(active.locator('.case-motif')).toHaveCSS('will-change', /opacity/);
   await page.mouse.up();
   await expect(active.locator('h2')).toHaveText('«Я ухожу»');
   expect(await blur()).toBe(restingBlur);
@@ -34,4 +35,31 @@ test('dragging from Start moves only visible cases and leaves the action usable'
   await expect(active.locator('h2')).toHaveText('Личная переписка');
   await start.tap();
   await expect(page.locator('#call')).toBeVisible();
+});
+
+test('a second drag catches the moving case without snapping back', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?plain=1');
+  await page.locator('#onboarding-skip').tap();
+  await page.locator('#mode-open').tap();
+  const stage = page.locator('#case-carousel');
+  const first = stage.locator('.case-card').first();
+  await expect(stage).toHaveJSProperty('inert', false);
+  await stage.focus();
+  await page.keyboard.press('ArrowRight');
+  await first.evaluate(card => {
+    const turn = card.getAnimations().find(a => a.effect.getKeyframes()[0].transform);
+    turn.pause();
+    turn.currentTime = turn.effect.getTiming().duration * .45;
+  });
+  const left = async () => (await first.boundingBox()).x;
+  const before = await left();
+  expect(before).toBeLessThan(-60);
+  await page.mouse.move(100, 400);
+  await page.mouse.down();
+  expect(Math.abs(await left() - before)).toBeLessThan(2);
+  await page.mouse.move(245, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect(stage).not.toHaveAttribute('data-swiping', '');
+  await expect(first).toHaveAttribute('aria-hidden', 'false');
 });

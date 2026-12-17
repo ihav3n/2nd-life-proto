@@ -31,6 +31,7 @@ export function createCardCarousel({
   getWidth,
   getDragDuration,
   glideDuration = 0,
+  animateGlide,
   wheel = false,
   lockAxis = false,
   multiStep = false,
@@ -47,6 +48,7 @@ export function createCardCarousel({
   let speed = 0;
   let raf = 0;
   let glideTarget = null;
+  let glide;
   let moving = false;
   let pointerId = null;
   let pointerSurface;
@@ -79,6 +81,14 @@ export function createCardCarousel({
   const paintCurrent = () => paint(index, phase);
 
   function stopMotion() {
+    if (glide) {
+      // A new gesture picks up exactly where the composited animation is.
+      const { animations, sample, duration } = glide;
+      sample(clamp((animations[0].currentTime ?? 0) / duration, 0, 1));
+      animations.forEach(animation => animation.cancel());
+      glide = null;
+      paintCurrent();
+    }
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     glideTarget = null;
@@ -107,11 +117,30 @@ export function createCardCarousel({
       return;
     }
 
-    const duration = travelDuration * Math.max(.35, Math.min(1, distance) ** .72 * (target === 0 ? .65 : 1));
+    const travel = Math.min(1, distance) ** (animateGlide ? .5 : .72);
+    const duration = travelDuration * Math.max(.35, travel * (target === 0 ? .65 : 1));
     const velocityFactor = delta * 1000 / duration;
-    const momentum = clamp(initialSpeed / velocityFactor, 0, 2.6);
+    const momentum = clamp(initialSpeed / velocityFactor, 0, animateGlide ? 2 : 2.6);
     const start = performance.now();
     glideTarget = targetIndex;
+
+    // Hermite interpolation keeps the finger's release velocity and lands at rest.
+    const position = t => from + delta * (t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
+    function sample(t) {
+      phase = position(t);
+      speed = velocityFactor * (1 - t) * (6 * t + momentum * (1 - 3 * t));
+    }
+    const animations = animateGlide?.(index, position, duration);
+    if (animations?.length) {
+      glide = { animations, sample, duration };
+      animations[0].onfinish = () => {
+        if (glide?.animations !== animations) return;
+        glide = null;
+        animations.forEach(animation => animation.cancel());
+        finishAt(targetIndex);
+      };
+      return;
+    }
 
     const frame = (now) => {
       const t = clamp((now - start) / duration, 0, 1);
@@ -119,10 +148,7 @@ export function createCardCarousel({
         finishAt(targetIndex);
         return;
       }
-      const rest = 1 - t;
-      // Hermite interpolation keeps the finger's release velocity and lands at rest.
-      phase = from + delta * (t * t * (3 - 2 * t) + momentum * t * rest * rest);
-      speed = velocityFactor * rest * (6 * t + momentum * (1 - 3 * t));
+      sample(t);
       paintCurrent();
       raf = requestAnimationFrame(frame);
     };
@@ -219,6 +245,7 @@ export function createCardCarousel({
   function beginPointer(event) {
     if (pointerId !== null || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (count() < 2 || canStartPointer?.(event) === false) return;
+    stopMotion();
     pointerId = event.pointerId;
     pointerSurface = event.currentTarget;
     pointerStartX = pointerLastX = event.clientX;
@@ -231,7 +258,6 @@ export function createCardCarousel({
     pointerTapIndex = getTappedIndex?.(event);
     pointerTapTarget = event.target;
     nativeTap = Boolean(nativeTapSelector && event.target.closest(nativeTapSelector));
-    stopMotion();
     onInput?.();
     setMoving(true);
     if (!nativeTap) capturePointer(event.pointerId);
@@ -345,6 +371,12 @@ export function createCardCarousel({
       const direction = distance >= commitDistance ? Math.sign(releasePosition) : 0;
       const target = direction && multiStep ? Math.round(releasePosition) || direction : direction;
       animateTo(target, clampedVelocity, false, duration);
+      return;
+    }
+    // Catching a turning card and pulling it back to centre should not fling
+    // the loop straight past the original card to its other neighbour.
+    if (isLooping() && Math.abs(pointerStartPhase) > .12 && Math.abs(releasePosition) < .12) {
+      animateTo(0, 0, false, duration);
       return;
     }
     const projected = reducedMotion.matches ? releasePosition : phase + clampedVelocity * 0.16;

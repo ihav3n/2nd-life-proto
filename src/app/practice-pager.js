@@ -26,8 +26,8 @@ export function mountPracticePager(screen, scroll, distance, paint) {
       move(target * distance());
       return;
     }
-    const duration = 155 + 215 * Math.sqrt(Math.abs(delta) / distance());
-    const momentum = Math.min(2.8, Math.max(0, velocity * duration / delta));
+    const duration = 190 + 430 * Math.sqrt(Math.abs(delta) / distance());
+    const momentum = Math.min(1.9, Math.max(0, velocity * duration / delta));
     const start = performance.now();
     function tick(now) {
       if (screen.hidden) return;

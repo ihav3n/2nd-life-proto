@@ -20,8 +20,18 @@ test('a short drag commits the practice shelf, a reversal cancels and a new drag
   await expect(scroll).toHaveJSProperty('scrollTop', 0);
   await start();
   await move(335);
+  await scroll.evaluate(node => {
+    const start = performance.now();
+    function measure() {
+      if (node.scrollTop < node.clientHeight - 1) return;
+      node.dataset.travelMs = performance.now() - start;
+      node.removeEventListener('scroll', measure);
+    }
+    node.addEventListener('scroll', measure);
+  });
   await page.mouse.up();
   await expect(scroll).toHaveJSProperty('scrollTop', 844);
+  await expect.poll(async () => Number(await scroll.getAttribute('data-travel-ms'))).toBeGreaterThan(480);
   await expect(page.locator('#case-carousel')).toHaveJSProperty('inert', false);
   await start();
   await move(475);

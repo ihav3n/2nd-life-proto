@@ -44,6 +44,7 @@ export function mountHome({ onStartCase }) {
   let stageWidth = 0;
   let spacing = 0;
   let cardWidth = 0;
+  let visibleRange = 0;
   let categoryMotion;
   let introLimited = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,40 +77,70 @@ export function mountHome({ onStartCase }) {
     stageWidth = stage.clientWidth;
     cardWidth = cards[0]?.card.offsetWidth ?? 0;
     spacing = cardWidth + 8;
+    visibleRange = ((stageWidth + cardWidth) / 2 + 1) / spacing;
     carousel.repaint();
+  }
+
+  // The same poses drive direct manipulation and the browser's release animation.
+  function pose(offset) {
+    const distance = Math.abs(offset);
+    const near = Math.min(distance, 1);
+    const side = Math.sign(offset);
+    const travel = reducedMotion.matches ? 0 : 4 * near * (1 - near);
+    const depth = travel * 58;
+    const x = offset * spacing + side * (spacing * (depth / 920) - cardWidth * .034 * travel);
+    return {
+      card: {
+        transform: `translate3d(${x}px, ${travel * 8}px, ${-depth}px) rotateY(${-side * travel * 21}deg)`,
+        opacity: Math.max(0, 1 - near * .36 - (distance - near) * .9),
+      },
+      face: { opacity: Math.max(0, 1 - distance ** 1.35 * 1.04) },
+    };
   }
 
   function paint(index, phase) {
     stage.toggleAttribute('data-swiping', stageWidth > 0 && phase !== 0);
     if (!stageWidth) return;
-    const reduced = reducedMotion.matches;
-    // Beyond one step cards are flat. Allow a pixel for rounded layout widths.
-    const limit = (stageWidth + cardWidth) / 2 + 1;
     cards.forEach(({ card, motif, content }, item) => {
       const offset = wrapCarouselOffset(item - index - phase, cards.length);
-      const distance = Math.abs(offset);
-      if (distance * spacing > limit) {
+      const visible = Math.abs(offset) <= visibleRange;
+      card.toggleAttribute('data-in-range', visible);
+      if (!visible) {
         if (card.style.opacity) card.style.opacity = '';
         return;
       }
-      const near = Math.min(distance, 1);
-      const side = Math.sign(offset);
-      const travel = reduced ? 0 : 4 * near * (1 - near);
-      const depth = travel * 58;
-      // Receding cards narrow in perspective. Keep the side peeks aligned at rest.
-      const x = offset * spacing + side * (spacing * (depth / 920) - cardWidth * .034 * travel);
-      // Keep animated values local instead of inheriting them through the SVG.
-      card.style.transform = `translate3d(calc(-50% + ${x}px), ${travel * 8}px, ${-depth}px) rotateY(${-side * travel * 21}deg)`;
-      card.style.opacity = String(Math.max(0, 1 - near * .36 - (distance - near) * .9));
-      motif.style.transform = `translateX(${side * near * -13}px)`;
-      const opacity = String(Math.max(0, 1 - distance ** 1.35 * 1.04));
-      motif.style.opacity = opacity;
-      content.style.opacity = opacity;
+      const frame = pose(offset);
+      card.style.transform = frame.card.transform;
+      card.style.opacity = frame.card.opacity;
+      motif.style.opacity = content.style.opacity = frame.face.opacity;
     });
   }
 
+  function animateGlide(index, position, duration) {
+    if (!stageWidth || !stage.animate) return;
+    stage.toggleAttribute('data-swiping', true);
+    const frames = Array.from({ length: 25 }, (_, i) => position(i / 24));
+    const center = (frames[0] + frames.at(-1)) / 2;
+    const radius = Math.abs(frames[0] - center);
+    const options = { duration, fill: 'both' };
+    const animations = [];
+    cards.forEach(({ card, motif, content }, item) => {
+      // Unwrap once so the looping neighbour never crosses the viewport.
+      const offset = wrapCarouselOffset(item - index - center, cards.length);
+      if (Math.abs(offset) - radius > visibleRange) return;
+      card.toggleAttribute('data-in-range', true);
+      const poses = frames.map(phase => pose(offset + center - phase));
+      animations.push(card.animate(poses.map(frame => frame.card), options));
+      if (poses.some(frame => frame.face.opacity > 0)) {
+        const opacity = poses.map(frame => frame.face);
+        animations.push(motif.animate(opacity, options), content.animate(opacity, options));
+      }
+    });
+    return animations;
+  }
+
   const carousel = createCardCarousel({
-    stage, paint,
+    stage, paint, animateGlide,
     nativeTapSelector: '.case-start',
     getWidth: () => stageWidth,
     getCount: () => category.cases.length,
