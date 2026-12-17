@@ -153,7 +153,6 @@
   inset-block-end: calc(var(--space-tab-bottom) + 52px);
   padding-bottom: 8px;
   display: grid;
-  /* Only a visible last practice needs a row and gap below the action. */
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -235,20 +234,6 @@
   scrollbar-width: thin;
 }
 .profile-empty .primary-button { flex: none; }
-.profile-last {
-  position: relative;
-  flex: none;
-  display: grid;
-  gap: 5px;
-  padding: 16px 25px 4px;
-  border: 0;
-  background: transparent;
-  color: #fff;
-  text-align: center;
-}
-.profile-last-caption { color: #a0a0a5; font: 400 11px/16px var(--speaker-font); text-transform: uppercase; }
-.profile-last strong { font: 400 12px/1.45 var(--speaker-font); text-transform: uppercase; }
-.profile-last svg { position: absolute; inset-inline-end: 0; inset-block-end: 6px; }
 
 .space-conversation-header {
   position: absolute;

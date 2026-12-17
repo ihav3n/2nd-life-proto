@@ -28,7 +28,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
   let profilePronouns = '';
-  const profileLast = byId('profile-last');
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
   const profileEmptyTitle = byId('profile-empty-title');
@@ -51,7 +50,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const signupAnchor = byId('signup-art');
   const panels = [profile, practiceScreen, reflectionScreen];
   let selectedMode = 'practice';
-  let lastCaseId;
   let travel;
   let morphAmount = 0;
   let morphFrame = 0;
@@ -104,7 +102,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     });
   }
 
-  function render(destination, { focus = true, item, caseId, background, catalog, fromTab }) {
+  function render(destination, { focus = true, item, background, catalog, fromTab }) {
     const from = scene.current;
     if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
     if (from === 'chooser') practice.hide();
@@ -123,7 +121,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       select('practice');
       chooser.show(focus, fromTab);
       sectionWheel.reset(modeIndex('practice'));
-      practice.show(false, caseId);
+      practice.show(false);
       if (catalog) chooser.toShelf(true);
       return;
     }
@@ -277,9 +275,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const previous = scene.current;
     if (destination === 'practice') {
       destination = 'chooser';
-      options = { ...options, reset: true, catalog: Boolean(options.catalog || options.caseId) };
+      options = { ...options, reset: true };
     }
-    if (previous === destination && !options.caseId && !options.item && !options.reset) return;
+    if (previous === destination && !options.item && !options.reset) return;
     const fromTab = options.fromTab && Boolean(travel);
     const landing = destination === 'chooser' && (previous === 'intro' || previous === 'quiz') && !reducedMotion.matches;
     const sourceArtwork = options.sourceArtwork ||
@@ -391,7 +389,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     profilePronouns = profileForm.elements.pronouns.value;
     show('profile');
   });
-  profileLast.addEventListener('click', () => { if (lastCaseId) show('practice', { caseId: lastCaseId }); });
 
   function activateTab(space) {
     if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
@@ -526,11 +523,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileChart.replaceChildren(makeProfileChart(portrait.metrics));
       renderProfileMetrics(byId('profile-metrics'), portrait.metrics);
       profilePronouns = portrait.pronouns ?? '';
-    },
-    recordCase(item) {
-      lastCaseId = item.id;
-      profileLast.hidden = false;
-      byId('profile-last-title').textContent = item.title.replace('\n', ' ');
     },
     clearBackdrop: scene.clearBackdrop,
   };

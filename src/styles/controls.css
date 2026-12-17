@@ -54,12 +54,12 @@
     scale: .985;
   }
   .space-shell :is(.icon-button, .profile-login):enabled:active { scale: .95; }
-  .space-shell :is(.text-button, .home-category, .profile-last, .settings-row, .signup-consent > button,
+  .space-shell :is(.text-button, .home-category, .settings-row, .signup-consent > button,
     .preview-keyboard button, .profile-editor-form fieldset label),
   .space-tabs button span, .mode-material canvas {
     transition: scale 150ms var(--dialogue-ease), color 140ms ease;
   }
-  .space-shell :is(.text-button, .home-category, .profile-last, .settings-row,
+  .space-shell :is(.text-button, .home-category, .settings-row,
     .signup-consent > button, .preview-keyboard button):enabled:active,
   .profile-editor-form fieldset label:active,
   .space-tabs:not(.is-turning) button:active span,
@@ -76,7 +76,6 @@
   .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
   .settings-row:enabled:hover { background-color: rgb(255 255 255 / 4%); }
   .space-tabs:not(.is-turning) button:enabled:hover span { opacity: 1; }
-  .profile-last:enabled:hover strong { text-decoration: underline; text-underline-offset: 3px; }
   .onboarding-track:not(.is-dragging) .onboarding-card:not(.is-current):hover {
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
   }
@@ -84,7 +83,7 @@
 @media (hover: none), (pointer: coarse) {
   .signup-consent > button:hover:not(:active) { color: inherit; }
 }
-.space-shell :is(.text-button, .home-category, .profile-last, .signup-consent > button):enabled:active,
+.space-shell :is(.text-button, .home-category, .signup-consent > button):enabled:active,
 .space-tabs button:enabled:active span { opacity: .72; }
 
 /* Фокус следует за текущей карточкой, не меняя геометрию карусели. */

@@ -23,19 +23,6 @@ export function Profile({ navigate }) {
           Начать тест
         </button>
       </section>
-      <button className="profile-last" id="profile-last" type="button" hidden>
-        <span className="profile-last-caption">Последняя практика</span>
-        <strong id="profile-last-title"></strong>
-        <svg width="23" height="20" viewBox="0 0 23 20" fill="none" aria-hidden="true">
-          <path
-            d="M2 10h17m-6-6 6 6-6 6"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
     </section>
   );
 }
