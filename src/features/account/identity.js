@@ -2,14 +2,14 @@ import { getProgressItem, setProgressItem } from '../../preview/preview-environm
 
 // The local prototype never forwards sign-in details or stores a verification code.
 const key = 'emsi-demo-account';
-export const demoCode = '123456';
+export const codeLength = 6;
 
 export function validateAnswer(step, input) {
   const text = input.trim();
   if (step === 'email' && (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(text) || text.length > 254)) {
     return 'Проверь адрес почты';
   }
-  if (step === 'code' && text !== demoCode) return 'Код не совпадает. Попробуй ещё раз';
+  if (step === 'code' && (text.length !== codeLength || /\D/.test(text))) return 'Введи все 6 цифр';
   if (step === 'name' && (!text || text.length > 48)) return 'Введи имя до 48 символов';
   if (step === 'age' && (!/^[1-9]\d{0,2}$/.test(text) || Number(text) > 120)) return 'Укажи возраст от 1 до 120 лет';
   return '';

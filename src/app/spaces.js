@@ -1,3 +1,4 @@
+import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
@@ -25,8 +26,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const scene = createScene(shell);
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
-  const profileName = byId('profile-title');
-  const profilePronouns = byId('profile-pronouns');
+  let profilePronouns = '';
   const profileLast = byId('profile-last');
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
@@ -57,9 +57,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   let reflectionDepth = 0;
   let reflectionFrame = 0;
   let arrival = [];
+  let stopSignupWave;
 
   function focusProfile() {
-    (profileEmpty.hidden ? profileName : profileEmptyTitle).focus({ preventScroll: true });
+    (profileEmpty.hidden ? profile : profileEmptyTitle).focus({ preventScroll: true });
   }
 
   function revealView(destination, options = {}) {
@@ -132,7 +133,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (destination === 'signup' && focus) byId('signup-title').focus({ preventScroll: true });
     if (destination === 'profile-edit') {
       profileNameInput.value = getIdentity().name ?? '';
-      profileForm.elements.pronouns.value = profilePronouns.textContent;
+      profileForm.elements.pronouns.value = profilePronouns;
       if (focus) byId('profile-editor-title').focus({ preventScroll: true });
     }
     if (destination === 'reflection') reflection.show(focus);
@@ -251,6 +252,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const fromTab = options.fromTab && Boolean(travel);
     const sourceArtwork = options.sourceArtwork ||
       (!fromTab && previous === 'profile' && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
+    stopSignupWave?.();
+    stopSignupWave = undefined;
     const origin = stage.capture(sourceArtwork);
     arrival.forEach(animation => animation.cancel());
     arrival = [];
@@ -304,14 +307,24 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   // Keep the shared canvas out of the form while the keyboard is resizing.
   new MutationObserver(() => {
     if (scene.current !== 'signup') return;
-    const done = signup.dataset.step === 'done';
-    if (done) artwork.setMode(signupSuccess);
-    else artwork.setMode(modes[modeIndex('reflection')]);
     const anchor = artworkAnchor('signup');
+    if (signup.dataset.step === 'done') {
+      // Place the orb at its final centre before the first visible frame.
+      // Never interpolate from the previous keyboard-height rectangle.
+      stage.show(anchor, { animate: false });
+      artwork.setMode(signupSuccess);
+      if (reducedMotion.matches) return;
+      arrival = revealSpaceElements([
+        artwork.material, signup.querySelector('.signup-copy'), signup.querySelector('.primary-button'),
+      ], { delay: 160, duration: 740, stagger: 240, distance: 0 });
+      stopSignupWave = playSignupWave(layer, anchor);
+      return;
+    }
+    artwork.setMode(modes[modeIndex('reflection')]);
     if (anchor || stage.isOrbVisible()) stage.show(anchor, { duration: motionTime('modes', 520) });
   }).observe(signup, { attributeFilter: ['data-step'] });
   new ResizeObserver(() => {
-    if (scene.current === 'signup' && artworkAnchor('signup')) stage.sync(true);
+    if (scene.current === 'signup' && artworkAnchor('signup')) stage.sync(signup.dataset.step !== 'done');
   }).observe(signupAnchor);
   profile.addEventListener('scroll', () => { if (scene.current === 'profile') stage.sync(); }, { passive: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
@@ -330,8 +343,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim() });
-    profilePronouns.textContent = profileForm.elements.pronouns.value;
-    profilePronouns.hidden = !profilePronouns.textContent;
+    profilePronouns = profileForm.elements.pronouns.value;
     show('profile');
   });
   profileLast.addEventListener('click', () => { if (lastCaseId) show('practice', { caseId: lastCaseId }); });
@@ -466,8 +478,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (!portrait) return;
       profileChart.replaceChildren(makeProfileChart(portrait.metrics));
       renderProfileMetrics(byId('profile-metrics'), portrait.metrics);
-      profilePronouns.textContent = portrait.pronouns ?? '';
-      profilePronouns.hidden = !profilePronouns.textContent;
+      profilePronouns = portrait.pronouns ?? '';
     },
     recordCase(item) {
       lastCaseId = item.id;

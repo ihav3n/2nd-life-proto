@@ -13,14 +13,10 @@ export function AccountHeader({ navigate }) {
 
   return (
     <>
-      <header className="profile-heading" data-anonymous={!account.name || undefined}>
+      <header className="profile-heading">
         <button className="icon-button" id="profile-edit-button" type="button" aria-label="Редактировать профиль">
           <NavIcon name="edit" size={19} />
         </button>
-        <div>
-          <h1 id="profile-title" title={account.name} tabIndex="-1">{account.name || 'Профиль'}</h1>
-          <p id="profile-pronouns" hidden></p>
-        </div>
         {account.provider ? (
           <button className="icon-button" type="button" aria-label="Настройки" aria-haspopup="dialog"
             onClick={event => {
@@ -57,7 +53,7 @@ export function AccountHeader({ navigate }) {
           <button type="button" className="text-button settings-signout" onClick={() => {
             settings.current.close();
             saveIdentity({});
-            document.getElementById('profile-title').focus({ preventScroll: true });
+            document.getElementById('profile-screen').focus({ preventScroll: true });
           }}>Выйти из аккаунта</button>
         </div>
       </dialog>

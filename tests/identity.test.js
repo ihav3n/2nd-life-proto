@@ -15,6 +15,7 @@ test('signup validates the email, code, age and name', () => {
   for (const input of ['a@', 'abc', '@mail.com', 'a@b..c', 'a @mail.org']) assert.ok(validateAnswer('email', input));
   for (const input of ['0', '1.5', '-1', '121', '']) assert.ok(validateAnswer('age', input));
   for (const input of ['1', '120']) assert.equal(validateAnswer('age', input), '');
-  assert.ok(validateAnswer('code', '12345'));
+  for (const input of ['123456', '000000', '018572']) assert.equal(validateAnswer('code', input), '');
+  for (const input of ['', '12345', '1234567', '12345a', '12 345']) assert.ok(validateAnswer('code', input));
   assert.ok(validateAnswer('name', 'я'.repeat(49)));
 });

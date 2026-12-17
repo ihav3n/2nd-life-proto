@@ -9,6 +9,7 @@ export function Profile({ navigate }) {
       id="profile-screen"
       data-scene-panel="profile"
       aria-label="Профиль"
+      tabIndex="-1"
       hidden
     >
       <AccountHeader navigate={navigate} />

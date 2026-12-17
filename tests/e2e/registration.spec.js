@@ -23,13 +23,13 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   await next(page, 'invalid');
   await expect(page.getByRole('alert')).toHaveText('Проверь адрес почты');
   await next(page, 'anna@example.org');
-  await next(page, '010101');
-  await expect(page.getByRole('alert')).toContainText('Код не совпадает');
+  await next(page, '01010');
+  await expect(page.getByRole('alert')).toContainText('Введи все 6 цифр');
   await page.getByRole('button', { name: 'Назад', exact: true }).click();
   await expect(page.locator('#signup input')).toHaveValue('anna@example.org');
   await next(page, 'anya@example.org');
   await expect(page.locator('#signup input')).toHaveValue('');
-  await next(page, '123 456');
+  await next(page, '095 820');
   await next(page, '  Анна  ');
   await next(page, '0');
   await expect(page.getByRole('alert')).toContainText('возраст');
@@ -39,10 +39,11 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   await expect(page.locator('#mode-selection')).toBeVisible();
   await page.reload();
   await profile.click();
-  await expect(page.locator('#profile-title')).toHaveText('Анна');
+  await expect(page.locator('.profile-heading')).not.toContainText('Анна');
   const settings = page.getByRole('button', { name: 'Настройки' });
   await settings.click();
   const sheet = page.getByRole('dialog', { name: 'Настройки' });
+  await expect(sheet).toContainText('Анна');
   await expect(sheet).toContainText('anya@example.org');
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
@@ -54,7 +55,7 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   await expect(sheet).toContainText('Аня');
   await sheet.getByText('Выйти из аккаунта').click();
   await expect(login).toBeVisible();
-  await expect(page.locator('#profile-title')).toHaveText('Профиль');
+  await expect(page.locator('.profile-heading')).not.toContainText('Профиль');
 });
 
 for (const provider of ['Apple', 'Google']) {
@@ -72,8 +73,9 @@ for (const provider of ['Apple', 'Google']) {
     await next(phone, 'Кирилл');
     await next(phone, '25');
     await phone.getByRole('button', { name: 'В профиль' }).click();
-    await expect(phone.locator('#profile-title')).toHaveText('Кирилл');
+    await expect(phone.locator('.profile-heading')).not.toContainText('Кирилл');
     await phone.getByRole('button', { name: 'Настройки' }).click();
+    await expect(phone.getByRole('dialog')).toContainText('Кирилл');
     await expect(phone.getByRole('dialog')).toContainText(provider.toLowerCase() + '@example.com');
     await page.goto('/?plain=1');
     await page.locator('#onboarding-skip').click();
@@ -91,7 +93,8 @@ test('a compact keyboard viewport keeps the code, error and action in reach', as
   await page.getByText('Продолжить с почтой').click();
   await page.setViewportSize({ width: 320, height: 337 });
   await next(page, 'a'.repeat(60) + '@example.org');
-  await next(page, '111111');
+  await next(page, '11111');
+  await expect(page.getByRole('alert')).toHaveText('Введи все 6 цифр');
   const submit = page.locator('#signup .primary-button');
   await expect(submit).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#signup input')).toBeInViewport({ ratio: 1 });
@@ -120,9 +123,15 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/\d/);
   await expect(signup.locator('#signup-form input[autocomplete="one-time-code"]')).toHaveCount(1);
-  await expect(signup.locator('[data-code-slot]')).toHaveCount(6);
-  await field.pressSequentially('123456');
-  await expect(field).toHaveValue('123456');
+  await expect(signup.locator('#signup-address')).toHaveText('anya@example.org');
+  await expect(signup).not.toContainText(/тестовый код|деморежим/i);
+  const slots = signup.locator('[data-code-slot]');
+  await expect(slots).toHaveCount(6);
+  await expect(slots.first()).toHaveCSS('border-radius', '50%');
+  await field.pressSequentially('000');
+  await expect(slots.nth(3)).toHaveAttribute('data-active', 'true');
+  await field.pressSequentially('000');
+  await expect(field).toHaveValue('000000');
   await expect(submit).toBeInViewport({ ratio: 1 });
   await submit.click();
 
@@ -151,6 +160,8 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
   const signup = page.locator('#signup');
   await page.evaluate(() => document.fonts.ready);
   const consent = signup.locator('.signup-consent');
+  const consentBox = await consent.boundingBox();
+  expect(844 - consentBox.y - consentBox.height).toBeCloseTo(12, 0);
   expect(await consent.evaluate(node => Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight)))).toBe(2);
   await expect(signup.getByText(/без подключения аккаунтов/)).toHaveCount(0);
   const art = signup.locator('#signup-art');
@@ -168,12 +179,20 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
     visualViewport.dispatchEvent(new Event('resize'));
   }, height);
   await setHeight(384);
-  for (const [mode, value] of [['email', 'a@example.org'], ['numeric', '123456'], ['text', 'Катя'], ['numeric', '25']]) {
+  for (const [mode, value] of [['email', 'a@example.org'], ['numeric', '047951'], ['text', 'Катя'], ['numeric', '25']]) {
     await expect(page.locator('#scene-art .mode-material')).toBeHidden();
     await expect(field).toHaveAttribute('inputmode', mode);
     expect(await first.evaluate(node => document.activeElement === node)).toBe(true);
     const action = await signup.locator('.primary-button').boundingBox();
     expect(action.y + action.height).toBeLessThanOrEqual(384);
+    if (await field.getAttribute('autocomplete') === 'one-time-code') {
+      const slots = signup.locator('[data-code-slot]');
+      const firstSlot = await slots.first().boundingBox();
+      const lastSlot = await slots.last().boundingBox();
+      expect(firstSlot.width).toBeCloseTo(firstSlot.height, 0);
+      expect(firstSlot.x).toBeCloseTo(action.x, 0);
+      expect(lastSlot.x + lastSlot.width).toBeCloseTo(action.x + action.width, 0);
+    }
     if (mode === 'text') {
       await field.blur();
       await setHeight(844);
@@ -187,6 +206,48 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
   await expect(art).toHaveCSS('opacity', '1');
   await expect(signup).toHaveCSS('height', '844px');
   await setHeight(844);
+  expect(await art.boundingBox()).toEqual(bounds);
+});
+
+test('a single keyboard dismissal resize keeps the success artwork fixed while the form expands', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?plain=1');
+  await page.locator('#onboarding-skip').click();
+  await page.locator('[data-space="profile"]').click();
+  await page.locator('.profile-login').click();
+  const signup = page.locator('#signup');
+  const art = signup.locator('#signup-art');
+  const bounds = await art.boundingBox();
+  await signup.getByText('Продолжить с Apple').click();
+  await next(page, 'Катя');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 350 });
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 34 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(signup).toHaveCSS('height', '384px');
+  expect(await art.boundingBox()).toEqual(bounds);
+  await signup.locator('input').fill('25');
+  const transition = await signup.evaluate(async panel => {
+    panel.querySelector('form').requestSubmit();
+    await new Promise(requestAnimationFrame);
+    const resize = panel.getAnimations().find(animation => animation.transitionProperty === 'height');
+    if (!resize) return null;
+    resize.currentTime = resize.effect.getTiming().duration / 2;
+    return { height: panel.clientHeight, artTop: panel.querySelector('#signup-art').getBoundingClientRect().top };
+  });
+  expect(transition).not.toBeNull();
+  expect(transition.height).toBeGreaterThan(384);
+  expect(transition.height).toBeLessThan(844);
+  expect(transition.artTop).toBeCloseTo(bounds.y, 0);
+  const drop = page.locator('#scene-art .mode-material');
+  const pose = await drop.evaluate(el => el.style.transform);
+  await expect(drop).toHaveCSS('opacity', '1');
+  expect(await drop.evaluate(el => el.style.transform)).toBe(pose);
+  await expect(page.locator('#scene-art > canvas')).toHaveCount(0);
+  await expect(signup).toHaveAttribute('data-step', 'done');
+  await expect(signup).toHaveCSS('height', '844px');
   expect(await art.boundingBox()).toEqual(bounds);
 });
 

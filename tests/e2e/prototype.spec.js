@@ -16,7 +16,9 @@ test('the phone saves skipped onboarding and opens the profile', async ({ page }
   await page.locator('#profile-edit-button').click();
   await page.getByLabel('Имя', { exact: true }).fill('Лена');
   await page.getByRole('button', { name: 'Сохранить' }).click();
-  await expect(page.locator('#profile-title')).toHaveText('Лена');
+  await expect(page.locator('.profile-heading')).not.toContainText('Лена');
+  await page.locator('#profile-edit-button').click();
+  await expect(page.locator('#profile-name-input')).toHaveValue('Лена');
 });
 
 test('the preview follows the active palette without touching phone progress', async ({ page }) => {
@@ -116,7 +118,9 @@ test('the desktop editor accepts preview keyboard taps and saves the focused nam
   await keyboard.getByText('н', { exact: true }).click();
   await expect(phone.locator('#profile-name-input')).toHaveValue('Ян');
   await phone.getByRole('button', { name: 'Сохранить' }).click();
-  await expect(phone.locator('#profile-title')).toHaveText('Ян');
+  await expect(phone.locator('.profile-heading')).not.toContainText('Ян');
+  await phone.locator('#profile-edit-button').click();
+  await expect(phone.locator('#profile-name-input')).toHaveValue('Ян');
   await expect(keyboard).not.toBeVisible();
 });
 

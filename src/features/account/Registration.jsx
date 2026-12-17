@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
-import { demoCode, getIdentity, saveIdentity, validateAnswer } from './identity.js';
+import { codeLength, getIdentity, saveIdentity, validateAnswer } from './identity.js';
 import { PreviewKeyboard } from './PreviewKeyboard.jsx';
 import { Providers } from './Providers.jsx';
 
@@ -15,9 +15,9 @@ function CodeSlots({ value, selection }) {
   const [start, end] = selection;
   return (
     <div className="signup-code" aria-hidden="true">
-      {Array.from({ length: demoCode.length }, (_, index) => (
+      {Array.from({ length: codeLength }, (_, index) => (
         <span key={index} data-code-slot=""
-          data-active={start === end && index === Math.min(start, demoCode.length - 1) || undefined}
+          data-active={start === end && index === Math.min(start, codeLength - 1) || undefined}
           data-selected={index >= start && index < end || undefined}>{value[index]}</span>
       ))}
     </div>
@@ -41,16 +41,17 @@ export function Registration({ navigate }) {
     if (!title.current.closest('[hidden]')) (input.current ?? title.current).focus({ preventScroll: true });
   }, [step]);
 
-  // Track the keyboard across questions. The success screen uses the full
-  // layout viewport even while Safari is still dismissing the keyboard.
+  // Safari can pan the visual viewport while the keyboard is open. Offset
+  // just the content so the artwork stays anchored to the layout viewport.
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     if (!editing || !viewport) return;
     const page = panel.current;
     function resize() {
       if (viewport.scale > 1.01) return;
-      page.style.setProperty('--signup-height', viewport.height + 'px');
-      page.style.setProperty('--signup-top', viewport.offsetTop + 'px');
+      const top = Math.max(0, viewport.offsetTop);
+      page.style.setProperty('--signup-height', (viewport.height + top) + 'px');
+      page.style.setProperty('--signup-top', top + 'px');
     }
     resize();
     viewport.addEventListener('resize', resize);
@@ -128,7 +129,7 @@ export function Registration({ navigate }) {
           </h1>
           {step === 'welcome' && <p>Пространство для внутреннего роста</p>}
           {done && <p>Давай начнём с практики.</p>}
-          {step === 'code' && <p id="signup-demo"><span>{draft.email}</span>Тестовый код {demoCode}</p>}
+          {step === 'code' && <p id="signup-address">{draft.email}</p>}
           {prompt && (
             <form id="signup-form" onSubmit={submit} noValidate>
               <div className="signup-answer">
@@ -138,14 +139,14 @@ export function Registration({ navigate }) {
                   autoComplete={prompt.autoComplete} autoCapitalize={step === 'name' ? 'words' : 'none'}
                   enterKeyHint={step === 'age' ? 'done' : 'next'} maxLength={prompt.maxLength}
                   aria-labelledby="signup-title" aria-invalid={Boolean(error)}
-                  aria-describedby={step === 'code' ? 'signup-demo signup-error' : 'signup-error'}
+                  aria-describedby={step === 'code' ? 'signup-address signup-error' : 'signup-error'}
                   placeholder={prompt.placeholder} value={draft[step] ?? ''}
                   onSelect={step === 'code' ? event => {
                     setSelection([event.target.selectionStart, event.target.selectionEnd]);
                   } : undefined}
                   onChange={event => {
                     const raw = event.target.value;
-                    const value = step === 'code' ? raw.replace(/\D/g, '').slice(0, demoCode.length) : raw;
+                    const value = step === 'code' ? raw.replace(/\D/g, '').slice(0, codeLength) : raw;
                     setDraft({ ...draft, [step]: value, ...(step === 'email' && { code: '' }) });
                     setError('');
                   }} />
