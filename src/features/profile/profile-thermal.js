@@ -1,11 +1,6 @@
 import { reactionsGLSL } from '../../entity/entity-reactions.js';
 import { plasmaVolumeGLSL } from '../../entity/plasma-volume.js';
-
-const size = 288;
-const palette = [
-  [4, 12, 69], [9, 46, 194], [0, 134, 255], [0, 230, 245],
-  [132, 249, 167], [255, 232, 41], [255, 115, 0], [255, 30, 6], [182, 4, 0],
-];
+import { createPortraitField, createPortraitUniforms, palette, portraitFieldGLSL, size } from '../../entity/portrait-field.js';
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -20,39 +15,22 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
-uniform vec4 sources[6];
-uniform vec3 ramp[9];
 uniform float phase;
-uniform float radius;
 ${reactionsGLSL}
 ${plasmaVolumeGLSL}
+${portraitFieldGLSL}
 void main() {
-  vec2 p = (uv - .5) / radius;
-  // Separate the carrier (G) and the two folds (R/B) before applying the
-  // thermal palette. The same optical depth drives both flow and highlights.
-  vec4 volume = plasmaVolume(p * vec2(1.22, -1.22),
-    vec3(0., 1., 0.), vec3(1., 0., 0.), vec3(0., 0., 1.),
-    phase, .74, vec4(1.8, 3., 1.1, .2), vec3(-.6, .8, .35), .52);
-  vec3 light = plasmaToneMap(volume.rgb);
-  vec2 flow = vec2(light.r - light.b, light.b - light.g);
-  float fold = light.r + .45 * light.b - .22 * light.g;
-  float heat = 0.;
-  for (int i = 0; i < 6; ++i) {
-    // Keep each peak anchored while the surrounding heat follows the folds.
-    vec2 delta = p - sources[i].xy;
-    delta += .55 * flow * smoothstep(.0, .38, length(delta));
-    heat = max(heat, sources[i].z * exp(-sources[i].w * dot(delta, delta)));
-  }
-  float k = clamp(.02 + heat * 1.09 + fold * (.59 - heat * .43), 0., 1.) * 8.;
-  int i = min(7, int(k));
-  vec3 tint = mix(ramp[i], ramp[i+1], k - float(i)) / 255.;
-  float glow = smoothstep(.18, .72, light.r + .55 * light.b);
-  color = vec4(tint * (.68 + .38 * volume.a + .16 * glow) + .16 * glow, 1.);
+  float alpha = texture(uPortraitMask, uv).r;
+  if (alpha == 0.) { color = vec4(0.); return; }
+  vec2 p = (uv - .5) / uPortraitRadius;
+  vec4 volume = portraitVolume(p * vec2(1.22, -1.22), vec3(0.), vec3(0.), vec3(0.),
+    phase, 0., vec4(0.), vec3(0.), 0., 1.);
+  color = portraitColor(p, volume, alpha);
 }`;
 
-function createRenderer(canvas, sources, radius) {
+function createRenderer(canvas, field) {
   const gl = canvas.getContext('webgl2', {
-    alpha: false, antialias: false, depth: false, powerPreference: 'low-power',
+    alpha: true, antialias: false, depth: false, powerPreference: 'low-power',
   });
   const program = gl?.createProgram();
   if (!program) return null;
@@ -73,15 +51,9 @@ function createRenderer(canvas, sources, radius) {
     return null;
   }
   gl.useProgram(program);
+  const uniforms = createPortraitUniforms(gl, program);
+  uniforms.upload(field);
   const uniform = name => gl.getUniformLocation(program, name);
-  gl.uniform4fv(uniform('sources[0]'), sources.flatMap(({ x, y, peak, falloff }) => [x, y, peak, falloff]));
-  gl.uniform3fv(uniform('ramp[0]'), palette.flat());
-  // The SVG labels occupy most of the canvas. Skip the entire margin when
-  // marching rays, leaving a pixel for filtering along the clipped boundary.
-  const margin = Math.max(0, Math.floor(size * (.5 - radius)) - 1);
-  gl.enable(gl.SCISSOR_TEST);
-  gl.scissor(margin, margin, size - 2 * margin, size - 2 * margin);
-  gl.uniform1f(uniform('radius'), radius);
   gl.uniform4f(uniform('uMatter'), 1, 1, 1, 1);
   gl.uniformMatrix3fv(uniform('uCloudView'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const rotation = uniform('uCloudRotation');
@@ -93,46 +65,52 @@ function createRenderer(canvas, sources, radius) {
       gl.uniform1f(phase, t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    dispose() { gl.deleteProgram(program); },
+    dispose() {
+      uniforms.dispose();
+      gl.deleteProgram(program);
+    },
   };
 }
 
-function paintFallback(canvas, sources, radius) {
+function paintFallback(canvas, { sources, radius, mask }) {
   const context = canvas.getContext('2d');
   if (!context) return;
   const pixels = context.createImageData(size, size);
   for (let row = 0; row < size; row++) {
     const y = ((row + .5) / size - .5) / radius;
     for (let column = 0; column < size; column++) {
+      const alpha = mask[row * size + column];
+      if (!alpha) continue;
       const x = ((column + .5) / size - .5) / radius;
+      // Approximate the two curved luminous sheets without a volume march.
+      const r2 = x * x + y * y;
+      const warm = Math.exp(-17 * (x - .16 * Math.cos(5 * y)) ** 2 - 3 * r2);
+      const cool = Math.exp(-12 * (y + .19 * Math.sin(5 * x)) ** 2 - 2 * r2);
       let heat = 0;
       for (const point of sources) {
-        const distance = (x - point.x) ** 2 + (y - point.y) ** 2;
-        heat = Math.max(heat, point.peak * Math.exp(-point.falloff * distance));
+        const distance = (x + .09 * warm - point.x) ** 2 + (y - .1 * cool - point.y) ** 2;
+        const peak = point.peak * Math.exp(-point.falloff * distance);
+        heat += peak ** 4;
       }
-      const k = Math.min(1, .02 + 1.09 * heat + .29 * Math.exp(-3.5 * (x * x + y * y))) * 8;
+      heat = Math.sqrt(Math.sqrt(heat));
+      const k = Math.min(1, .02 + 1.06 * heat + (warm + .35 * cool) * (.46 - heat * .32)) * 8;
       const step = Math.min(7, Math.floor(k));
       const offset = (row * size + column) * 4;
       for (let c = 0; c < 3; c++) {
         const low = palette[step][c];
-        pixels.data[offset + c] = low + (palette[step + 1][c] - low) * (k - step);
+        pixels.data[offset + c] = low + (palette[step + 1][c] - low) * (k - step) + 48 * warm;
       }
-      pixels.data[offset + 3] = 255;
+      pixels.data[offset + 3] = alpha * (.48 + .52 * Math.exp(-4 * r2 * r2));
     }
   }
   context.putImageData(pixels, 0, 0);
 }
 
 export function mountDrop(host, points) {
-  // Fit both the quiz preview and the labelled chart to the same volume.
-  const radius = Math.max(.01, ...points.map(({ x, y }) => Math.hypot(x - .5, y - .5)));
-  const sources = points.map(({ x, y, score }) => ({
-    x: (x - .5) * .74 / radius, y: (y - .5) * .74 / radius,
-    peak: score ** 1.25, falloff: 7.5 / Math.max(.3, score),
-  }));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let visible = false;
   let renderer;
+  let field;
   let frame;
   let lastDraw = 0;
   let elapsed = 0;
@@ -142,7 +120,7 @@ export function mountDrop(host, points) {
     canvas.width = canvas.height = size;
     canvas.className = className;
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.cssText = 'display:block;width:100%;height:100%';
+    canvas.style.cssText = 'display:block;width:100%;height:100%;filter:blur(2.5px)';
     host.replaceChildren(canvas);
     return canvas;
   }
@@ -151,7 +129,7 @@ export function mountDrop(host, points) {
     cancelAnimationFrame(frame);
     renderer?.dispose();
     renderer = null;
-    paintFallback(makeCanvas('portrait-static'), sources, radius);
+    paintFallback(makeCanvas('portrait-static'), field);
   }
 
   function tick(time) {
@@ -167,7 +145,8 @@ export function mountDrop(host, points) {
     cancelAnimationFrame(frame);
     if (!visible || document.hidden || renderer === null) return;
     if (!renderer) {
-      renderer = createRenderer(makeCanvas('portrait-drop'), sources, radius);
+      field = createPortraitField(points);
+      renderer = createRenderer(makeCanvas('portrait-drop'), field);
       if (!renderer) return fallback();
     }
     lastDraw = performance.now();

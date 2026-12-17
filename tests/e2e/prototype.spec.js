@@ -105,8 +105,7 @@ test('the portrait keeps all six scores on a small screen after saving and reope
   await expect(phone.locator('#quiz-done')).toBeInViewport();
   await phone.locator('#quiz-done').click();
   await page.reload();
-  // WebKit composites a canvas inside an SVG foreignObject over its measurement points.
-  await expect(phone.locator('#profile-chart emsi-thermal > canvas')).toBeVisible();
+  await expect(phone.locator('.mode-material[data-portrait-plane="1"] canvas')).toBeVisible();
   await expect(phone.locator('#profile-chart emsi-thermal + svg [data-portrait-point]')).toHaveCount(6);
   await expect(phone.locator('#profile-metrics dd')).toHaveText(scores);
   const rows = phone.locator('#profile-metrics > div');

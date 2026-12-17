@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
-import { profileAxes } from '../features/profile/profile-chart.js';
+import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
 import { modePalettes, practiceMenuAppearance } from './mode-appearance.js';
 
@@ -49,7 +49,7 @@ function SceneOrb({ model, dialogue, palette, portrait, camera, appearance }) {
 export function createModeArtwork(layer, model) {
   let poses = new WeakMap();
   const paletteLab = new Float32Array(12);
-  const portrait = { amount: 0, scores: new Float32Array(6), hasData: false };
+  const portrait = { amount: 0, field: null };
   const camera = { depth: 0 };
   const appearance = { current: undefined };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -177,9 +177,9 @@ export function createModeArtwork(layer, model) {
       camera.depth = depth;
       material.style.setProperty('--reflection-depth', String(depth));
     },
-    setPortraitMetrics(metrics) {
-      portrait.hasData = Boolean(metrics);
-      portrait.scores.set(profileAxes.map(([key]) => (metrics?.[key] ?? 0) / 100));
+    setPortraitField(host) {
+      portrait.field = createPortraitField(host.points);
+      material.style.setProperty('--portrait-clip', host.style.clipPath);
     },
     morphPortrait(amount) {
       if (portrait.amount === amount) return;
