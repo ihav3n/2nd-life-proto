@@ -70,7 +70,7 @@ export function createArtworkStage(layer, material) {
     sync();
   }).observe(layer);
 
-  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
+  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, landing = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
     const starting = from ?? capture();
     stop();
     anchor = nextAnchor;
@@ -105,9 +105,11 @@ export function createArtworkStage(layer, material) {
 
     const easing = cameraEasing(immersion ? 'cubic-bezier(.16,.76,.32,1)'
       : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim());
-    const initialPose = starting ? pose(starting.rect) : finalPose + ' scale(.88)';
+    const initialPose = starting ? pose(starting.rect) : finalPose + (landing ? ' scale(.55)' : ' scale(.88)');
     const targetOpacity = destinationArt ? 1 : destinationOpacity;
-    const frames = [{ transform: initialPose }, { transform: finalPose }];
+    const frames = [{ transform: initialPose }];
+    if (landing) frames.push({ transform: finalPose + ' scale(1.055)', offset: .74 });
+    frames.push({ transform: finalPose });
     const move = material.animate(frames, { duration, easing, fill: 'both' });
     const sceneFade = destinationArt || sourceArtwork ? null : material.animate([
       { opacity: starting?.opacity ?? 0 }, { opacity: targetOpacity },
@@ -118,12 +120,18 @@ export function createArtworkStage(layer, material) {
     if (sourceArtwork) {
       const holder = sourceArtwork.parentElement;
       bridge.append(sourceArtwork);
-      const blend = { duration, easing, fill: 'both' };
+      const blend = { duration: landing ? duration * .72 : duration, easing, fill: 'both' };
       animations.push(
-        bridge.animate(frames, blend),
+        bridge.animate(frames, { duration, easing, fill: 'both' }),
         bridge.animate([{ opacity: 1 }, { opacity: 0 }], blend),
         material.animate([{ opacity: 0 }, { opacity: targetOpacity }], blend),
       );
+      const axes = sourceArtwork.querySelector('svg');
+      if (landing && axes) {
+        animations.push(axes.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: duration * .32, easing: 'ease-out', fill: 'both',
+        }));
+      }
       restoreSource = () => holder?.append(sourceArtwork);
     }
     if (destinationArt) {
@@ -177,6 +185,7 @@ export function createArtworkStage(layer, material) {
 
   return {
     capture, show, sync, follow, moveArtwork,
+    isFlying: () => Boolean(motion),
     isOrbVisible: () => !material.hidden && Number(getComputedStyle(material).opacity) > .05,
   };
 }

@@ -244,8 +244,27 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   function followPractice() {
     if (scene.current !== 'chooser' || travel) return;
+    // The first ResizeObserver delivery is a measurement, not a swipe.
+    if (stage.isFlying() && chooser.scrollFraction() === 0) return;
     const pose = chooser.artworkPose(boxBetween);
     stage.follow(pose.rect, pose.opacity);
+  }
+
+  function landInPractice(previous) {
+    const outgoing = byId(previous === 'quiz' ? 'profile-quiz' : 'onboarding');
+    const exit = outgoing.animate([
+      { opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'translateY(-16px) scale(.91)' },
+    ], { duration: motionTime('modes', 320), easing: 'cubic-bezier(.35,0,.45,1)', fill: 'both' });
+    exit.onfinish = () => {
+      // A tab swipe may already have replaced the outgoing panel.
+      if (!outgoing.hidden) scene.clearBackdrop('chooser');
+      exit.cancel();
+    };
+    arrival = [exit, ...revealSpaceElements([
+      byId('practice-heading'), resumeIntro, tabs,
+    ], { delay: motionTime('modes', 245), stagger: motionTime('modes', 65),
+      duration: motionTime('modes', 385), distance: 16 })];
   }
 
   function show(destination = 'chooser', options = {}) {
@@ -256,6 +275,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
     if (previous === destination && !options.caseId && !options.item && !options.reset) return;
     const fromTab = options.fromTab && Boolean(travel);
+    const landing = destination === 'chooser' && (previous === 'intro' || previous === 'quiz') && !reducedMotion.matches;
     const sourceArtwork = options.sourceArtwork ||
       (!fromTab && previous === 'profile' && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
     stopSignupWave?.();
@@ -266,7 +286,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     finishTravel(false);
     if (!options.fromTab) sectionWheel.reset(modeIndex(selectedMode));
     animateReflectionDepth(0, { duration: fromTab ? 0 : motionTime('retreat', 610) });
-    render(destination, options);
+    render(destination, landing ? { ...options, background: previous } : options);
     if (fromTab) {
       if (destination === 'chooser') followPractice();
       else stage.show(destination === 'profile' ? null : artworkAnchor(destination), { animate: false });
@@ -292,10 +312,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
         destinationArt: destination === 'profile' ? anchor : null,
         immersion: destination === 'reflection',
+        landing,
+        duration: landing ? motionTime('modes', 810) : undefined,
         animate: Boolean(previous || sourceArtwork),
       });
       morph(destination === 'profile' ? 1 : 0, Boolean(previous));
     }
+    if (landing) landInPractice(previous);
     if (anchor && previous && !['profile', 'chooser', 'reflection'].includes(destination)) {
       revealView(destination, { delay: 90, duration: 205, stagger: 18, distance: 0, anchor });
     }

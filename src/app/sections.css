@@ -139,9 +139,11 @@
   grid-column: 1 / -1;
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, #bdc7db var(--score), #2c2d32 var(--score));
-  mask-image: linear-gradient(to right, black 78%, transparent 78%);
-  mask-size: calc(100% / 32) 100%;
+  /* Cover the unused part without rescaling the palette from profile-thermal.js. */
+  background:
+    linear-gradient(to right, transparent var(--score), #2c2d32 var(--score)),
+    linear-gradient(to right, #040c45, #092ec2, #0086ff, #00e6f5, #84f9a7, #ffe829, #ff7300, #ff1e06, #b60400);
+  mask-image: repeating-linear-gradient(to right, black 0 calc(78% / 32), transparent calc(78% / 32) calc(100% / 32));
 }
 :is(.profile-metrics, .quiz-result-metrics) dt {
   color: var(--text);
@@ -211,20 +213,17 @@
   position: absolute;
   inset: auto 0 var(--intro-bottom);
 }
-.quiz-result .intro-footer::before,
-.quiz-result .intro-footer::after {
-  content: '';
+.quiz-result-fade {
   position: absolute;
   z-index: -1;
   inset: -92px 0 calc(-1 * var(--fade-bottom));
   pointer-events: none;
-  opacity: var(--fade-opacity, 1);
   background: linear-gradient(transparent, rgb(0 0 0 / 56%) 56px, black 98px);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   mask-image: linear-gradient(transparent, black 78px);
 }
-.quiz-result .intro-footer::after {
+.quiz-result-fade + .quiz-result-fade {
   background: transparent;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);

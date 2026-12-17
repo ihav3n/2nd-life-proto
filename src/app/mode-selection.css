@@ -18,6 +18,12 @@
 .space-view { position: absolute; z-index: 2; inset: 0; }
 .space-view h1, .space-view h2 { font-family: var(--space-heading); font-weight: 400; }
 
+/* The chart is moving in the shared artwork layer. Keep its old space
+   during the exit, and hide the outgoing panel once without a second fade. */
+.space-shell[data-view='chooser'] :is(.profile-quiz, .onboarding) { transition: none; }
+.space-shell[data-view='chooser'] .quiz-result { background: transparent; }
+.space-shell[data-view='chooser'] .quiz-chart:empty { aspect-ratio: 1; }
+
 .mode-stage, .mode-slides {
   position: absolute;
   inset: 0;

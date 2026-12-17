@@ -82,10 +82,10 @@ export function makeProfileChart(metrics) {
     const dy = edge.y - center;
     const vertical = Math.abs(dx) < 1;
     const label = svgElement('text', {
-      x: vertical ? center : center + Math.sign(dx) * (size / 2 - 8),
+      x: vertical ? center : dx > 0 ? center + 96 : origin + 8,
       y: center + Math.sign(dy) * (vertical ? 160 : 128) + 4,
       fill: 'var(--quiet)', stroke: 'none', class: 'portrait-axis-label',
-      'text-anchor': vertical ? 'middle' : dx > 0 ? 'end' : 'start',
+      'text-anchor': vertical ? 'middle' : 'start',
     });
     label.textContent = name;
     grid.append(label);

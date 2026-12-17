@@ -57,11 +57,9 @@ test('the wave reveals the heading, model and scores in reading order', async ({
   const { stages, overlap } = await answer.evaluate(async button => {
     button.click();
     const stages = Array.from(document.querySelectorAll(
-      '#quiz-result-title, #quiz-result-summary, #quiz-result-chart emsi-thermal, #quiz-result-metrics > div, #quiz-result footer, #quiz-done',
+      '#quiz-result-title, #quiz-result-summary, #quiz-result-chart emsi-thermal, #quiz-result-metrics > div',
     ), element => ({
       opacity: getComputedStyle(element).opacity,
-      y: new DOMMatrix(getComputedStyle(element).transform).m42,
-      duration: element.getAnimations()[0]?.effect.getTiming().duration,
       delay: element.getAnimations()[0]?.effect.getTiming().delay,
     }));
     const wave = document.querySelector('#profile-quiz > canvas');
@@ -78,10 +76,7 @@ test('the wave reveals the heading, model and scores in reading order', async ({
     };
   });
   if (overlap !== null) expect(overlap).toBe(true);
-  expect(stages).toHaveLength(11);
-  const [footer, done] = stages.slice(-2);
-  expect(footer.y).toBeGreaterThan(0);
-  expect(done.delay).toBeGreaterThanOrEqual(footer.delay + footer.duration);
+  expect(stages).toHaveLength(9);
   for (const [index, stage] of stages.entries()) {
     expect(stage.opacity).toBe('0');
     expect(stage.delay).toBeGreaterThan(stages[index - 1]?.delay ?? 0);
@@ -92,6 +87,61 @@ test('the wave reveals the heading, model and scores in reading order', async ({
   await expect(phone.locator('.quiz-wave-backdrop')).toHaveCount(0);
   await phone.locator('#quiz-done').click();
   await expect(phone.locator('#profile-quiz')).toBeHidden();
+});
+
+test('the portrait fades in the button while both blur layers rise over the scores', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?desk=1&scene=quiz&device=se');
+  const phone = page.frameLocator('iframe');
+  await phone.locator('#quiz-start').click();
+  const answer = await reachLastAnswer(phone);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const frames = await answer.evaluate(button => {
+    button.click();
+    const footer = document.querySelector('#quiz-result footer');
+    const layers = [...footer.querySelectorAll('.quiz-result-fade')];
+    const lastRow = document.querySelector('#quiz-result-metrics > div:last-child');
+    const lastDelay = lastRow.getAnimations()[0].effect.getTiming().delay;
+    const animations = footer.getAnimations({ subtree: true });
+    const { delay, duration } = layers[0].getAnimations()[0].effect.getTiming();
+    for (const animation of animations) animation.pause();
+    const samples = [0, .25, .75].map(progress => {
+      for (const animation of animations) animation.currentTime = delay + duration * progress;
+      return {
+        footer: getComputedStyle(footer).opacity,
+        button: Number(getComputedStyle(footer.querySelector('button')).opacity),
+        layers: layers.map(layer => {
+          const style = getComputedStyle(layer);
+          return {
+            blur: style.backdropFilter || style.webkitBackdropFilter,
+            opacity: Number(style.opacity),
+            y: new DOMMatrix(style.transform).m42,
+          };
+        }),
+      };
+    });
+    for (const animation of animations) animation.finish();
+    return { delay, lastDelay, samples };
+  });
+  const [start, early, late] = frames.samples;
+  expect(frames.delay).toBeLessThan(frames.lastDelay);
+  expect(start.button).toBe(0);
+  expect(early.button).toBeGreaterThan(0);
+  expect(late.button).toBeGreaterThan(early.button);
+  expect(late.button).toBeLessThan(1);
+  for (const frame of frames.samples) {
+    // Group opacity would cut the backdrop filters off from the scores below.
+    expect(frame.footer).toBe('1');
+    expect(frame.layers.map(layer => layer.blur)).toEqual(['blur(3px)', 'blur(12px)']);
+  }
+  for (const [index, layer] of early.layers.entries()) {
+    expect(start.layers[index].opacity).toBe(0);
+    expect(layer.opacity).toBeGreaterThan(0);
+    expect(layer.opacity).toBeLessThan(late.layers[index].opacity);
+    expect(layer.y).toBeLessThan(start.layers[index].y);
+    expect(layer.y).toBeGreaterThan(late.layers[index].y);
+    expect(late.layers[index].y).toBeGreaterThan(0);
+  }
 });
 
 async function checkRadar(chart) {
@@ -129,9 +179,10 @@ test('reduced motion enters the quiz and shows the complete portrait immediately
       focus: document.activeElement.id,
       opacity: getComputedStyle(document.querySelector('#quiz-result-metrics > div:last-child')).opacity,
       button: getComputedStyle(document.querySelector('#quiz-done')).opacity,
+      footerAnimations: document.querySelector('#quiz-result footer').getAnimations({ subtree: true }).length,
       wave: Boolean(document.querySelector('#profile-quiz > canvas')),
     };
-  })).toEqual({ focus: 'quiz-result-title', opacity: '1', button: '1', wave: false });
+  })).toEqual({ focus: 'quiz-result-title', opacity: '1', button: '1', footerAnimations: 0, wave: false });
   await checkRadar(phone.locator('#quiz-result-chart'));
   await phone.locator('#quiz-done').click();
   await expect(phone.locator('#profile-chart')).toBeVisible();

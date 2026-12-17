@@ -81,6 +81,8 @@ export function ProfileQuiz() {
           </div>
         </div>
         <footer className="intro-footer" data-dw-skip="">
+          <span className="quiz-result-fade" aria-hidden="true" />
+          <span className="quiz-result-fade" aria-hidden="true" />
           <button className="primary-button" id="quiz-done" type="button">
             Понятно
           </button>

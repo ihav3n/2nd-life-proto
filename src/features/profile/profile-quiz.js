@@ -72,7 +72,8 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     screen.setAttribute('data-leaving', '');
     await onFinish(value, screen.querySelector('section:not([hidden])'));
     screen.removeAttribute('data-leaving');
-    setBusy(false);
+    // The scene keeps this panel inert while it recedes behind Practice.
+    busy = false;
     onExit();
   }
 
@@ -156,7 +157,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     const animations = revealProfileChart(chart, start + 360);
     animations.push(
       byId('quiz-result-title').animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: start, duration: 620, easing: 'ease', fill: 'backwards',
+        delay: start, duration: 620, easing: 'cubic-bezier(.19,.64,.37,1)', fill: 'backwards',
       }),
       rise(byId('quiz-result-summary'), start + 180, 460),
     );
@@ -167,12 +168,18 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     for (const [index, row] of Array.from(metrics.children).entries()) {
       animations.push(rise(row, start + 680 + index * 80, 440));
     }
-    const footerStart = start + 1160;
-    const footerDuration = 440;
-    animations.push(
-      rise(result.querySelector('footer'), footerStart, footerDuration, 48),
-      rise(byId('quiz-done'), footerStart + footerDuration, 240),
-    );
+    // Fading the footer as a group isolates its backdrop filters from the scores.
+    const footerStart = start + 900;
+    for (const layer of result.querySelectorAll('.quiz-result-fade')) {
+      animations.push(layer.animate([
+        { opacity: 0, transform: 'translateY(32px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { delay: footerStart, duration: 620, easing: 'cubic-bezier(.19,.64,.37,1)', fill: 'backwards' }));
+    }
+    animations.push(byId('quiz-done').animate([
+      { opacity: 0, transform: 'translateY(16px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { delay: footerStart + 60, duration: 560, easing: 'ease', fill: 'backwards' }));
     return animations;
   }
 
