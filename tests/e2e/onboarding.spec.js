@@ -179,3 +179,14 @@ test('gloss uses a single WebGL surface for the moving deck and releases it on e
   await page.locator('#onboarding-skip').click();
   await expect(gloss).toHaveCount(0);
 });
+
+test('the intro link replays the cards without resetting existing progress', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('#onboarding-next').click();
+  await page.locator('#onboarding-skip').click();
+  await page.goto('/?scene=intro');
+  await expect(page.locator('#onboarding-position')).toHaveText('1 / 5');
+  await page.goto('/');
+  await page.locator('#mode-resume-intro').click();
+  await expect(page.locator('#onboarding-position')).toHaveText('2 / 5');
+});

@@ -16,7 +16,8 @@ import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
 export function mountApp(model) {
   const $ = (id) => document.getElementById(id);
   const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
-  const preview = previewScene() ?? (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview'));
+  const query = new URLSearchParams(window.location.search);
+  const preview = previewScene() ?? (import.meta.env.DEV && query.get('preview'));
   const standReplay = selectedReplay();
   const homePreview = ['home', 'cases', 'profile', 'signup', 'reflection'].includes(preview);
   const elements = {
@@ -542,7 +543,7 @@ export function mountApp(model) {
   } else if (preview === 'dialogue') {
     const item = CASE_CATEGORIES[0].cases.find(({ id }) => id === INTRO_CASE_ID);
     spaces.show('case', { item, focus: false });
-  } else if (preview === 'intro') {
+  } else if (preview === 'intro' || query.get('scene') === 'intro') {
     spaces.show('intro');
     onboardingController.show();
   } else if (preview === 'quiz') {
