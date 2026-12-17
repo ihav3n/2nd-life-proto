@@ -121,25 +121,71 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     ], { delay, duration, easing, fill: 'backwards' });
   }
 
+  // Each illustration is drawn from the same SVG primitives. Trace its
+  // contours as the question comes into focus, then bring in the options.
+  function revealQuestion(delay, direction = 0) {
+    const offset = direction ? `translateX(${direction * 48}px)` : 'translateY(24px)';
+    const timing = { delay, duration: 385, easing, fill: 'backwards' };
+    const animations = [
+      prompt.animate([
+        { opacity: 0, transform: offset + ' scale(.94)' },
+        { opacity: 1, transform: 'none' },
+      ], timing),
+      rise(answers, delay + 90, 240, 0),
+    ];
+    for (const path of motif.querySelectorAll('path, ellipse, line, polyline')) {
+      path.setAttribute('pathLength', '1');
+      animations.push(path.animate([
+        { strokeDasharray: '1 1', strokeDashoffset: 1 },
+        { strokeDasharray: '1 1', strokeDashoffset: 0 },
+      ], { ...timing, duration: 440 }));
+    }
+    for (const [i, option] of Array.from(answers.children).entries()) {
+      animations.push(rise(option, delay + 90 + i * 45, 240, 20));
+    }
+    return animations;
+  }
+
+  function foldInvitation() {
+    const chart = offer.querySelector('.quiz-chart');
+    const from = chart.getBoundingClientRect();
+    const to = motif.getBoundingClientRect();
+    const dy = to.top + to.height / 2 - from.top - from.height / 2;
+    const scale = to.width / from.width;
+    return [
+      chart.animate([
+        { opacity: 1, transform: 'none' },
+        { opacity: .9, transform: `translateY(${dy}px) scale(${scale})`, offset: .74 },
+        { opacity: 0, transform: `translateY(${dy}px) scale(${scale * .8})` },
+      ], { duration: 520, easing: 'ease-in-out', fill: 'both' }),
+      ...Array.from(offer.querySelectorAll('.onboarding-card-copy, footer, header'), node =>
+        node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing, fill: 'both' })),
+    ];
+  }
+
   async function enterQuestions() {
     if (busy) return;
     setBusy(true);
+    const animations = [];
     try {
       drawQuestion(-1);
       showPanel('questions');
       if (!reducedMotion.matches && questions.animate) {
-        // Keep the invitation behind the incoming panel until it is opaque.
-        offer.hidden = fromProfile;
-        const animations = [
-          questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing }),
-          rise(questions.querySelector('.quiz-header'), 35, 200),
-          rise(prompt, 75, 240),
-          rise(answers, 125, 220),
-        ];
+        if (fromProfile) {
+          animations.push(questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing }));
+        } else {
+          offer.hidden = false;
+          animations.push(...foldInvitation());
+        }
+        animations.push(
+          rise(questions.querySelector('.quiz-header'), 160, 280),
+          ...revealQuestion(fromProfile ? 90 : 320),
+        );
         await Promise.allSettled(animations.map(animation => animation.finished));
       }
     } finally {
       offer.hidden = true;
+      animations.forEach(animation => animation.cancel());
       setBusy(false);
       title.focus({ preventScroll: true });
     }
@@ -233,17 +279,12 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       }
       drawQuestion(index);
       if (outgoing) {
-        const enter = [
-          { opacity: 0, transform: `translateX(${direction * 14}px)` },
-          { opacity: 1, transform: 'translateX(0)' },
-        ];
         const animations = [
           outgoing.animate([
-            { opacity: 1, transform: 'translateX(0)' },
-            { opacity: 0, transform: `translateX(${-direction * 10}px)` },
-          ], { delay: 35, duration: 160, easing, fill: 'both' }),
-          prompt.animate(enter, { delay: 75, duration: 220, easing, fill: 'backwards' }),
-          answers.animate(enter, { delay: 125, duration: 200, easing, fill: 'backwards' }),
+            { opacity: 1, transform: 'none' },
+            { opacity: 0, transform: `translateX(${-direction * 42}px) scale(.94)` },
+          ], { duration: 220, easing: 'ease-in-out', fill: 'both' }),
+          ...revealQuestion(200, direction),
         ];
         await Promise.allSettled(animations.map(animation => animation.finished));
       }

@@ -15,7 +15,18 @@ test('question steps crossfade in both directions with answers following the pro
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?desk=1&scene=quiz');
   const phone = page.frameLocator('iframe');
-  await phone.locator('#quiz-start').click();
+  const entry = await phone.locator('#quiz-start').evaluate(button => {
+    button.click();
+    const chart = document.querySelector('#quiz-offer .quiz-chart');
+    const collapse = chart.getAnimations()[0].effect;
+    const draw = document.querySelector('#quiz-motif ellipse').getAnimations()[0].effect;
+    return {
+      endScale: new DOMMatrix(collapse.getKeyframes().at(-1).transform).a,
+      overlap: collapse.getTiming().duration - draw.getTiming().delay,
+    };
+  });
+  expect(entry.endScale).toBeLessThan(.5);
+  expect(entry.overlap).toBeGreaterThan(0);
   const quiz = phone.locator('#profile-quiz');
   const title = phone.locator('#quiz-title');
   await expect(quiz).not.toHaveAttribute('inert');
@@ -33,12 +44,14 @@ test('question steps crossfade in both directions with answers following the pro
         promptDelay: prompt.getAnimations()[0].effect.getTiming().delay,
         answersDelay: answers.getAnimations()[0].effect.getTiming().delay,
         exitEnd: exit.getComputedTiming().endTime,
+        optionDelays: Array.from(answers.children, option => option.getAnimations()[0].effect.getTiming().delay),
         duplicateIds: previous.querySelectorAll('[id]').length,
       };
     });
     expect(motion.offset * direction).toBeGreaterThan(0);
     expect(motion.promptDelay).toBeLessThan(motion.exitEnd);
     expect(motion.answersDelay).toBeGreaterThan(motion.promptDelay);
+    expect(motion.optionDelays.at(-1)).toBeGreaterThan(motion.optionDelays[0]);
     expect(motion.duplicateIds).toBe(0);
     await expect(quiz).not.toHaveAttribute('inert');
     await expect(title).toBeFocused();

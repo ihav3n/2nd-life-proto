@@ -6,7 +6,7 @@
 }
 .onboarding {
   --card-clearance: clamp(24px, 3.5dvh, 32px);
-  --controls-top: max(4px, var(--safe-top));
+  --controls-top: var(--intro-top);
   --controls-height: 48px;
   display: flex;
   flex-direction: column;
@@ -95,7 +95,7 @@
   position: absolute;
   z-index: 3;
   top: var(--controls-top);
-  right: max(calc(var(--scene-gutter) - 4px), env(safe-area-inset-right));
+  right: max(var(--intro-gutter), env(safe-area-inset-right));
 }
 .onboarding-position {
   position: absolute;
@@ -122,7 +122,8 @@
   .onboarding-card-copy { gap: 10px; }
   .intro-footer { padding-top: 8px; }
 }
-.onboarding-footer { padding-top: 0; }
+/* The solid button needs a little more air than the small controls above. */
+.onboarding-footer { padding-top: 8px; }
 .onboarding[data-view='quiz'],
 .onboarding[data-view='quiz-travel'] {
   z-index: 2;

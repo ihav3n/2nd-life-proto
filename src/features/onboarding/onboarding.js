@@ -91,11 +91,8 @@ export function mountOnboarding({ onComplete, onSkip }) {
     });
     if (screen.dataset.view === 'quiz-travel') {
       placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
-      // One timeline for both directions, including a swipe released mid-travel.
-      const reveal = (start, end) => smoothstep(clamp((offerProgress - start) / (end - start), 0, 1));
-      offerTitle.style.opacity = String(reveal(.32, .84));
-      offerDescription.style.opacity = String(reveal(.5, .96));
-      quizOffer.style.setProperty('--offer-controls-opacity', String(reveal(.62, 1)));
+      const controls = smoothstep(clamp((offerProgress - .62) / .38, 0, 1));
+      quizOffer.style.setProperty('--offer-controls-opacity', String(controls));
       screen.style.setProperty('--onboarding-footer-opacity', String(Math.max(0, 1 - offerProgress * 2)));
     }
   }
@@ -159,18 +156,35 @@ export function mountOnboarding({ onComplete, onSkip }) {
   });
   new ResizeObserver(measure).observe(track);
 
-  function slideOffer(to) {
+  // Keep the sweep continuous with the drag. Give the content its own time
+  // to settle even when the swipe has already covered most of the distance.
+  function revealOffer(travel) {
+    const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
+    const reveal = (element, delay, distance, scale = 1) => element.animate([
+      { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
+      { opacity: 1, transform: 'none' },
+    ], { delay, duration: motionTime('intro', 385), easing, fill: 'backwards' });
+    return [
+      reveal(quizCard.querySelector('.quiz-chart'), travel * .4, 0, .81),
+      reveal(offerTitle, travel * .8, 18),
+      reveal(offerDescription, travel * .8 + motionTime('intro', 80), 16),
+      reveal(quizOffer.querySelector('.intro-footer'), travel * .8 + motionTime('intro', 160), 16),
+    ];
+  }
+
+  async function slideOffer(to) {
     const from = offerProgress;
     if (reduceMotion.matches) {
       offerProgress = to;
       carousel.repaint();
-      return Promise.resolve();
+      return;
     }
     const start = performance.now();
     const duration = motionTime('intro', glideDuration) * Math.abs(to - from);
-    return new Promise((resolve) => {
+    const reveal = to ? revealOffer(duration) : [];
+    await new Promise((resolve) => {
       function frame(now) {
-        const t = clamp((now - start) / duration, 0, 1);
+        const t = duration ? clamp((now - start) / duration, 0, 1) : 1;
         const eased = smoothstep(t);
         offerProgress = from + (to - from) * eased;
         carousel.repaint();
@@ -179,14 +193,13 @@ export function mountOnboarding({ onComplete, onSkip }) {
       }
       requestAnimationFrame(frame);
     });
+    await Promise.allSettled(reveal.map(animation => animation.finished));
   }
 
   function resetOfferStyles() {
     quizCard.style.removeProperty('transform');
     quizCard.style.removeProperty('filter');
     quizCard.style.removeProperty('opacity');
-    offerTitle.style.removeProperty('opacity');
-    offerDescription.style.removeProperty('opacity');
     quizOffer.style.removeProperty('--offer-controls-opacity');
     screen.style.removeProperty('--onboarding-footer-opacity');
   }

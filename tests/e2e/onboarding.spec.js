@@ -57,7 +57,7 @@ for (const width of [320, 390]) {
   test.describe(`Swipe at ${width}px`, () => {
     test.use({ viewport: { width, height: width === 320 ? 568 : 844 } });
 
-    test('the card has equal clearance above and below with and without a safe area', async ({ page }) => {
+    test('the card leaves extra space above the primary button with and without a safe area', async ({ page }) => {
       for (const safeTop of [0, width === 320 ? 44 : 62]) {
         await page.evaluate(top => document.documentElement.style.setProperty('--safe-top', top + 'px'), safeTop);
         const card = await page.locator('.onboarding-card.is-current').boundingBox();
@@ -68,7 +68,7 @@ for (const width of [320, 390]) {
         for (const selector of ['#onboarding-skip', '#onboarding-position']) {
           const control = await page.locator(selector).boundingBox();
           expect(control.y).toBeGreaterThanOrEqual(safeTop);
-          expect(card.y - control.y - control.height).toBeCloseTo(below, 1);
+          expect(card.y - control.y - control.height).toBeCloseTo(below - 8, 1);
         }
       }
     });
@@ -117,8 +117,16 @@ test('the next button reaches the quiz offer and its back action returns to card
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
   }
+  const skip = await page.locator('#onboarding-skip').boundingBox();
   await page.locator('#onboarding-next').click();
   await expect(page.locator('#quiz-offer')).toBeVisible();
+  const close = await page.locator('#quiz-offer .quiz-close').boundingBox();
+  expect(close.y).toBeCloseTo(skip.y, 0);
+  const delays = await page.locator('#quiz-offer').evaluate(panel =>
+    ['.quiz-chart', 'h1', 'p', 'footer'].map(selector =>
+      panel.querySelector(selector).getAnimations()[0].effect.getTiming().delay));
+  expect(delays[0]).toBeGreaterThan(0);
+  for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   await expect(onboarding).toHaveAttribute('data-view', 'quiz');
   await page.locator('#quiz-offer-back').click();
   await expect(page.locator('#onboarding-next')).toBeFocused();
