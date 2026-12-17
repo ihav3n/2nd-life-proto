@@ -235,22 +235,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     });
   }
 
-  function practiceArtworkPose() {
-    const scroller = byId('practice-scroll');
-    const hero = shell.querySelector('.mode-art').getBoundingClientRect();
-    const shelf = practiceAnchor.getBoundingClientRect();
-    const scrollY = scroller.scrollTop;
-    const distance = byId('home-screen').offsetTop - byId('mode-stage').offsetTop;
-    const start = { ...hero.toJSON(), top: hero.top + scrollY };
-    const end = { ...shelf.toJSON(), top: shelf.top + scrollY - distance };
-    const scrollProgress = chooser.scrollFraction();
-    const easedScroll = scrollProgress * scrollProgress * (3 - 2 * scrollProgress);
-    return { rect: boxBetween(start, end, easedScroll), opacity: 1 - easedScroll * .24 };
-  }
-
   function followPractice() {
     if (scene.current !== 'chooser' || travel) return;
-    const pose = practiceArtworkPose();
+    const pose = chooser.artworkPose(boxBetween);
     stage.follow(pose.rect, pose.opacity);
   }
 
@@ -306,7 +293,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   const chooser = mountModeSelection(followPractice);
-  new ResizeObserver(followPractice).observe(practiceStage);
   const practice = mountHome({ onStartCase: (item) => show('case', { item }) });
   const reflection = mountReflectionChat({
     onDive: moveInsideReflection,
@@ -369,7 +355,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   function tabPose(index) {
-    if (modes[index].id === 'practice') return practiceArtworkPose();
+    if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
     return { rect: anchor.getBoundingClientRect(), opacity: index === 0 ? 0 : Number(getComputedStyle(anchor).opacity) };
   }

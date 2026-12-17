@@ -40,7 +40,7 @@
   align-self: center;
   overflow: hidden;
   perspective: 920px;
-  scale: calc(.78 + .22 * var(--case-entry, 0));
+  opacity: 0;
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
@@ -59,7 +59,7 @@
   border-radius: 2px;
   color: var(--text);
   background: transparent;
-  opacity: calc(var(--case-opacity, 0) * var(--case-entry, 0));
+  opacity: var(--case-opacity, 0);
   transform: translate3d(calc(-50% + var(--case-x, 0px)), var(--case-y, 0px), var(--case-z, 0px))
     rotateY(var(--case-turn, 0deg));
 }

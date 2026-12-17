@@ -6,7 +6,8 @@
   width: min(100%, 440px);
   height: 100dvh;
   margin-inline: auto;
-  overflow: hidden;
+  /* Oversized artwork must not create a scroll offset when iOS focuses a field. */
+  overflow: clip;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -73,11 +74,10 @@
   opacity: calc(1 - var(--reflection-depth, 0));
 }
 .mode-copy {
-  --practice-heading-progress: 0;
   position: absolute;
   z-index: 2;
-  top: calc(var(--practice-hero-y) * (1 - var(--practice-heading-progress))
-    + var(--practice-shelf-y) * var(--practice-heading-progress));
+  top: var(--practice-hero-y);
+  font-size: var(--practice-shelf-title);
   inset-inline: var(--scene-gutter);
   display: grid;
   gap: var(--practice-heading-gap);
@@ -85,8 +85,8 @@
   pointer-events: none;
 }
 .mode-copy h1 {
-  font: 400 calc(var(--scene-display) * (1 - var(--practice-heading-progress))
-    + var(--practice-shelf-title) * var(--practice-heading-progress))/1.13 var(--font);
+  transform-origin: top center;
+  font: 400 var(--scene-display)/1.13 var(--font);
   letter-spacing: -.019em;
 }
 .mode-copy-options { display: grid; }
@@ -97,11 +97,8 @@
   letter-spacing: .035em;
   text-transform: uppercase;
   text-wrap: balance;
-  opacity: clamp(0, 1 - var(--practice-heading-progress) * 2.4, 1);
 }
-.mode-copy .home-categories {
-  opacity: clamp(0, (var(--practice-heading-progress) - .52) * 2.08, 1);
-}
+.mode-copy .home-categories { opacity: 0; }
 .mode-copy:not([inert]) .home-categories:not([inert]) {
   pointer-events: auto;
 }
