@@ -204,8 +204,7 @@
   .talk-keyboard-toolbar { gap: 0; padding-block: 8px; }
 }
 
-/* Both turns share the viewport centre. Reserve a band above the answer
-   for the previous speaker, including on short screens with a keyboard. */
+/* Bound both turns independently so long messages scroll on short screens. */
 .talk-screen:has(.talk-native) {
   --answer-band: clamp(48px, 100cqh - 270px, min(24cqh, 126px));
   --prompt-band: clamp(44px, 50cqh - var(--answer-band) / 2 - 62px, 108px);
@@ -214,10 +213,10 @@
   align-self: center;
   height: var(--prompt-band);
 }
-.talk-screen[data-phase='user']:has(.talk-native) .talk-scroll {
+.talk-screen[data-phase='user']:not([data-talk-keyboard]):has(.talk-native) .talk-scroll {
   translate: 0 calc(var(--answer-band) / -2 - 6px);
 }
-.talk-screen[data-phase='user']:has(.talk-native) .talk-live .talk-message { translate: 0 -50%; }
+.talk-screen[data-phase='user']:not([data-talk-keyboard]):has(.talk-native) .talk-live .talk-message { translate: 0 -50%; }
 .talk-dock:has(.talk-composer:not([hidden]) .talk-native),
 .talk-composer:has(.talk-native) {
   display: grid;
@@ -257,7 +256,7 @@
   .talk-screen:not([data-composing]) .talk-live .talk-message { margin-bottom: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .talk-screen[data-phase='user']:has(.talk-native) :is(.talk-scroll, .talk-live .talk-message) {
+  .talk-screen[data-phase='user']:has(.talk-native) :is(.talk-scroll, .talk-live, .talk-live .talk-message) {
     transition: translate 420ms var(--dialogue-ease);
   }
   .talk-screen[data-phase='user'] .talk-native {
@@ -311,6 +310,24 @@
 .talk-screen[data-talk-keyboard] .talk-header { margin-top: 0; }
 .talk-screen[data-talk-keyboard] {
   --talk-bottom: 0px;
+  --turn-gap: clamp(16px, 7cqh, 24px);
   padding-block: calc(var(--talk-viewport-top) + 10px) calc(var(--talk-viewport-bottom) + 10px);
+}
+/* Size the live region to the actual question, including the author when
+   visible. Translate the author's half-line so the rise starts smoothly. */
+.talk-screen[data-talk-keyboard] .talk-live {
+  align-self: center;
+  height: auto;
+  max-height: 100%;
+}
+.talk-screen[data-talk-keyboard] .talk-live .talk-message { margin-bottom: 0; }
+@container (height >= 80px) {
+  .talk-screen[data-talk-keyboard]:not([data-phase='user']) .talk-live { translate: 0 -9px; }
+}
+.talk-screen[data-talk-keyboard][data-phase='user'] .talk-scroll {
+  translate: 0 calc(var(--prompt-shift, 0px) - var(--turn-gap) / 2);
+}
+.talk-screen[data-talk-keyboard][data-phase='user'] .talk-answer {
+  translate: 0 calc(var(--answer-shift, 0px) + var(--turn-gap) / 2);
 }
 .space-shell:has(.talk-screen[data-talk-keyboard]) .space-tabs { display: none; }
