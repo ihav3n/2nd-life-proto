@@ -47,50 +47,59 @@ function createField(points) {
 }
 
 export function makeProfileChart(metrics) {
-  const points = profileAxes.map(([key, , sample], index) => {
-    const score = metrics?.[key] ?? sample;
-    const color = score < 40 ? '#538fff' : score < 70 ? '#ff7968' : '#ffd275';
-    return { ...profilePoint(index, score), color };
-  });
+  const points = profileAxes.map(([key, , sample], index) =>
+    profilePoint(index, metrics ? metrics[key] : sample));
   const chart = document.createElement('div');
   chart.className = 'portrait-model';
   chart.style.aspectRatio = '1';
   chart.dataset.empty = String(!metrics);
-  const field = createField(points);
-  chart.append(field);
-  if (!metrics) {
-    field.style.inset = '-13%';
-    return chart;
-  }
 
-  const svg = svgElement('svg', { viewBox: '-14 -14 332 332', fill: 'none' });
-  const grid = svgElement('g', { stroke: '#fff', 'stroke-width': .8, 'stroke-opacity': .24 });
-  grid.append(svgElement('circle', { cx: center, cy: center, r: axisRadius, 'stroke-dasharray': '1 5' }));
+  // Canvas clipping and the SVG share the exact same vertices, even on WebKit.
+  const size = metrics ? 332 : 274;
+  const origin = center - size / 2;
+  const fraction = value => (value - origin) / size;
+  const field = createField(points.map(({ x, y, score }) => ({
+    x: fraction(x), y: fraction(y), score: score / 100,
+  })));
+  field.style.clipPath = `polygon(${field.points.map(({ x, y }) => `${x * 100}% ${y * 100}%`).join(', ')})`;
+  const svg = svgElement('svg', { viewBox: `${origin} ${origin} ${size} ${size}`, fill: 'none' });
+  const polygon = vertices => vertices.map(({ x, y }) => `${x},${y}`).join(' ');
+  const grid = svgElement('g', { stroke: '#fff', 'stroke-width': .9 });
+  for (const score of [50, 100]) {
+    const ring = profileAxes.map((_, index) => profilePoint(index, score));
+    grid.append(svgElement('polygon', {
+      points: polygon(ring), 'stroke-opacity': score === 100 ? .38 : .22,
+      ...(score === 50 ? { 'stroke-dasharray': '2 3' } : { 'data-portrait-ring': '' }),
+    }));
+  }
   profileAxes.forEach(([, name], index) => {
     const edge = profilePoint(index, 100);
+    grid.append(svgElement('line', {
+      x1: center, y1: center, x2: edge.x, y2: edge.y, 'stroke-opacity': .22,
+    }));
+    if (!metrics) return;
     const dx = edge.x - center;
     const dy = edge.y - center;
     const vertical = Math.abs(dx) < 1;
-    grid.append(svgElement('line', { x1: center, y1: center, x2: edge.x, y2: edge.y }));
     const label = svgElement('text', {
       x: center + dx * 1.4, y: center + dy * (vertical ? 1.2 : 1.77) + 4,
-      fill: '#d9d7df', stroke: 'none', class: 'portrait-axis-label',
+      fill: '#e4e4e8', stroke: 'none', class: 'portrait-axis-label',
       'text-anchor': vertical ? 'middle' : dx > 0 ? 'end' : 'start',
     });
     label.textContent = name;
     grid.append(label);
   });
   svg.append(grid, svgElement('polygon', {
-    points: points.map(({ x, y }) => `${x},${y}`).join(' '),
-    stroke: '#fff', 'stroke-width': 1.1, 'stroke-opacity': .75,
+    points: polygon(points), 'data-portrait-outline': '',
+    stroke: '#fff', 'stroke-width': 1.1, 'stroke-opacity': .78,
   }));
-  for (const [index, { x, y, color }] of points.entries()) {
+  for (const [index, { x, y }] of points.entries()) {
     svg.append(svgElement('circle', {
-      cx: x, cy: y, r: 4.4, fill: color, stroke: '#090c15', 'stroke-width': 1.4,
-      'data-portrait-point': index,
+      cx: x, cy: y, r: 4.3, fill: '#fff', stroke: '#090c15', 'stroke-width': 1.1,
+      'stroke-opacity': .55, 'data-portrait-point': index,
     }));
   }
-  chart.append(svg);
+  chart.append(field, svg);
   return chart;
 }
 

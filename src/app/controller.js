@@ -449,8 +449,10 @@ export function mountApp(model) {
   async function startQuiz(returnTo = 'chooser', fromCards = false) {
     quizReturn = returnTo;
     quizFromOnboarding = fromCards;
-    spaces.show('quiz', { background: fromCards ? 'intro' : undefined });
-    quiz.show({ fromCards, startQuestions: returnTo === 'profile' });
+    const startQuestions = returnTo === 'profile';
+    spaces.show('quiz', { background: fromCards ? 'intro' : startQuestions ? spaces.current : undefined });
+    await quiz.show({ fromCards, startQuestions });
+    if (startQuestions) spaces.clearBackdrop('quiz');
     if (fromCards) {
       await onboardingController.turnToOffer();
       spaces.clearBackdrop('quiz');

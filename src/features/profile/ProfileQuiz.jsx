@@ -67,7 +67,8 @@ export function ProfileQuiz() {
         </div>
       </section>
       <section className="quiz-result" id="quiz-result" aria-labelledby="quiz-result-title" hidden>
-        <div className="quiz-result-body">
+        {/* Keep the wave's snapshot black. The live portrait fades in behind it. */}
+        <div className="quiz-result-body" data-dw-skip="">
           <header>
             <h1 id="quiz-result-title" tabIndex="-1">
               Ваш портрет общения
@@ -79,7 +80,7 @@ export function ProfileQuiz() {
             <ProfileMetrics id="quiz-result-metrics" />
           </div>
         </div>
-        <footer className="intro-footer">
+        <footer className="intro-footer" data-dw-skip="">
           <button className="primary-button" id="quiz-done" type="button">
             Понятно
           </button>

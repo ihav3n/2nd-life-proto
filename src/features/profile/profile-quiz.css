@@ -12,7 +12,7 @@
   flex-direction: column;
   padding-block: var(--intro-top) var(--intro-bottom);
 }
-.quiz-offer { touch-action: pan-y; }
+.quiz-offer { touch-action: pan-y; isolation: isolate; }
 .quiz-offer-nav {
   position: absolute;
   z-index: 2;
@@ -148,9 +148,9 @@
   gap: 22px;
   padding-block: 12px 28px;
   scrollbar-width: none;
-  mask-image: linear-gradient(black calc(100% - 24px), transparent);
 }
-.quiz-result header { text-align: center; }
+/* The heading is the first live content over the fading wave canvas. */
+.quiz-result header { z-index: 2; text-align: center; }
 .quiz-questions, .quiz-result { background: var(--background); }
 .quiz-result h1 { font-size: clamp(23px, 6.5vw, 27px); letter-spacing: -.025em; }
 .quiz-result header p {

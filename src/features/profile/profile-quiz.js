@@ -1,7 +1,7 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
 import { makeProfileChart, renderProfileMetrics, revealProfileChart } from './profile-chart.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
-import { playPortraitWave } from './portrait-wave.js';
+import { playPortraitWave, portraitRevealDelay } from './portrait-wave.js';
 
 const choicesForAddress = [
   ['Он / его', 'он/его'],
@@ -31,6 +31,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   const questionBody = questions.querySelector('.quiz-question-body');
   const choices = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
   let step = -1;
   let pronouns;
   let portrait;
@@ -111,12 +112,63 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     questionBody.scrollTop = 0;
   }
 
+  function rise(element, delay, duration) {
+    return element.animate([
+      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { delay, duration, easing, fill: 'backwards' });
+  }
+
+  async function enterQuestions() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      drawQuestion(-1);
+      showPanel('questions');
+      if (!reducedMotion.matches && questions.animate) {
+        // Keep the invitation behind the incoming panel until it is opaque.
+        offer.hidden = fromProfile;
+        const animations = [
+          questions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing }),
+          rise(questions.querySelector('.quiz-header'), 35, 200),
+          rise(questionBody.querySelector('.quiz-prompt'), 75, 240),
+          rise(answers, 125, 220),
+        ];
+        await Promise.allSettled(animations.map(animation => animation.finished));
+      }
+    } finally {
+      offer.hidden = true;
+      setBusy(false);
+      title.focus({ preventScroll: true });
+    }
+  }
+
   function drawResult(value) {
     byId('quiz-result-summary').textContent = resultSummaries[value.attachmentType];
     const chart = makeProfileChart(value.metrics);
     byId('quiz-result-chart').replaceChildren(chart);
     renderProfileMetrics(byId('quiz-result-metrics'), value.metrics);
     return chart;
+  }
+
+  function revealResult(chart, start) {
+    const animations = revealProfileChart(chart);
+    for (const { effect } of animations) {
+      effect.updateTiming({ delay: start + 220 + effect.getTiming().delay });
+    }
+    animations.push(
+      rise(byId('quiz-result-title'), start, 320),
+      rise(byId('quiz-result-summary'), start + 110, 320),
+    );
+    const metrics = byId('quiz-result-metrics');
+    animations.push(metrics.animate([{ opacity: 0 }, { opacity: 1 }], {
+      delay: start + 360, duration: 280, easing, fill: 'backwards',
+    }));
+    for (const [index, row] of Array.from(metrics.children).entries()) {
+      animations.push(rise(row, start + 430 + index * 65, 280));
+    }
+    animations.push(rise(result.querySelector('footer'), start + 820, 280));
+    return animations;
   }
 
   async function completeQuiz(source) {
@@ -128,9 +180,13 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     try {
       if (!reducedMotion.matches && result.animate) {
         screen.dataset.panel = 'result';
-        const animations = revealProfileChart(chart);
+        const wave = playPortraitWave(screen, questions, result, source);
+        // Without WebGL the library runs a short crossfade instead of the lens.
+        const delay = screen.querySelector(':scope > canvas') ? portraitRevealDelay : 180;
+        const animations = revealResult(chart, delay);
         try {
-          await playPortraitWave(screen, questions, result, source);
+          const reveal = Promise.allSettled(animations.map(animation => animation.finished));
+          await Promise.all([wave, reveal]);
         } finally {
           animations.forEach(animation => animation.cancel());
         }
@@ -152,7 +208,6 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
 
     try {
       if (!reducedMotion.matches) {
-        const easing = getComputedStyle(screen).getPropertyValue('--dialogue-ease').trim();
         const exit = outgoing.animate([{ opacity: 1 }, { opacity: 0 }], {
           delay: stayingInQuestions ? 35 : 0, duration: 75, easing, fill: 'both',
         });
@@ -177,7 +232,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     return transition('questions', title, () => drawQuestion(index));
   }
 
-  byId('quiz-start').addEventListener('click', () => moveQuestion(-1));
+  byId('quiz-start').addEventListener('click', enterQuestions);
   byId('quiz-back').addEventListener('click', () => {
     if (busy) return;
     if (step !== -1) moveQuestion(step - 1);
@@ -211,10 +266,10 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       backToCards = fromCards;
       fromProfile = startQuestions;
       offerBack.hidden = !fromCards;
-      if (fromProfile) drawQuestion(-1);
-      showPanel(fromProfile ? 'questions' : 'offer');
+      if (fromProfile) return enterQuestions();
+      showPanel('offer');
       setBusy(fromCards);
-      if (!fromCards) (fromProfile ? title : offerTitle).focus({ preventScroll: true });
+      if (!fromCards) offerTitle.focus({ preventScroll: true });
     },
     finishArrival() {
       setBusy(false);
