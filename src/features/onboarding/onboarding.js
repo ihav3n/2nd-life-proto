@@ -16,10 +16,9 @@ export function mountOnboarding({ onComplete, onSkip }) {
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const radius = Number.parseFloat(getComputedStyle(stage).perspective);
+  let radius = 0;
   let angleStep = 0;
   let offerProgress = 0;
-  let moving = false;
   let carousel;
 
   const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
@@ -41,33 +40,52 @@ export function mountOnboarding({ onComplete, onSkip }) {
     const art = makeCaseMotif(motif);
     art.classList.add('onboarding-card-art');
     card.append(art, copy);
-    return card;
+    return { card, art, heading, text };
   });
-  track.replaceChildren(...cards);
+  track.replaceChildren(...cards.map(({ card }) => card));
 
   function measure() {
-    // Neighboring cards are tangent to the same circle, with a small gap between their edges.
-    angleStep = 2 * Math.atan(cards[0].offsetWidth / (2 * radius)) + 12 / radius;
+    const width = cards[0].card.offsetWidth;
+    if (!width) return;
+    // A radius of one card width keeps the same turn and a 12px seam on every phone.
+    radius = width;
+    angleStep = 2 * Math.atan(.5) + 12 / radius;
     carousel.repaint();
   }
 
   function transform(offset, centered = false) {
     const angle = offset * angleStep;
     const x = radius * Math.sin(angle);
-    const z = radius * (1 - Math.cos(angle));
+    // Keep the nearer edge in the screen plane, clear of the counter and skip button.
+    const z = -Math.abs(x) / 2;
     const translation = centered ? '-50%' : '0px';
-    return `translate3d(calc(${translation} + ${x}px), ${translation}, ${z}px) rotateY(${-angle}rad)`;
+    return `translate3d(calc(${translation} + ${x}px), ${translation}, ${z}px) rotateY(${angle}rad)`;
+  }
+
+  function paintLayers({ art, heading, text }, offset) {
+    const distance = Math.abs(offset);
+    const shift = reduceMotion.matches ? 0 : clamp(offset, -1, 1);
+    const depth = Math.abs(shift);
+    art.style.transform = shift ? `translate(${-shift * 62}%, ${-depth * 16}%) scale(${1 + depth * .18})` : '';
+    heading.style.transform = shift ? `translate(${-shift * 9}%, ${depth * 8}%)` : '';
+    text.style.transform = shift ? `translate(${shift * 7}%, ${depth * 34}%)` : '';
+    art.style.opacity = String(.92 * clamp(1.2 - distance * 1.3, 0, 1));
+    heading.style.opacity = String(clamp(1.3 - distance * 1.55, 0, 1));
+    text.style.opacity = String(clamp(1.2 - distance * 1.7, 0, 1));
   }
 
   function paint(index, phase = 0) {
     const position = index + phase + offerProgress;
-    cards.forEach((card, order) => {
+    cards.forEach((layers, order) => {
+      const { card } = layers;
       const offset = order - position;
       const distance = Math.abs(offset);
-      card.style.visibility = distance < 1.65 ? 'visible' : 'hidden';
+      const visible = distance < 1.65;
+      card.style.visibility = visible ? 'visible' : 'hidden';
+      if (!visible) return;
       card.style.transform = transform(offset, true);
       card.style.opacity = String(1 - Math.min(distance, 1) * .28);
-      card.style.setProperty('--card-copy-opacity', String(clamp(1.2 - distance * 1.45, 0, 1)));
+      paintLayers(layers, offset);
     });
     if (screen.dataset.view === 'quiz-travel') {
       quizCard.style.transform = transform(1 - offerProgress);
@@ -80,7 +98,7 @@ export function mountOnboarding({ onComplete, onSkip }) {
   function select(index) {
     screen.dataset.step = String(index);
     progress.textContent = `${index + 1} / ${cards.length}`;
-    cards.forEach((card, order) => {
+    cards.forEach(({ card }, order) => {
       card.classList.toggle('is-current', order === index);
       card.setAttribute('aria-hidden', String(order !== index));
     });
@@ -94,20 +112,19 @@ export function mountOnboarding({ onComplete, onSkip }) {
     paint,
     onChange: select,
     onMovingChange(value) {
-      moving = value;
       track.classList.toggle('is-dragging', value);
     },
     getTappedIndex(event) {
       const card = event.target.closest('.onboarding-card');
       return card ? Number(card.dataset.index) : undefined;
     },
-    getWidth: () => track.clientWidth * .78,
+    getWidth: () => radius * angleStep,
     lockAxis: true,
     wheel: true,
   });
 
   nextButton.addEventListener('click', () => {
-    if (screen.hidden || stage.inert || moving) return;
+    if (screen.hidden || stage.inert) return;
     if (carousel.getIndex() < cards.length - 1) carousel.moveBy(1, { deliberate: true });
     else onComplete();
   });

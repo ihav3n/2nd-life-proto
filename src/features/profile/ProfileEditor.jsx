@@ -1,3 +1,5 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
+
 export function ProfileEditor() {
   return (
     <section
@@ -8,16 +10,8 @@ export function ProfileEditor() {
       hidden
     >
       <header className="space-conversation-header">
-        <button className="space-back" id="profile-editor-back" type="button" aria-label="Назад в профиль">
-          <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true">
-            <path
-              d="M18 8H3m5-5L3 8l5 5"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+        <button className="icon-button" id="profile-editor-back" type="button" aria-label="Назад в профиль">
+          <NavIcon name="back" />
         </button>
         <h1 id="profile-editor-title" tabIndex="-1">
           Данные профиля

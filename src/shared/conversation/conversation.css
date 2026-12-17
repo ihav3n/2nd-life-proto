@@ -23,8 +23,8 @@
   min-height: 48px;
   align-items: center;
 }
-.talk-exit { justify-self: start; padding-inline: 5px; font-size: 11px; }
-.talk-header .hint-button { margin-inline-end: -7px; }
+.talk-exit { justify-self: start; margin-inline-start: -4px; }
+.talk-header .hint-button { margin-inline-end: -4px; }
 .talk-identity { min-width: 0; text-align: center; }
 .talk-identity h1 {
   font: 400 12px/1.35 var(--speaker-font);

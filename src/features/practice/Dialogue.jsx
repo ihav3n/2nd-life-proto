@@ -1,3 +1,4 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
 import { DemoReply } from '../../shared/conversation/DemoReply.jsx';
 
 export function Dialogue() {
@@ -12,8 +13,8 @@ export function Dialogue() {
       hidden
     >
       <header className="call-header talk-header">
-        <button className="text-button talk-exit" id="exit-practice" type="button" aria-haspopup="dialog">
-          Выйти
+        <button className="icon-button talk-exit" id="exit-practice" aria-label="Выйти" type="button" aria-haspopup="dialog">
+          <NavIcon name="close" />
         </button>
         <div className="talk-identity">
           <h1 id="call-speaker">Практика</h1>
@@ -21,22 +22,8 @@ export function Dialogue() {
             Говорит
           </p>
         </div>
-        <button className="space-back hint-button" id="hint-button" type="button" aria-label="Подсказка">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M9 18h6m-5 3h4m1-3c0-1.5.6-2.4 1.5-3.3A6 6 0 1 0 7.5 14.7C8.4 15.6 9 16.5 9 18"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M12 2v1.5M4.9 4.9 6 6M2 12h1.5m17 0H22M18 6l1.1-1.1"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
+        <button className="icon-button hint-button" id="hint-button" type="button" aria-label="Подсказка">
+          <NavIcon name="hint" />
         </button>
       </header>
       <div id="presence" className="presence" aria-hidden="true"></div>

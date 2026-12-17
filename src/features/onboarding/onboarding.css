@@ -73,14 +73,12 @@
   display: grid;
   justify-items: center;
   gap: 10px;
-  opacity: var(--card-copy-opacity, 1);
 }
 .onboarding-card-art {
   display: block;
   width: min(48%, 118px);
   max-height: 120px;
   overflow: visible;
-  opacity: calc(var(--card-copy-opacity, 1) * .92);
   pointer-events: none;
 }
 .onboarding-card-copy h1 {
@@ -106,10 +104,7 @@
   position: absolute;
   z-index: 3;
   top: max(4px, var(--safe-top));
-  right: max(14px, env(safe-area-inset-right));
-  min-height: 44px;
-  padding-inline: 8px;
-  font-size: 13px;
+  right: max(calc(var(--scene-gutter) - 4px), env(safe-area-inset-right));
 }
 .onboarding-position {
   position: absolute;

@@ -1,3 +1,5 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
+
 export function HintDialog() {
   return (
     <dialog
@@ -9,15 +11,7 @@ export function HintDialog() {
       <div className="dialog-layout">
         <header className="dialog-header">
           <button className="icon-button" id="close-hint-button" type="button" aria-label="Закрыть подсказку">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="m14 6-6 6 6 6"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <NavIcon name="back" />
           </button>
           <div className="helper-identity">
             <p>Помощник</p>

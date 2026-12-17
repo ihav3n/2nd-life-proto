@@ -1,3 +1,5 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
+
 export function Onboarding() {
   return (
     <section
@@ -9,8 +11,8 @@ export function Onboarding() {
       hidden
     >
       <output className="onboarding-position" id="onboarding-position" aria-hidden="true"></output>
-      <button className="text-button onboarding-skip" id="onboarding-skip" type="button">
-        Пропустить
+      <button className="icon-button onboarding-skip" id="onboarding-skip" type="button" aria-label="Пропустить" title="Пропустить знакомство">
+        <NavIcon name="close" />
       </button>
       <div className="onboarding-stage">
         <div
