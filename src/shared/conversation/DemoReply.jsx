@@ -17,7 +17,7 @@ export function DemoReply() {
   return (
     <>
       <button className="text-button talk-reply" type="button">
-        Написать
+        Ответить
       </button>
       <div className="talk-keyboard-panel" hidden>
         <div className="talk-keyboard-toolbar">
@@ -25,10 +25,10 @@ export function DemoReply() {
             Отмена
           </button>
           <button className="talk-send" type="button">
-            Отправить
+            Вставить пример
           </button>
         </div>
-        <button className="talk-keyboard" type="button" aria-label="Напечатать ответ">
+        <button className="talk-keyboard" type="button" aria-label="Вставить пример ответа">
           <img src="/assets/keyboard.png" alt="" width="1206" height="996" draggable="false" />
         </button>
       </div>

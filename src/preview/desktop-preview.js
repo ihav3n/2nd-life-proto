@@ -68,8 +68,8 @@ export function mountDesktopPreview() {
       <details class="preview-options">
         <summary aria-label="Другие действия">···</summary>
         <div class="preview-menu">
-          <button type="button" class="preview-reload">Перезапустить</button>
-          <button type="button" class="preview-fresh">Чистый запуск</button>
+          <button type="button" class="preview-reload">Перезапустить сцену</button>
+          <button type="button" class="preview-fresh">Сбросить тестовый прогресс</button>
           <button type="button" class="preview-copy">Скопировать ссылку</button>
           <a class="preview-plain" href="?plain=1" target="_blank" rel="noopener">Открыть без рамки ↗</a>
         </div>

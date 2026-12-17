@@ -26,7 +26,7 @@ export function ProfileQuiz() {
             className="icon-button quiz-close"
             type="button"
             data-quiz-skip=""
-            aria-label="Пропустить опрос"
+            aria-label="Пропустить тест"
           >
             <NavIcon name="close" />
           </button>
@@ -45,14 +45,14 @@ export function ProfileQuiz() {
           <button className="icon-button" id="quiz-back" type="button" aria-label="Назад">
             <NavIcon name="back" />
           </button>
-          <div className="quiz-progress" id="quiz-progress" role="progressbar" aria-label="Прогресс опроса">
+          <div className="quiz-progress" id="quiz-progress" role="progressbar" aria-label="Прогресс теста">
             <span className="progress-track" id="quiz-progress-track" aria-hidden="true"></span>
           </div>
           <button
             className="icon-button quiz-skip"
             type="button"
             data-quiz-skip=""
-            aria-label="Пропустить опрос"
+            aria-label="Закрыть тест"
           >
             <NavIcon name="close" />
           </button>
@@ -83,9 +83,7 @@ export function ProfileQuiz() {
         <footer className="intro-footer" data-dw-skip="">
           <span className="quiz-result-fade" aria-hidden="true" />
           <span className="quiz-result-fade" aria-hidden="true" />
-          <button className="primary-button" id="quiz-done" type="button">
-            Понятно
-          </button>
+          <button className="primary-button" id="quiz-done" type="button" />
         </footer>
       </section>
     </section>

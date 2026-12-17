@@ -100,6 +100,7 @@ export function mountOnboarding({ onComplete }) {
 
   function select(index) {
     screen.dataset.step = String(index);
+    nextButton.textContent = index === cards.length - 1 ? 'Составить профиль' : 'Дальше';
     progress.setAttribute('aria-valuenow', String(index + 1));
     cards.forEach((card, order) => {
       segments[order].toggleAttribute('data-reached', order <= index);

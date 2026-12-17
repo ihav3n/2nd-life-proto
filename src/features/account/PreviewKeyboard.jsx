@@ -77,6 +77,7 @@ function Keyboard({ step, inputRef }) {
     );
   }
 
+  const lettersKey = language === 'ru' ? 'АБВ' : 'ABC';
   const remove = button('delete', 'Удалить символ', (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 4H20Q22 4 22 6V18Q22 20 20 20H9L2 12Z M11 9L17 15M17 9L11 15" />
@@ -112,8 +113,8 @@ function Keyboard({ step, inputRef }) {
           </div>
         ))}
         <div className="preview-keyboard-row">
-          {button('symbols', symbols ? 'Буквы' : 'Цифры и знаки', symbols ? (language === 'ru' ? 'АБВ' : 'ABC') : '123')}
-          {button('language', 'Сменить язык', language === 'ru' ? 'EN' : 'RU')}
+          {button('symbols', symbols ? lettersKey + ' — буквы' : '123 — цифры и знаки', symbols ? lettersKey : '123')}
+          {button('language', language === 'ru' ? 'EN — английская раскладка' : 'RU — русская раскладка', language === 'ru' ? 'EN' : 'RU')}
           {step === 'email' && button('@')}
           {button('space', 'Пробел', '')}
           {step === 'email' && button('.')}

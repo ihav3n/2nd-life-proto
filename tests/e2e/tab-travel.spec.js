@@ -19,6 +19,7 @@ test('portrait controls stay above scrolling metrics and the top fade follows th
   await profile.evaluate(node => { node.scrollTop = node.scrollHeight; });
   await expect.poll(() => fadeOpacity(heading)).toBe(1);
   expect((await heading.boundingBox()).y).toBe(start.y);
+  await expectAlignedPortrait(page);
   await expect(profile.locator('#profile-edit-button')).toBeInViewport({ ratio: 1 });
   await expect(profile.locator('.profile-login')).toBeInViewport({ ratio: 1 });
   await profile.evaluate(node => { node.scrollTop = 0; });
@@ -64,11 +65,54 @@ test('the shelf follows tab swipes, including cancellation and a return from ref
   await page.locator('[data-space="profile"]').click();
   await expect(shell).toHaveAttribute('data-view', 'profile');
   expect(await fadeOpacity(tabs)).toBe(0);
-  await expect(page.locator('#profile-empty .portrait-model canvas')).toBeVisible();
-  await expect(page.locator('.mode-material')).toBeHidden();
+  await expect(page.locator('#profile-empty .portrait-model svg')).toBeVisible();
+  await expect(page.locator('.mode-material[data-portrait-plane="1"] canvas')).toBeVisible();
   await page.locator('[data-space="practice"]').click();
   await expect(shell).toHaveAttribute('data-view', 'chooser');
   await expect(scroll).toHaveJSProperty('scrollTop', 690);
   await page.locator('.case-card[aria-hidden="false"] .case-start').click();
   await expect(page.locator('#call')).toBeVisible();
+});
+
+async function expectAlignedPortrait(page) {
+  await expect.poll(() => page.evaluate(() => {
+    const art = document.querySelector('.mode-material').getBoundingClientRect();
+    const grid = [...document.querySelectorAll('#profile-screen .portrait-model svg')]
+      .find(node => node.getClientRects().length)?.getBoundingClientRect();
+    if (!grid) return Infinity;
+    return Math.max(Math.abs(grid.x - art.x), Math.abs(grid.y - art.y), Math.abs(grid.width - art.width));
+  })).toBeLessThan(1);
+}
+
+test('one drop follows a profile swipe, cancellation and return to practice', async ({ page }) => {
+  await openPractice(page);
+  const art = page.locator('.mode-material');
+  const canvas = await art.locator('canvas').elementHandle();
+  await expect(art).toHaveCSS('opacity', '1');
+  await page.mouse.move(45, 340);
+  await page.mouse.down();
+  await page.mouse.move(178, 340, { steps: 5 });
+  const amount = Number(await art.getAttribute('data-portrait-plane'));
+  expect(amount).toBeGreaterThan(0);
+  expect(amount).toBeLessThan(1);
+  await expectAlignedPortrait(page);
+  await expect(art).toHaveCSS('opacity', '1');
+  await page.mouse.move(45, 340, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('#profile-screen')).toBeHidden();
+  await expect(art).toHaveAttribute('data-portrait-plane', '0');
+  await page.mouse.down();
+  await page.mouse.move(280, 340, { steps: 6 });
+  await page.mouse.up();
+  await expect(art).toHaveAttribute('data-portrait-plane', '1');
+  await expectAlignedPortrait(page);
+  const field = page.locator('#profile-empty emsi-thermal');
+  await expect(art).toHaveCSS('clip-path', await field.evaluate(node => getComputedStyle(node).clipPath));
+  await expect(field.locator('canvas')).toBeHidden();
+  await expect(art).toHaveCSS('opacity', '1');
+  expect(await canvas.evaluate(node => node.isConnected)).toBe(true);
+  await page.locator('[data-space="practice"]').click();
+  await expect(art).toHaveAttribute('data-portrait-plane', '0');
+  await expect(art).toHaveCSS('clip-path', 'none');
+  expect(await canvas.evaluate(node => node.isConnected)).toBe(true);
 });

@@ -15,6 +15,22 @@ async function expectGlowAtSend(orb, send) {
   }).toBeCloseTo(0, 0);
 }
 
+async function expectBalancedTurn(screen) {
+  await expect.poll(() => screen.evaluate(panel => {
+    const controls = panel.querySelector('.talk-header, #reflection-archive-open:not([hidden])');
+    const top = controls?.getBoundingClientRect().bottom ?? panel.querySelector('.talk-native').getBoundingClientRect().top;
+    const prompt = panel.querySelector('.talk-live .talk-message').getBoundingClientRect();
+    const answer = panel.querySelector('textarea').getBoundingClientRect();
+    const send = panel.querySelector('.talk-send').getBoundingClientRect();
+    const above = prompt.top - top;
+    const below = send.top - answer.bottom;
+    return {
+      clear: above > 0 && answer.top > prompt.bottom && below > 0,
+      difference: above - below,
+    };
+  })).toEqual({ clear: true, difference: expect.closeTo(0, 0) });
+}
+
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error; });
   await openPractice(page);
@@ -59,6 +75,9 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(transcript).not.toContainText('С чего хочется начать');
   await expect(transcript).toContainText('Кому вам было трудно отказать');
   await expect(input).toHaveValue('');
+  await expect(page.locator('#reflection-archive-open')).toBeVisible();
+  await input.fill('Коллеге');
+  await expectBalancedTurn(page.locator('#reflection-screen'));
   await page.evaluate(() => {
     delete visualViewport.height;
     visualViewport.dispatchEvent(new Event('resize'));
@@ -160,8 +179,8 @@ for (const mode of ['reflection', 'practice']) {
     await expect(input).toBeFocused();
     const answer = 'Первая строка\nВторая строка\n'.repeat(6);
     await input.fill(answer);
+    await expectBalancedTurn(page.locator(mode === 'practice' ? '#call' : '#reflection-screen'));
     const box = await input.boundingBox();
-    expect(box.y + box.height / 2).toBeCloseTo(53 + 268 / 2, 0);
     expect(box.y).toBeGreaterThan(53);
     expect(box.height).toBeGreaterThan(24);
     expect(box.y + box.height).toBeLessThan((await send.boundingBox()).y);
@@ -202,7 +221,6 @@ for (const mode of ['practice', 'reflection']) {
     });
     // The short opening line can finish between Playwright commands. Read
     // the streaming glyphs, their layout and the controls in a single frame.
-    const line = screen.locator('.talk-live .talk-line').first();
     const opening = await screen.evaluate(async panel => {
       const input = panel.querySelector('textarea');
       while (panel.dataset.phase !== 'user') {
@@ -235,14 +253,14 @@ for (const mode of ['practice', 'reflection']) {
     await field.fill('Мне важно');
     await expect(send).toBeVisible();
     await expect(send).toBeEnabled();
-    await expect.poll(() => centerY(line)).toBeLessThan(140);
-    expect(await centerY(field)).toBeCloseTo(205, 0);
+    await expectBalancedTurn(screen);
     await expect(field).toHaveValue('Мне важно');
     await expect(screen.getByText('Вы', { exact: true })).toHaveCount(0);
     const size = () => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
     const initial = await size();
     await field.fill('Мне важно, чтобы ты сначала спрашивал, можно ли переслать мои сообщения.');
     await expect.poll(size).toBeLessThan(initial);
+    await expectBalancedTurn(screen);
     await send.tap();
     await expect(screen.locator('.talk-live')).not.toContainText('Мне важно');
     await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();

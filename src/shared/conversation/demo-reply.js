@@ -4,6 +4,8 @@ import { fadeAway, fadeIn } from '../visual-fade.js';
 function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
+  const controls = screen.querySelector('.talk-header, #reflection-archive-open');
+  const live = screen.querySelector('.talk-live');
   const autoSize = CSS.supports('field-sizing: content');
   const viewport = window.visualViewport;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,7 +14,28 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   let inset = 0;
   let release;
 
+  // Both layers start at the centre of the form. Move their shared centre
+  // between the controls, then offset each by half the other layer's height.
+  // Only translations depend on these measurements, so wrapping stays stable.
+  const layout = new ResizeObserver(() => {
+    const bounds = form.getBoundingClientRect();
+    const top = controls.hidden ? bounds.top : controls.getBoundingClientRect().bottom;
+    const bottom = send.getBoundingClientRect().top;
+    const center = (top + bottom - bounds.top - bounds.bottom) / 2;
+    const prompt = live.getBoundingClientRect().height;
+    const answer = input.getBoundingClientRect().height;
+    screen.style.setProperty('--prompt-shift', (center - answer / 2) + 'px');
+    screen.style.setProperty('--answer-shift', (center + prompt / 2) + 'px');
+  });
+
+  function stopLayout() {
+    layout.disconnect();
+    screen.style.removeProperty('--prompt-shift');
+    screen.style.removeProperty('--answer-shift');
+  }
+
   function stopTracking() {
+    stopLayout();
     viewport?.removeEventListener('resize', scheduleViewport);
     viewport?.removeEventListener('scroll', scheduleViewport);
     clearTimeout(settle);
@@ -36,6 +59,9 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     screen.toggleAttribute('data-talk-keyboard', keyboard);
     screen.style.setProperty('--talk-viewport-top', top + 'px');
     screen.style.setProperty('--talk-viewport-bottom', (covered - top) + 'px');
+    if (keyboard && !previous) {
+      for (const node of [form, controls, send, live, input]) layout.observe(node);
+    } else if (!keyboard && previous) stopLayout();
 
     // Follow interactive changes directly. Ease only a discontinuous release,
     // compensating the pan immediately so the header stays under the safe area.
@@ -161,6 +187,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';
+    send.textContent = 'Вставить пример';
     draft.hidden = true;
     line.textContent = '';
     line.removeAttribute('aria-busy');
@@ -187,6 +214,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     const example = getExample();
     if (!example) return;
     answer = example;
+    send.textContent = 'Отправить';
     draft.hidden = false;
     keyboard.setAttribute('aria-disabled', 'true');
     cancelTyping = playTypedLine(line, answer, {

@@ -19,13 +19,13 @@ export function Review() {
       </div>
       <div className="review-actions">
         <button className="primary-button" id="restart-button" type="button">
-          Попробовать ещё раз
+          Повторить разговор
         </button>
         <button className="text-button" id="reflect-review-button" type="button">
           Разобрать в рефлексии
         </button>
         <button className="text-button" id="back-to-home-button" type="button">
-          Выйти из практики
+          К практике
         </button>
       </div>
     </section>

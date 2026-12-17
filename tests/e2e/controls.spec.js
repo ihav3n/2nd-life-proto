@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { openQuizOffer } from './onboarding.js';
 
-async function actionStyle(button) {
+async function flatActionStyle(button) {
   await expect(button).toBeVisible();
-  return button.evaluate(node => {
+  const action = await button.evaluate(node => {
     const style = getComputedStyle(node);
     return {
       height: node.offsetHeight,
@@ -15,12 +15,15 @@ async function actionStyle(button) {
       casing: style.textTransform,
       color: style.color,
       fill: style.backgroundColor,
-      glass: style.backgroundImage,
-      edge: getComputedStyle(node, '::after').backgroundImage,
+      image: style.backgroundImage,
+      overlay: getComputedStyle(node, '::after').content,
+      backdrop: style.backdropFilter,
       radius: style.borderRadius,
       shadow: style.boxShadow,
     };
   });
+  expect(action).toMatchObject({ image: 'none', overlay: 'none', backdrop: 'none', shadow: 'none' });
+  return action;
 }
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
@@ -28,22 +31,23 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await page.setViewportSize(viewport);
     await page.goto('/?plain=1');
     const next = page.locator('#onboarding-next');
-    const primary = await actionStyle(next);
-    expect(primary.height).toBe(53);
-    expect(primary.glass).toContain('radial-gradient');
+    const primary = await flatActionStyle(next);
+    expect(primary).toMatchObject({ height: 53, fill: 'rgb(238, 236, 232)', color: 'rgb(0, 0, 0)' });
     const bottomGap = button => button.evaluate(node => innerHeight - node.getBoundingClientRect().bottom);
     expect(await bottomGap(next)).toBeCloseTo(16, 0);
     for (let step = 0; step < 5; step++) await next.press('Enter');
     const offer = page.locator('#quiz-start');
-    expect(await actionStyle(offer)).toEqual(primary);
+    expect(await flatActionStyle(offer)).toEqual(primary);
     expect(await bottomGap(offer)).toBeCloseTo(16, 0);
     await offer.click();
     for (let step = 1; step <= 6; step++) {
       await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
-      await page.locator('#quiz-answers button').first().click();
+      const answer = page.locator('#quiz-answers button').first();
+      if (step === 1) expect((await flatActionStyle(answer)).height).toBeGreaterThanOrEqual(50);
+      await answer.click();
     }
     const done = page.locator('#quiz-done');
-    expect(await actionStyle(done)).toEqual(primary);
+    expect(await flatActionStyle(done)).toEqual(primary);
     expect(await bottomGap(done)).toBeCloseTo(16, 0);
   });
 }
@@ -51,20 +55,21 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
 test('only case actions use the compact primary size in practice', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
-  const primary = await actionStyle(page.locator('#onboarding-next'));
+  const primary = await flatActionStyle(page.locator('#onboarding-next'));
   await openQuizOffer(page);
   await page.locator('#quiz-offer .quiz-close').click();
   await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
   await expect(page.locator('#case-carousel')).toHaveJSProperty('inert', false);
   const start = page.locator('.case-card[aria-hidden="false"] .case-start');
-  expect(await actionStyle(start)).toEqual({ ...primary, height: 48 });
+  expect(await flatActionStyle(start)).toEqual({ ...primary, height: 48 });
   await start.click();
-  expect(await actionStyle(page.locator('#practice-composer .talk-send'))).toEqual(primary);
+  expect(await flatActionStyle(page.locator('#practice-composer .talk-send'))).toEqual(primary);
+  expect((await flatActionStyle(page.locator('#hint-button'))).height).toBe(48);
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/?desk=1&scene=dialogue&device=se');
   const composer = page.frameLocator('iframe').locator('#practice-composer');
-  expect(await actionStyle(composer.locator('.talk-send'))).toEqual(primary);
+  expect(await flatActionStyle(composer.locator('.talk-send'))).toEqual(primary);
 });
 
 test('keyboard focus follows the current card and reduced motion keeps presses still', async ({ page }) => {
@@ -85,51 +90,59 @@ test('keyboard focus follows the current card and reduced motion keeps presses s
   const next = page.locator('#onboarding-next');
   await next.focus();
   await expect(next).toBeFocused();
+  await expect(next).toHaveCSS('outline-style', 'solid');
   await page.keyboard.down('Space');
   await expect(next).toHaveCSS('scale', 'none');
   await expect(next).toHaveCSS('transform', 'none');
+  await flatActionStyle(next);
   await page.keyboard.up('Space');
   await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '3');
 });
 
-test('glass edges stay inside the controls and leave text actions plain', async ({ page }) => {
+test('primary actions stay flat on hover and press while retaining motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?plain=1');
+  const next = page.locator('#onboarding-next');
+  await next.hover();
+  await expect(next).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await flatActionStyle(next);
+  await page.mouse.down();
+  await expect(next).toHaveCSS('scale', '0.985');
+  await expect(next).toHaveCSS('background-color', 'rgb(214, 212, 209)');
+  await flatActionStyle(next);
+  await page.mouse.up();
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '2');
+});
+
+test('profile and signup actions stay flat with distinct primary and secondary fills', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');
-  const primary = await actionStyle(page.locator('#onboarding-next'));
+  const primary = await flatActionStyle(page.locator('#onboarding-next'));
   await openQuizOffer(page);
   await page.locator('#quiz-offer .quiz-close').click();
   const profile = page.locator('[data-space="profile"]');
-  await expect(profile).toHaveCSS('background-image', 'none');
+  await flatActionStyle(profile);
   await profile.click();
   const start = page.locator('#profile-start-quiz');
-  expect(await actionStyle(start)).toEqual(primary);
+  expect(await flatActionStyle(start)).toEqual(primary);
   const button = await start.boundingBox();
   const tabs = await page.locator('#space-tabs').boundingBox();
   expect(tabs.y - button.y - button.height).toBeCloseTo(16, 0);
-  await page.locator('.profile-login').click();
+  const login = page.locator('.profile-login');
+  expect((await flatActionStyle(login)).height).toBe(48);
+  await login.click();
 
   const providers = page.locator('.signup-providers > button');
-  expect(await actionStyle(providers.first())).toEqual(primary);
-  for (const button of [providers.first(), providers.nth(1)]) {
-    const edge = await button.evaluate(node => {
-      const style = getComputedStyle(node, '::after');
-      return {
-        image: style.backgroundImage,
-        mask: style.maskComposite,
-        pointerEvents: style.pointerEvents,
-        radius: style.borderRadius,
-        buttonRadius: getComputedStyle(node).borderRadius,
-      };
+  expect(await flatActionStyle(providers.first())).toEqual(primary);
+  for (const provider of [providers.nth(1), providers.nth(2)]) {
+    expect(await flatActionStyle(provider)).toMatchObject({
+      height: 53, fill: 'rgb(21, 21, 24)', color: 'rgb(239, 238, 236)',
     });
-    expect(edge.image).toMatch(/radial-gradient.*radial-gradient/);
-    expect(edge.mask).toContain('exclude');
-    expect(edge.pointerEvents).toBe('none');
-    expect(edge.radius).toBe(edge.buttonRadius);
-    await expect(button).toHaveCSS('backdrop-filter', 'none');
   }
-  await expect(page.locator('.signup-consent > button').first()).toHaveCSS('background-image', 'none');
+  await flatActionStyle(page.locator('.signup-consent > button').first());
   await providers.first().click();
-  expect(await actionStyle(page.locator('#signup .primary-button'))).toEqual(primary);
+  expect(await flatActionStyle(page.locator('#signup .primary-button'))).toEqual(primary);
 });
 
 test('desktop reflection keeps the preview status and hovered send action readable', async ({ page }) => {
@@ -142,6 +155,12 @@ test('desktop reflection keeps the preview status and hovered send action readab
   await send.hover();
   await expect(send).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(send).toHaveCSS('background-color', 'rgb(33, 77, 100)');
+  await flatActionStyle(send);
+  await page.mouse.down();
+  await expect(send).toHaveCSS('background-color', 'rgb(14, 41, 57)');
+  expect((await flatActionStyle(send)).color).toBe('rgb(255, 255, 255)');
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
   await phone.locator('#reflection-composer .talk-cancel').click();
   await phone.locator('[data-space="reflection"]').click();
   await expect(page.locator('.preview-device')).not.toHaveAttribute('data-light-status');

@@ -190,6 +190,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   }
 
   function drawResult(value) {
+    byId('quiz-done').textContent = fromProfile ? 'В профиль' : 'К практике';
     byId('quiz-result-summary').textContent = resultSummaries[value.attachmentType];
     const chart = makeProfileChart(value.metrics);
     byId('quiz-result-chart').replaceChildren(chart);

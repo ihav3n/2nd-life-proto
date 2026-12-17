@@ -120,10 +120,13 @@ test('history opens on the latest answer and older exchanges remain reachable ab
   });
   await expect(page.locator('#reflection-screen')).toHaveAttribute('data-talk-keyboard');
   await expectCurrentTurn(stream);
-  await expect.poll(() => field.evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    return rect.top + rect.height / 2;
-  })).toBeCloseTo(150, 0);
+  await expect.poll(() => stream.evaluate(el => {
+    const bottom = selector => el.querySelector(selector).getBoundingClientRect().bottom;
+    const top = selector => el.querySelector(selector).getBoundingClientRect().top;
+    const above = top('.talk-live .talk-message') - bottom('#reflection-archive-open');
+    const below = top('.talk-send') - bottom('textarea');
+    return above - below;
+  })).toBeCloseTo(0, 0);
   await page.locator('#reflection-archive-open').focus();
   await page.keyboard.press('Enter');
   const back = page.locator('#reflection-archive-back');

@@ -70,7 +70,7 @@ for (const width of [320, 390]) {
         expect(progress.height).toBe(2);
         expect(card.y - progress.y - progress.height).toBeCloseTo(below - 8, 1);
         expect(card.width).toBeGreaterThan(width * .84);
-        await expect(page.locator('.onboarding-card').nth(1)).toContainText('отношения с другими людьми.');
+        await expect(page.locator('.onboarding-card').nth(1)).toContainText('лучше понимать себя и других');
         expect(await page.locator('.onboarding-card').nth(1).evaluate(card =>
           card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth)).toBe(true);
       }
@@ -120,7 +120,7 @@ test('the next button reaches the quiz offer and its back action returns to card
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
   }
-  await page.locator('#onboarding-next').click();
+  await page.getByRole('button', { name: 'Составить профиль', exact: true }).click();
   await expect(page.locator('#quiz-offer')).toBeVisible();
   const reveals = await page.locator('#quiz-offer').evaluate(panel =>
     ['.quiz-chart', 'h1', 'p', 'footer'].map(selector =>
@@ -150,7 +150,7 @@ test('reduced motion changes cards and opens and returns from the quiz offer', a
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
   }
-  await page.locator('#onboarding-next').click();
+  await page.getByRole('button', { name: 'Составить профиль', exact: true }).click();
   await expect(page.locator('#quiz-offer')).toBeVisible();
   await expect(onboarding).toHaveAttribute('data-view', 'quiz');
   await page.locator('#quiz-offer-back').click();
@@ -170,7 +170,7 @@ test('five quiet segments track the cards in both directions without skip or glo
   await expect(reached).toHaveCount(2);
   const card = page.locator('.onboarding-card.is-current');
   await expect(card.locator('h1')).toHaveText('В основе — психология');
-  await expect(card.locator('p')).toHaveText('Мы создаём э́мси вместе с психологами. В основе наших упражнений и ситуаций — научно обоснованные методы, которые помогают лучше понимать себя, свои реакции и отношения с другими людьми.');
+  await expect(card.locator('p')).toHaveText('Вместе с психологами мы создаём упражнения на основе исследований. Они помогают лучше понимать себя и других');
   await drag(page, -140);
   await expect(reached).toHaveCount(1);
 });

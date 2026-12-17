@@ -9,6 +9,7 @@ test('the chart moves into practice before the title and tabs settle', async ({ 
   await page.locator('#quiz-start').click();
   for (let i = 0; i < 6; i++) await page.locator('#quiz-answers button').first().click();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('#quiz-done')).toHaveAccessibleName('К практике');
   const stages = await page.locator('#quiz-done').evaluate(async button => {
     button.click();
     const orb = document.querySelector('.mode-material');

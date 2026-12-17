@@ -2,7 +2,7 @@ export function PauseDialog() {
   return (
     <dialog className="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
       <div className="pause-content">
-        <h1 id="pause-title">Выйти из практики?</h1>
+        <h1 id="pause-title">Выйти из разговора?</h1>
         <button className="primary-button" id="pause-home-button" type="button">
           Выйти
         </button>

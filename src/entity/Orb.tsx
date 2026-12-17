@@ -4,7 +4,7 @@ import { createColorTransition, defaultTransition, transitionGLSL } from './colo
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
-import { portraitFieldGLSL } from './portrait-field.js';
+import { createPortraitUniforms, portraitFieldGLSL, type createPortraitField } from './portrait-field.js';
 import { defaultRotation, createCloudRotationUniforms, createCloudView } from './cloud-rotation.js';
 
 /**
@@ -47,7 +47,7 @@ export interface OrbProps {
   colors?: string[];
   /** Four OkLab stops controlled by a live carousel pose. */
   paletteLab?: Float32Array;
-  portrait?: { amount: number; scores: Float32Array; hasData: boolean };
+  portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
   camera?: { depth: number };
   appearance?: { current?: {
     settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow'>>;
@@ -291,10 +291,12 @@ vec3 emotionalLinear(vec3 lab){return emotionalLinearLayer(lab,smoothstep(.56,.7
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
   vec2 chartPlane = uv;
-  if (uPortrait >= .999) { fragColor = portraitField(chartPlane); return; }
+  float morph = smoothstep(0., 1., uPortrait);
+  vec2 chartUV = vec2(.5, -.5) * chartPlane + .5;
+  float coverage = morph > 0. ? texture(uPortraitMask, chartUV).r : 0.;
+  if (morph >= 1. && coverage == 0.) { fragColor = vec4(0.); return; }
   uv = reactToInput(uv);
   uv = colorMorph(uv);
-  if (uPortrait > .001) uv = portraitWarp(uv);
   // Bound the inverse warp even at maximum deformation. Reserve space for
   // both the largest possible lobe and its halo throughout the whole loop.
   float strength = 0.07 * max(uWobble, 0.0);
@@ -320,8 +322,10 @@ void main() {
     uv *= 1.0 - strength * wob * smoothstep(0.0, 0.5, r0);
   }
 
-  // A missed ray is transparent. Portrait and daylight can still fill it.
-  if (uPortrait <= .001 && uDive <= .57 && outsidePlasma(uv)) {
+  // Keep one volume and one animation clock across the entire swipe.
+  vec2 chartPoint = (chartUV - .5) / max(.01, uPortraitRadius);
+  uv = mix(uv, chartPoint * vec2(1.22, -1.22), morph);
+  if (coverage == 0. && uDive <= .57 && outsidePlasma(uv)) {
     fragColor = vec4(0.0);
     return;
   }
@@ -359,9 +363,9 @@ void main() {
   vec3 deep=uLab[3];
   vec3 plasmaDeep=emotionalLinearLayer(vec3(max(.25,min(deep.x,.72)),deep.yz*uChroma*.83),0.0);
   vec3 plasmaPigment=mix(base,emotionalLinearLayer(vec3(primary.x,primary.yz*uChroma*.83),.2),.95);
-  vec4 volume=plasmaVolume(uv,plasmaPigment,plasmaHot,plasmaDeep,uPhase,clamp(uTurb,0.0,1.0),
+  vec4 volume = portraitVolume(uv, plasmaPigment, plasmaHot, plasmaDeep, uPhase, clamp(uTurb,0.,1.),
     vec4(1.3+uSpec,2.2+uShading*1.5,.25+uInner*.7+uGlow*.2,uRim*.15),
-    vec3(uLight.xy,max(.3,uLight.z*.35)),clamp(.2+uSoft*2.0,0.0,1.0));
+    vec3(uLight.xy,max(.3,uLight.z*.35)),clamp(.2+uSoft*2.,0.,1.), morph);
   vec3 outCol=linearToSrgb(plasmaToneMap(volume.rgb));
   float alpha=max(volume.a,max(outCol.r,max(outCol.g,outCol.b)));
   outCol/=max(alpha,.0001);
@@ -392,7 +396,9 @@ void main() {
     interior = mix(interior, sky * vec3(.92, .98, 1.0), vignette * .33);
     fragColor = mix(fragColor, vec4(interior, 1.0), daylight);
   }
-  if (uPortrait > .001) fragColor = mix(fragColor, portraitField(chartPlane), smoothstep(.20, 1., uPortrait));
+  if (morph > 0.) {
+    fragColor = mix(fragColor, portraitColor(chartPoint, volume, coverage), smoothstep(.05, 1., morph));
+  }
 }`;
 
 /**
@@ -565,9 +571,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       colorMotion: at('uColorMotion'),
       portrait: at('uPortrait'),
       dive: at('uDive'),
-      portraitScores: at('uPortraitScores[0]'),
-      hasPortrait: at('uHasPortrait'),
     };
+    const portraitUniforms = createPortraitUniforms(gl, program);
 
     const colorTransition = createColorTransition();
     let uploadedColors: string[] | null = null;
@@ -625,7 +630,9 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       if (!hasSize) return;
       const time = clockRef.current?.() ?? performance.now();
       const live = appearanceRef.current?.current;
-      const light = live?.lighting ?? lightingRef.current;
+      const map = portraitRef.current;
+      const lighting = live?.lighting ?? lightingRef.current;
+      const light = map?.amount ? { ...lighting, intensity: lighting.intensity * (1 - map.amount) } : lighting;
       lens.begin(light, renderWidth, renderHeight);
       if (live !== uploadedAppearance) pushConfig();
       pushReactions(time, reduce.matches, reactionsRef.current);
@@ -640,15 +647,11 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         gl.uniform3fv(u.lab, new Float32Array(lab));
         gl.uniform4fv(u.colorMotion, frame.motion);
       }
-      const map = portraitRef.current;
       lastDive = cameraRef.current?.depth ?? 0;
       lastPortrait = map?.amount ?? 0;
       gl.uniform1f(u.dive, lastDive);
       gl.uniform1f(u.portrait, lastPortrait);
-      if (map && map.amount > 0) {
-        gl.uniform1fv(u.portraitScores, map.scores);
-        gl.uniform1f(u.hasPortrait, Number(map.hasData));
-      }
+      if (map?.field && map.amount > 0) portraitUniforms.upload(map.field);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -772,6 +775,12 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     );
     seen.observe(canvas);
 
+    // Removing the shared canvas reveals the current scene's fallback.
+    const onContextLost = () => {
+      stop();
+      setSupported(false);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     reduce.addEventListener("change", applyMotionPreference);
     applyMotionPreference();
 
@@ -780,7 +789,9 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       stop();
       observer.disconnect();
       seen.disconnect();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       reduce.removeEventListener("change", applyMotionPreference);
+      portraitUniforms.dispose();
       lens.dispose();
       gl.deleteProgram(program);
       /* Deliberately NOT calling WEBGL_lose_context here. React remounts
@@ -789,7 +800,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
          the component latches into its fallback for good. Dropping the canvas
          is enough; the context goes with it. */
     };
-  }, []);
+  }, [supported]);
 
   // Synchronize committed props even when animation is paused or reduced.
   // Keep the GPU resources stable; never convert colors on every frame.

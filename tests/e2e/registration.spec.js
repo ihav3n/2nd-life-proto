@@ -9,7 +9,7 @@ async function next(app, value) {
   const field = app.locator('#signup input');
   await expect(field).toBeFocused();
   await field.fill(value);
-  await app.getByRole('button', { name: 'Далее', exact: true }).click();
+  await app.locator('#signup button[type=submit]').click();
 }
 
 test('email, retry, profile details, practice, saved settings and sign out', async ({ page }) => {
@@ -19,7 +19,7 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   const login = page.getByRole('button', { name: 'Войти' });
   await profile.click();
   await login.click();
-  await page.getByText('Продолжить с почтой').click();
+  await page.getByText('Войти по почте').click();
   await next(page, 'invalid');
   await expect(page.getByRole('alert')).toHaveText('Проверь адрес почты');
   await next(page, 'anna@example.org');
@@ -62,7 +62,7 @@ for (const provider of ['Apple', 'Google']) {
   test(provider + ' demo starts with the name and keeps the preview isolated', async ({ page }) => {
     await page.goto('/?desk=1&scene=signup&device=se');
     const phone = page.frameLocator('iframe');
-    const button = phone.getByText('Продолжить с ' + provider);
+    const button = phone.getByText('Войти через ' + provider);
     await button.click();
     await expect(phone.locator('#signup-title')).toHaveText('Как я могу к тебе обращаться?');
     await phone.locator('#signup input').fill('Черновик');
@@ -88,7 +88,7 @@ test('a compact keyboard viewport keeps the code, error and action in reach', as
   await openPractice(page);
   await page.locator('[data-space="profile"]').click();
   await page.locator('.profile-login').click();
-  await page.getByText('Продолжить с почтой').click();
+  await page.getByText('Войти по почте').click();
   await page.setViewportSize({ width: 320, height: 337 });
   await next(page, 'a'.repeat(60) + '@example.org');
   await next(page, '11111');
@@ -106,10 +106,11 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   const signup = phone.locator('#signup');
   const keyboard = phone.locator('.preview-keyboard');
   const field = signup.locator('#signup-form input');
-  const submit = signup.getByRole('button', { name: 'Далее', exact: true });
+  const submit = signup.locator('button[type=submit]');
 
-  await phone.getByText('Продолжить с почтой').click();
+  await phone.getByText('Войти по почте').click();
   await expect(signup).toHaveAttribute('data-step', 'email');
+  await expect(submit).toHaveAccessibleName('К вводу кода');
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/[a-z]/i);
   await field.pressSequentially('anya@example.org');
@@ -118,6 +119,7 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await submit.click();
 
   await expect(signup).toHaveAttribute('data-step', 'code');
+  await expect(submit).toHaveAccessibleName('Дальше');
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/\d/);
   await expect(signup.locator('#signup-form input[autocomplete="one-time-code"]')).toHaveCount(1);
@@ -133,6 +135,7 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await submit.click();
 
   await expect(signup).toHaveAttribute('data-step', 'name');
+  await expect(submit).toHaveAccessibleName('Дальше');
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/[а-я]/i);
   await field.pressSequentially('Анна');
@@ -141,6 +144,7 @@ test('desktop signup preview shows step-specific keyboards while physical typing
   await submit.click();
 
   await expect(signup).toHaveAttribute('data-step', 'age');
+  await expect(submit).toHaveAccessibleName('Завершить регистрацию');
   await expect(keyboard).toBeVisible();
   await expect(keyboard).toContainText(/\d/);
   await field.pressSequentially('27');
@@ -165,7 +169,7 @@ test('mobile signup keeps focus and follows keyboard resize and dismissal', asyn
   expect(bounds.width).toBeGreaterThan(390);
   expect(bounds.width).toBeCloseTo(bounds.height);
   expect(bounds.y + bounds.height / 2).toBeCloseTo(211, 0);
-  await page.getByText('Продолжить с почтой').click();
+  await page.getByText('Войти по почте').click();
   await expect(signup).toHaveAttribute('data-step', 'email');
   await expect(signup.locator('.preview-keyboard')).toHaveCount(0);
   const field = signup.locator('input');
@@ -216,7 +220,7 @@ test('a single keyboard dismissal resize keeps the success artwork fixed while t
   const signup = page.locator('#signup');
   const art = signup.locator('#signup-art');
   const bounds = await art.boundingBox();
-  await signup.getByText('Продолжить с Apple').click();
+  await signup.getByText('Войти через Apple').click();
   await next(page, 'Катя');
   await page.evaluate(() => {
     Object.defineProperty(visualViewport, 'height', { configurable: true, value: 350 });

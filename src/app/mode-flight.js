@@ -70,11 +70,11 @@ export function createArtworkStage(layer, material) {
     sync();
   }).observe(layer);
 
-  function show(nextAnchor, { from, sourceArtwork, destinationArt, immersion = false, landing = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
+  function show(nextAnchor, { from, sourceArtwork, grid, immersion = false, landing = false, animate = true, duration = motionTime('modes', immersion ? 700 : 610) } = {}) {
     const starting = from ?? capture();
     stop();
     anchor = nextAnchor;
-    showingOrb = Boolean(anchor && !destinationArt);
+    showingOrb = Boolean(anchor);
     const rect = anchor?.getBoundingClientRect();
     const destinationOpacity = showingOrb ? anchorOpacity() : 0;
     material.style.opacity = String(destinationOpacity);
@@ -98,7 +98,7 @@ export function createArtworkStage(layer, material) {
     const finalPose = pose(rect);
     flightTarget = finalPose;
     material.style.transform = finalPose;
-    if (!animate || reducedMotion.matches || !starting && destinationArt) {
+    if (!animate || reducedMotion.matches) {
       material.hidden = !showingOrb;
       return;
     }
@@ -106,13 +106,12 @@ export function createArtworkStage(layer, material) {
     const easing = cameraEasing(immersion ? 'cubic-bezier(.16,.76,.32,1)'
       : getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim());
     const initialPose = starting ? pose(starting.rect) : finalPose + (landing ? ' scale(.55)' : ' scale(.88)');
-    const targetOpacity = destinationArt ? 1 : destinationOpacity;
     const frames = [{ transform: initialPose }];
     if (landing) frames.push({ transform: finalPose + ' scale(1.055)', offset: .74 });
     frames.push({ transform: finalPose });
     const move = material.animate(frames, { duration, easing, fill: 'both' });
-    const sceneFade = destinationArt || sourceArtwork ? null : material.animate([
-      { opacity: starting?.opacity ?? 0 }, { opacity: targetOpacity },
+    const sceneFade = sourceArtwork ? null : material.animate([
+      { opacity: starting?.opacity ?? 0 }, { opacity: destinationOpacity },
     ], { duration, easing, fill: 'both' });
     const animations = sceneFade ? [move, sceneFade] : [move];
 
@@ -124,7 +123,7 @@ export function createArtworkStage(layer, material) {
       animations.push(
         bridge.animate(frames, { duration, easing, fill: 'both' }),
         bridge.animate([{ opacity: 1 }, { opacity: 0 }], blend),
-        material.animate([{ opacity: 0 }, { opacity: targetOpacity }], blend),
+        material.animate([{ opacity: 0 }, { opacity: destinationOpacity }], blend),
       );
       const axes = sourceArtwork.querySelector('svg');
       if (landing && axes) {
@@ -134,13 +133,13 @@ export function createArtworkStage(layer, material) {
       }
       restoreSource = () => holder?.append(sourceArtwork);
     }
-    if (destinationArt) {
-      const delay = duration * .36;
-      const blend = { delay, duration: duration - delay, easing, fill: 'both' };
-      animations.push(
-        material.animate([{ opacity: starting?.opacity ?? 1 }, { opacity: 0 }], blend),
-        destinationArt.animate([{ opacity: 0 }, { opacity: 1 }], blend),
-      );
+    if (grid && starting) {
+      const x = starting.rect.left - rect.left + (starting.rect.width - rect.width) / 2;
+      const y = starting.rect.top - rect.top + (starting.rect.height - rect.height) / 2;
+      animations.push(grid.animate([
+        { transform: `translate(${x}px, ${y}px) scale(${starting.rect.width / rect.width})` },
+        { transform: 'none' },
+      ], { duration, easing, fill: 'both' }));
     }
 
     const cancel = () => {
@@ -167,24 +166,8 @@ export function createArtworkStage(layer, material) {
     material.style.opacity = String(opacity);
   }
 
-  function moveArtwork(artwork, from, to) {
-    const target = to.getBoundingClientRect();
-    if (reducedMotion.matches || !from?.rect.width || !target.width) return;
-    const rect = from.rect;
-    const x = rect.left + rect.width / 2 - (target.left + target.width / 2);
-    const y = rect.top + rect.height / 2 - (target.top + target.height / 2);
-    const scale = rect.width / target.width;
-    const move = artwork.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${scale})` },
-      { transform: 'none' },
-    ], { duration: 610, easing: getComputedStyle(layer).getPropertyValue('--drop-flight-ease').trim() });
-    const cancel = () => move.cancel();
-    motion = cancel;
-    move.finished.then(() => { if (motion === cancel) motion = undefined; }, () => {});
-  }
-
   return {
-    capture, show, sync, follow, moveArtwork,
+    capture, show, sync, follow,
     isFlying: () => Boolean(motion),
     isOrbVisible: () => !material.hidden && Number(getComputedStyle(material).opacity) > .05,
   };

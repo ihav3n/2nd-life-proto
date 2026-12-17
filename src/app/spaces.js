@@ -12,11 +12,6 @@ import { createScene } from './scene.js';
 import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
 
 const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
-const profileHeatMode = {
-  ...modes[modeIndex('profile')],
-  colors: ['#172951', '#c73229', '#ffce32', '#602548'],
-};
-
 const byId = (id) => document.getElementById(id);
 
 export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
@@ -98,7 +93,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (active) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
       const label = button.textContent.trim();
-      button.setAttribute('aria-label', active && scene.current === 'profile' ? `${label}. К выбору режима` : label);
+      button.setAttribute('aria-label', active && scene.current === 'profile' ? `${label}. К практике` : label);
     });
   }
 
@@ -280,8 +275,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (previous === destination && !options.item && !options.reset) return;
     const fromTab = options.fromTab && Boolean(travel);
     const landing = destination === 'chooser' && (previous === 'intro' || previous === 'quiz') && !reducedMotion.matches;
-    const sourceArtwork = options.sourceArtwork ||
-      (!fromTab && previous === 'profile' && !stage.isOrbVisible() ? artworkAnchor(previous)?.querySelector('.portrait-model') : null);
+    const sourceArtwork = options.sourceArtwork;
     stopSignupWave?.();
     stopSignupWave = undefined;
     const origin = stage.capture(sourceArtwork);
@@ -293,28 +287,26 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     render(destination, landing ? { ...options, background: previous } : options);
     if (fromTab) {
       if (destination === 'chooser') followPractice();
-      else stage.show(destination === 'profile' ? null : artworkAnchor(destination), { animate: false });
-      morph(0);
+      else stage.show(artworkAnchor(destination), { animate: false });
+      morph(destination === 'profile' ? 1 : 0);
       return;
     }
 
     const anchor = artworkAnchor(destination);
     if (destination === 'profile' && options.sourceArtwork) {
-      morph(0);
-      // The result itself slides into its spot in the profile.
-      anchor.replaceChildren(options.sourceArtwork);
-      stage.show(null, { animate: false });
-      stage.moveArtwork(options.sourceArtwork, origin, anchor);
+      // The grid and the shared drop follow the same path back to the profile.
+      anchor.replaceChildren(sourceArtwork);
+      artwork.setMode(modes[0]);
+      morph(1);
+      stage.show(anchor, { from: origin, grid: sourceArtwork });
     } else {
       const modeId = destination === 'chooser' ? selectedMode : destination;
       if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
       else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
-      else if (destination === 'profile') artwork.setMode(profileHeatMode);
       else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
       stage.show(anchor, {
         from: origin,
         sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
-        destinationArt: destination === 'profile' ? anchor : null,
         immersion: destination === 'reflection',
         landing,
         duration: landing ? motionTime('modes', 810) : undefined,
@@ -369,7 +361,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   new ResizeObserver(() => {
     if (scene.current === 'signup' && artworkAnchor('signup')) stage.sync(signup.dataset.step !== 'done');
   }).observe(signupAnchor);
-  profile.addEventListener('scroll', () => { if (scene.current === 'profile') stage.sync(); }, { passive: true });
+  // Either the complete profile or the small-screen invitation can scroll.
+  profile.addEventListener('scroll', () => {
+    if (scene.current === 'profile' && !travel) stage.sync();
+  }, { passive: true, capture: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
   byId('profile-retake').addEventListener('click', onStartQuiz);
   viewport?.addEventListener('resize', resizeProfileEditor);
@@ -403,6 +398,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
     }
+    travel.grid?.style.removeProperty('transform');
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
     travel = null;
@@ -411,7 +407,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function tabPose(index) {
     if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
-    return { rect: anchor.getBoundingClientRect(), opacity: index === 0 ? 0 : Number(getComputedStyle(anchor).opacity) };
+    return { rect: anchor.getBoundingClientRect(), opacity: Number(getComputedStyle(anchor).opacity) };
   }
 
   // The visible panels, tab labels and Color Drop all follow the same gesture.
@@ -426,20 +422,20 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const direction = Math.sign(offset);
     const from = modeIndex(selectedMode);
     if (direction && travel?.direction !== direction) {
+      const start = travel?.start ?? stage.capture() ?? tabPose(from);
       finishTravel();
       const to = from + direction;
       scene.preview(panels[to].dataset.scenePanel);
       if (to === 1) chooser.show(false, true);
       if (to === 2) reflection.show(false);
-      const start = stage.capture();
-      morph(0);
       travel = {
         source: panels[from], destination: panels[to], direction,
-        start: start && from !== 0 ? start : tabPose(from),
+        start,
         end: tabPose(to), depth: reflectionDepth,
+        grid: from === 0 || to === 0 ? artworkAnchor('profile').querySelector('.portrait-model') : null,
       };
     }
-    const { source, destination, start, end, depth } = travel;
+    const { source, destination, start, end, depth, grid } = travel;
     source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
     destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
     source.style.translate = `${-direction * amount * 28}px 0`;
@@ -452,10 +448,19 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (depth) {
       setReflectionLight(depth * (1 - amount));
     }
-    stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
+    const rect = boxBetween(start.rect, end.rect, amount);
+    if (grid) {
+      // Counter the panel's horizontal travel so the grid and drop share a centre.
+      const base = from === 0 ? start.rect : end.rect;
+      const x = rect.left - base.left + (rect.width - base.width) / 2 + (1 - profileWeight) * 28;
+      const y = rect.top - base.top + (rect.height - base.height) / 2;
+      grid.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${rect.width / base.width})`;
+    }
+    morph(profileWeight);
+    stage.follow(rect, start.opacity + (end.opacity - start.opacity) * amount);
     if (!amount) {
       finishTravel();
-      stage.show(from === 0 ? null : artworkAnchor(scene.current), { animate: false });
+      stage.show(artworkAnchor(scene.current), { animate: false });
       if (from === 1) followPractice();
     }
   }
@@ -513,14 +518,15 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(portrait) {
-      artwork.setPortraitMetrics(portrait?.metrics);
       profile.toggleAttribute('data-no-portrait', !portrait);
+      byId('profile-retake').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       byId('profile-metrics').hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);
+      if (portrait) profileChart.replaceChildren(makeProfileChart(portrait.metrics));
+      artwork.setPortraitField(artworkAnchor('profile').querySelector('emsi-thermal'));
       if (!portrait) return;
-      profileChart.replaceChildren(makeProfileChart(portrait.metrics));
       renderProfileMetrics(byId('profile-metrics'), portrait.metrics);
       profilePronouns = portrait.pronouns ?? '';
     },

@@ -68,14 +68,14 @@ export function makeProfileChart(metrics) {
   for (const score of [50, 100]) {
     const ring = profileAxes.map((_, index) => profilePoint(index, score));
     grid.append(svgElement('polygon', {
-      points: polygon(ring), 'stroke-opacity': score === 100 ? .38 : .22,
+      points: polygon(ring), 'stroke-opacity': score === 100 ? .27 : .16,
       ...(score === 50 ? { 'stroke-dasharray': '2 3' } : { 'data-portrait-ring': '' }),
     }));
   }
   profileAxes.forEach(([, name], index) => {
     const edge = profilePoint(index, 100);
     grid.append(svgElement('line', {
-      x1: center, y1: center, x2: edge.x, y2: edge.y, 'stroke-opacity': .22,
+      x1: center, y1: center, x2: edge.x, y2: edge.y, 'stroke-opacity': .16,
     }));
     if (!metrics) return;
     const dx = edge.x - center;
@@ -95,7 +95,7 @@ export function makeProfileChart(metrics) {
   });
   svg.append(grid, svgElement('polygon', {
     points: polygon(points), 'data-portrait-outline': '',
-    stroke: '#fff', 'stroke-width': 1.1, 'stroke-opacity': .78,
+    stroke: '#fff', 'stroke-width': 1, 'stroke-opacity': .42, 'stroke-linejoin': 'round',
   }));
   for (const [index, { x, y }] of points.entries()) {
     svg.append(svgElement('circle', {

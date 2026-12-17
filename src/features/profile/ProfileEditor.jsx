@@ -58,9 +58,7 @@ export function ProfileEditor() {
             Не указывать
           </label>
         </fieldset>
-        <button className="text-button profile-retake" id="profile-retake" type="button">
-          Пройти тест заново
-        </button>
+        <button className="text-button profile-retake" id="profile-retake" type="button" />
         <button className="primary-button" type="submit">
           Сохранить
         </button>
