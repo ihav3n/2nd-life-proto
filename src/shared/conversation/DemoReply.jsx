@@ -4,12 +4,12 @@ export function DemoReply() {
   if (!isTestFrame()) {
     return (
       <form className="talk-native">
-        <input type="text" aria-label="Ваш ответ" placeholder="Ваш ответ" enterKeyHint="send" autoComplete="off" />
-        <button className="talk-send" type="submit" aria-label="Отправить" disabled>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 20V4m-7 7 7-7 7 7" />
-          </svg>
+        <label className="talk-answer">
+          <span className="talk-author">Вы</span>
+          <textarea className="talk-line" rows={1} aria-label="Ваш ответ" placeholder="Ваш ответ" autoComplete="off" />
+        </label>
+        <button className="talk-send" type="submit" disabled>
+          Отправить
         </button>
       </form>
     );

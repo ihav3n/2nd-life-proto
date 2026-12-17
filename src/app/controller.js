@@ -147,6 +147,7 @@ export function mountApp(model) {
           updateOnboardingProgress('complete');
         }
         render();
+        if (!complete) practiceReply.open?.();
       }, readingPause);
     };
 
@@ -185,6 +186,7 @@ export function mountApp(model) {
       elements.mother.setAttribute('aria-busy', 'false');
     } else streamLine(line, reply === null);
     practiceStage.present(elements.utterance, lastPracticeReply, { before, animate: !ready });
+    if (phase === 'user') practiceReply.open?.();
   }
 
   function sendPracticeReply(draft, before) {
@@ -442,8 +444,10 @@ export function mountApp(model) {
     };
     elements.call.dataset.case = item.id;
     elements.review.dataset.case = item.id;
-    restart({ ready: standReplay === 'send' && dialogueSession === 0 });
-    if (focus) elements.exit.focus({ preventScroll: true });
+    // Keep the first native focus in the same tap as starting the case on iOS.
+    const native = Boolean(elements.practiceComposer.querySelector('textarea'));
+    restart({ ready: native || (standReplay === 'send' && dialogueSession === 0) });
+    if (focus && !native) elements.exit.focus({ preventScroll: true });
   }
 
   async function startQuiz(returnTo = 'chooser', fromCards = false) {

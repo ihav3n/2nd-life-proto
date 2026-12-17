@@ -96,3 +96,6 @@
 .reflection-screen[data-state='chat'] .reflection-footer:has(.talk-native) {
   animation: none;
 }
+.reflection-screen:has(.talk-composer .talk-native) {
+  grid-template-rows: minmax(0, .48fr) minmax(0, 1fr);
+}

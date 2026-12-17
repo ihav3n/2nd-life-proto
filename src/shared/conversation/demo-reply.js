@@ -2,19 +2,51 @@ import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
 function mountNativeReply({ screen, form, snapshot, onSubmit }) {
-  const input = form.querySelector('input');
+  const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
   const viewport = window.visualViewport;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame;
+  let settle;
+  let inset = 0;
+  let release;
+
+  function stopTracking() {
+    viewport?.removeEventListener('resize', scheduleViewport);
+    viewport?.removeEventListener('scroll', scheduleViewport);
+    clearTimeout(settle);
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    inset = 0;
+    screen.removeAttribute('data-talk-keyboard');
+    screen.style.removeProperty('--talk-viewport-top');
+    screen.style.removeProperty('--talk-viewport-bottom');
+  }
 
   function updateViewport() {
     frame = undefined;
     const bounds = screen.getBoundingClientRect();
-    const top = Math.max(0, Math.round(viewport.offsetTop - bounds.top));
-    const bottom = Math.max(0, Math.round(bounds.bottom - viewport.offsetTop - viewport.height));
-    screen.toggleAttribute('data-talk-keyboard', top + bottom > 60 && viewport.scale === 1);
+    const covered = viewport.scale === 1 ? Math.max(0, bounds.height - viewport.height) : 0;
+    // Safari can report the final height before it resets the scroll offset.
+    const top = Math.min(covered, Math.max(0, viewport.offsetTop - bounds.top));
+    const keyboard = covered > 60;
+    const previous = inset;
+    inset = keyboard ? covered : 0;
+    screen.toggleAttribute('data-talk-keyboard', keyboard);
     screen.style.setProperty('--talk-viewport-top', top + 'px');
-    screen.style.setProperty('--talk-viewport-bottom', bottom + 'px');
+    screen.style.setProperty('--talk-viewport-bottom', (covered - top) + 'px');
+
+    // Follow interactive changes directly. Ease only a discontinuous release,
+    // compensating the pan immediately so the header stays under the safe area.
+    if (keyboard) release?.cancel();
+    if (previous > 90 && !keyboard && !reducedMotion.matches && !screen.hidden) {
+      const style = getComputedStyle(screen);
+      release = screen.animate([
+        { paddingTop: '10px', paddingBottom: (previous + 10) + 'px' },
+        { paddingTop: style.paddingTop, paddingBottom: style.paddingBottom },
+      ], { duration: 230, easing: style.getPropertyValue('--dialogue-ease').trim() });
+    }
+    if (!keyboard && document.activeElement !== input) stopTracking();
   }
 
   function scheduleViewport() {
@@ -23,18 +55,16 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
   input.addEventListener('focus', () => {
     if (!viewport) return;
+    clearTimeout(settle);
     viewport.addEventListener('resize', scheduleViewport);
     viewport.addEventListener('scroll', scheduleViewport);
     scheduleViewport();
   });
   input.addEventListener('blur', () => {
-    viewport?.removeEventListener('resize', scheduleViewport);
-    viewport?.removeEventListener('scroll', scheduleViewport);
-    cancelAnimationFrame(frame);
-    frame = undefined;
-    screen.removeAttribute('data-talk-keyboard');
-    screen.style.removeProperty('--talk-viewport-top');
-    screen.style.removeProperty('--talk-viewport-bottom');
+    if (!viewport) return;
+    // Blur precedes the keyboard closing. Keep observing until it settles.
+    scheduleViewport();
+    settle = setTimeout(stopTracking, 700);
   });
 
   function focusInput() {
@@ -43,10 +73,15 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
   function clear() {
     input.value = '';
+    input.style.removeProperty('height');
     send.disabled = true;
   }
 
-  input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+  input.addEventListener('input', () => {
+    send.disabled = !input.value.trim();
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  });
   send.addEventListener('pointerdown', event => event.preventDefault());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -62,6 +97,8 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     focusInput,
     close() {
       input.blur();
+      stopTracking();
+      release?.cancel();
       clear();
     },
   };

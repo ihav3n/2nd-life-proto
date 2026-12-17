@@ -23,7 +23,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   const transcript = document.getElementById('reflection-transcript');
   const draft = document.getElementById('reflection-draft');
   const composer = document.getElementById('reflection-composer');
-  const input = composer.querySelector('input');
+  const input = composer.querySelector('textarea');
   const footer = composer.closest('.reflection-footer');
   const stage = mountTalkStage(screen, transcript);
   let state = 'welcome';

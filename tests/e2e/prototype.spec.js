@@ -58,7 +58,8 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await page.keyboard.press('Enter');
   await expect(phone.locator('#call')).toHaveAttribute('data-paused', 'false');
   const composer = phone.locator('#practice-composer');
-  await composer.locator('.talk-reply').click();
+  await expect(composer.locator('.talk-keyboard')).toBeVisible();
+  await expect(composer.locator('.talk-reply')).toBeHidden();
   await composer.locator('.talk-keyboard').click();
   await composer.locator('.talk-send').click();
   await expect(phone.locator('#practice-draft')).toBeHidden();

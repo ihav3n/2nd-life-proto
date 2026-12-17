@@ -50,7 +50,6 @@ export async function playStandReplay(replay, spaces) {
       play(() => carousel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
       settled = () => current !== carousel.querySelector('.case-card:not([inert])');
     } else if (replay === 'send') {
-      query('#practice-composer .talk-reply')?.click();
       query('#practice-composer .talk-keyboard')?.click();
       if (!await waitFor(() => query('#practice-composer .talk-send:enabled'), signal)) return;
       play(() => query('#practice-composer .talk-send').click());
