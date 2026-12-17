@@ -1,0 +1,124 @@
+/* Позиционирование экрана (absolute, sticky) остаётся приоритетным. */
+:where(.space-shell :is(.icon-button, .profile-login, .quiz-option, .signup-providers > button,
+  .primary-button, .talk-send)) {
+  position: relative;
+}
+.space-shell :is(.icon-button, .profile-login, .quiz-option, .signup-providers > button,
+  .primary-button, .talk-send):enabled {
+  --glass-edge: rgb(255 255 255 / 17.5%);
+  --glass-glint: rgb(255 255 255 / 2%);
+  background-image:
+    radial-gradient(ellipse 94px 18px at top left, var(--glass-glint), transparent),
+    radial-gradient(ellipse 78px 14px at bottom right, var(--glass-glint), transparent);
+}
+/* Маска оставляет только внутренний кант. У подсказки ::before занят точкой. */
+.space-shell :is(.icon-button, .profile-login, .quiz-option, .signup-providers > button,
+  .primary-button, .talk-send):enabled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 100% 82% at top left, var(--glass-edge), transparent) top left,
+    radial-gradient(ellipse 100% 78% at bottom right, var(--glass-edge), transparent) bottom right;
+  background-size: min(75%, 110px) 100%;
+  background-repeat: no-repeat;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled {
+  --glass-edge: rgb(255 255 255 / 46%);
+  --glass-glint: rgb(255 255 255 / 25%);
+}
+:where(.space-shell :is(.primary-button, .talk-send, .signup-providers > button:first-child)):enabled {
+  box-shadow: inset 0 -2px 5px rgb(0 0 0 / 5%);
+}
+
+.space-shell :is(.icon-button, .profile-login, .primary-button, .talk-send,
+  .signup-providers > button, .quiz-option):not([hidden]) {
+  transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease;
+}
+.space-shell .icon-button:active { transform: none; }
+.signup-providers > button:not(:first-child):enabled:active { background-color: rgb(255 255 255 / 18%); }
+.space-shell :is(.primary-button, .talk-send, .signup-providers > button):enabled:active {
+  background-image: linear-gradient(rgb(0 0 0 / 8%), transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .space-shell :is(.primary-button, .talk-send, .signup-providers > button, .quiz-option):enabled:active {
+    scale: .985;
+  }
+  .space-shell :is(.icon-button, .profile-login):enabled:active { scale: .95; }
+  .space-shell :is(.text-button, .home-category, .settings-row, .signup-consent > button,
+    .preview-keyboard button, .profile-editor-form fieldset label),
+  .space-tabs button span, .mode-material canvas {
+    transition: scale 150ms var(--dialogue-ease), color 140ms ease;
+  }
+  .space-shell :is(.text-button, .home-category, .settings-row,
+    .signup-consent > button, .preview-keyboard button):enabled:active,
+  .profile-editor-form fieldset label:active,
+  .space-tabs:not(.is-turning) button:active span,
+  .space-shell:has(#mode-open:active) .mode-material canvas { scale: .975; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .space-shell :is(.profile-login, .signup-providers > button):enabled:hover:not(:active) {
+    background-color: rgb(255 255 255 / 15%);
+  }
+  .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:hover:not(:active) {
+    background-color: var(--action-hover, #fff);
+  }
+  .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
+  .settings-row:enabled:hover { background-color: rgb(255 255 255 / 4%); }
+  .space-tabs:not(.is-turning) button:enabled:hover span { opacity: 1; }
+  .onboarding-track:not(.is-dragging) .onboarding-card:not(.is-current):hover {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .signup-consent > button:hover:not(:active) { color: inherit; }
+}
+.space-shell :is(.text-button, .home-category, .signup-consent > button):enabled:active,
+.space-tabs button:enabled:active span { opacity: .72; }
+
+/* Фокус следует за текущей карточкой, не меняя геометрию карусели. */
+.space-shell :is(.onboarding-track, .case-carousel):focus-visible { outline: none; }
+.onboarding-track:focus-visible .onboarding-card.is-current,
+.space-shell:not([data-pointer-navigation]) .case-carousel:focus-visible .case-card:not([inert]) {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
+.space-shell :is(.primary-button, .talk-send, .signup-providers > button:first-child):focus-visible {
+  outline-color: currentColor;
+  outline-offset: -5px;
+}
+.space-shell .quiz-option:focus-visible { outline-color: currentColor; }
+.space-shell .signup-consent > button:focus-visible { outline-offset: 1px; }
+
+.progress-track {
+  display: flex;
+  gap: 4px;
+}
+.progress-track span {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #353535;
+}
+.progress-track span::after {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #e1e1e1;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 250ms var(--dialogue-ease);
+  content: '';
+}
+.progress-track [data-reached]::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) {
+  .progress-track span::after { transition: none; }
+}

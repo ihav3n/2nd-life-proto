@@ -1,0 +1,295 @@
+import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
+
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+const centerY = locator => locator.evaluate(node => {
+  const rect = node.getBoundingClientRect();
+  return rect.y + rect.height / 2;
+});
+
+async function expectGlowAtSend(orb, send) {
+  await expect.poll(async () => {
+    const button = await send.boundingBox();
+    return (await centerY(orb)) - (button.y + button.height);
+  }).toBeCloseTo(0, 0);
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', error => { throw error; });
+  await openPractice(page);
+  await expect(page.locator('.talk-keyboard, .talk-composer .talk-reply')).toHaveCount(0);
+});
+
+test('reflection focuses on the opening tap, sends a typed message and returns to the greeting', async ({ page }) => {
+  const tab = page.locator('[data-space="reflection"]');
+  const input = page.locator('#reflection-composer textarea');
+  await tab.tap();
+  const start = page.locator('#reflection-start');
+  await start.evaluate(button => {
+    button.addEventListener('click', () => {
+      button.dataset.focusedOnTap = String(document.activeElement.matches('#reflection-composer textarea'));
+    }, { once: true });
+  });
+  await start.tap();
+  await expect(start).toHaveAttribute('data-focused-on-tap', 'true');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#reflection-screen')).toHaveAttribute('data-state', 'chat');
+  const send = page.locator('#reflection-composer .talk-send');
+  // Mobile WebKit emulation doesn't display the OS keyboard. Model its visible area.
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(() => send.evaluate(button => button.getBoundingClientRect().bottom)).toBeLessThan(410);
+  await input.fill('  ');
+  await expect(send).toBeEnabled();
+  await send.tap();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#reflection-transcript')).toContainText('С чего хочется начать');
+  await input.fill('Непросто');
+  await input.press('Enter');
+  await input.pressSequentially('сказать нет');
+  await expect(input).toHaveValue('Непросто\nсказать нет');
+  await expect(input).toHaveCSS('text-align', 'center');
+  await send.tap();
+  const transcript = page.locator('#reflection-transcript');
+  await expect(transcript).not.toContainText('Непросто');
+  await expect(transcript).not.toContainText('С чего хочется начать');
+  await expect(transcript).toContainText('Кому вам было трудно отказать');
+  await expect(input).toHaveValue('');
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await tab.tap();
+  await expect(page.locator('#reflection-screen')).toHaveAttribute('data-state', 'welcome');
+  await expect(page.locator('#space-shell')).not.toHaveAttribute('data-reflection-lit');
+  await expect(start).toBeVisible();
+  await expect(input).toBeHidden();
+  await start.tap();
+  await expect(input).toBeFocused();
+});
+
+test('reflection dives through the drop and returns to the dark greeting', async ({ page }) => {
+  const tab = page.locator('[data-space="reflection"]');
+  await tab.tap();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const orb = page.locator('.mode-material');
+  const initial = await orb.boundingBox();
+  await page.locator('#reflection-start').tap();
+  const depth = () => orb.evaluate(node => Number(node.style.getPropertyValue('--reflection-depth')));
+  await expect.poll(depth).toBeGreaterThan(0);
+  await expect.poll(depth).toBe(1);
+  expect((await orb.boundingBox()).width).toBeGreaterThan(initial.width * 2);
+  await tab.tap();
+  await expect.poll(depth).toBe(0);
+  await expect(page.locator('#space-shell')).not.toHaveAttribute('data-reflection-lit');
+  await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(initial.width, 0);
+});
+
+test('practice accepts a native keyboard reply and continues the scenario', async ({ page }) => {
+  await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  const start = page.locator('.case-card[aria-hidden="false"] .case-start');
+  await start.evaluate(button => {
+    button.addEventListener('click', () => {
+      button.dataset.focusedOnTap = String(document.activeElement.matches('#practice-composer textarea'));
+    }, { once: true });
+  });
+  await start.tap();
+  await expect(start).toHaveAttribute('data-focused-on-tap', 'true');
+  const input = page.locator('#practice-composer textarea');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await input.fill('Спроси меня в следующий раз.');
+  await page.locator('#practice-composer .talk-send').tap();
+  await expect(page.locator('#call .talk-live')).not.toContainText('Спроси меня в следующий раз.');
+  await expect(page.locator('#mother-line')).toContainText('Она уже успела послушать');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await page.locator('#hint-button').tap();
+  await expect(page.locator('#history-list')).toContainText('Спроси меня в следующий раз.');
+  await page.locator('#close-hint-button').tap();
+  await expect(page.locator('#hint-dialog')).toBeHidden();
+  await page.locator('#exit-practice').tap();
+  await page.locator('#pause-home-button').tap();
+  await expect(page.locator('#call')).toBeHidden();
+});
+
+for (const mode of ['reflection', 'practice']) {
+  test(`${mode} keeps a multiline draft above the keyboard on a short phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    if (mode === 'reflection') {
+      await page.locator('[data-space="reflection"]').tap();
+      await page.locator('#reflection-start').tap();
+      await expect(page.locator('#reflection-screen')).toHaveAttribute('data-state', 'chat');
+    } else {
+      await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+      await page.locator('.case-card[aria-hidden="false"] .case-start').tap();
+    }
+    const composer = page.locator(`#${mode}-composer`);
+    const input = composer.locator('textarea');
+    await expect(input).toBeFocused();
+    await expect(composer.locator('.talk-send')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: 268 });
+      Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 53 });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    const send = composer.locator('.talk-send');
+    await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(321);
+    const orb = page.locator('.mode-material');
+    async function expectConversationArt() {
+      if (mode === 'practice') {
+        await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
+        return expectGlowAtSend(orb, send);
+      }
+      await expect(page.locator('#space-shell')).toHaveAttribute('data-reflection-lit');
+      await expect(input).toHaveCSS('color', 'rgb(20, 54, 73)');
+      const rect = await orb.boundingBox();
+      expect(rect.y).toBeLessThan(0);
+      expect(rect.height + rect.y).toBeGreaterThan(568);
+    }
+    await expectConversationArt();
+    await expect(input).not.toHaveAttribute('placeholder');
+    await expect(send).toBeEnabled();
+    await send.tap();
+    await expect(input).toBeFocused();
+    const answer = 'Первая строка\nВторая строка\n'.repeat(6);
+    await input.fill(answer);
+    const box = await input.boundingBox();
+    expect(box.y + box.height / 2).toBeCloseTo(53 + 268 / 2, 0);
+    expect(box.y).toBeGreaterThan(53);
+    expect(box.height).toBeGreaterThan(24);
+    expect(box.y + box.height).toBeLessThan((await send.boundingBox()).y);
+    const during = await composer.evaluate(async panel => {
+      panel.querySelector('textarea').blur();
+      const tracked = Boolean(panel.closest('[data-talk-keyboard]'));
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event('resize'));
+      await new Promise(requestAnimationFrame);
+      const bottom = panel.querySelector('.talk-send').getBoundingClientRect().bottom;
+      delete visualViewport.offsetTop;
+      visualViewport.dispatchEvent(new Event('scroll'));
+      return { tracked, bottom };
+    });
+    expect(during.tracked).toBe(true);
+    expect(during.bottom).toBeLessThan(450);
+    await expect.poll(() => send.evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThan(480);
+    await expectConversationArt();
+    await expect(input).toHaveValue(answer);
+  });
+}
+
+for (const mode of ['practice', 'reflection']) {
+  test(`${mode} streams the prompt without losing early input or showing a chat log`, async ({ page }) => {
+    const practice = mode === 'practice';
+    if (practice) {
+      await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+    } else await page.locator('[data-space="reflection"]').tap();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator(practice ? '.case-card[aria-hidden="false"] .case-start' : '#reflection-start').tap();
+    const screen = page.locator(practice ? '#call' : '#reflection-screen');
+    const field = screen.locator('textarea');
+    const send = screen.locator('.talk-send');
+    await expect(field).toBeFocused();
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    // The short opening line can finish between Playwright commands. Read
+    // the streaming glyphs, their layout and the controls in a single frame.
+    const line = screen.locator('.talk-live .talk-line').first();
+    const opening = await screen.evaluate(async panel => {
+      const input = panel.querySelector('textarea');
+      while (panel.dataset.phase !== 'user') {
+        await new Promise(requestAnimationFrame);
+        const prompt = panel.querySelector('.talk-live .talk-line');
+        if (!prompt) continue;
+        const letters = [...prompt.querySelectorAll('.stream-character.is-visible')];
+        const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
+        const first = rects[0];
+        if (!first) continue;
+        const last = rects.findLast(rect => Math.abs(rect.top - first.top) < 1);
+        const box = prompt.getBoundingClientRect();
+        return {
+          phase: panel.dataset.phase,
+          x: (first.left + last.right) / 2,
+          y: box.top + box.height / 2,
+          promptShadow: getComputedStyle(prompt).textShadow,
+          fieldShadow: getComputedStyle(input).textShadow,
+          sendVisible: panel.querySelector('.talk-send').checkVisibility({ visibilityProperty: true }),
+        };
+      }
+      throw new Error('The prompt finished without a visible typing frame');
+    });
+    expect(opening.phase).toBe('speaking');
+    expect(opening.x).toBeCloseTo(195, 0);
+    expect(opening.y).toBeCloseTo(205, 0);
+    expect(opening.promptShadow).toBe('none');
+    expect(opening.fieldShadow).toBe('none');
+    expect(opening.sendVisible).toBe(false);
+    await field.fill('Мне важно');
+    await expect(send).toBeVisible();
+    await expect(send).toBeEnabled();
+    await expect.poll(() => centerY(line)).toBeLessThan(140);
+    expect(await centerY(field)).toBeCloseTo(205, 0);
+    await expect(field).toHaveValue('Мне важно');
+    await expect(screen.getByText('Вы', { exact: true })).toHaveCount(0);
+    const size = () => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    const initial = await size();
+    await field.fill('Мне важно, чтобы ты сначала спрашивал, можно ли переслать мои сообщения.');
+    await expect.poll(size).toBeLessThan(initial);
+    await send.tap();
+    await expect(screen.locator('.talk-live')).not.toContainText('Мне важно');
+    await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
+  });
+}
+
+test('the practice entrance retargets the entity if the keyboard opens in flight', async ({ page }) => {
+  await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('.case-card[aria-hidden="false"] .case-start').tap();
+  const orb = page.locator('.mode-material');
+  const before = await orb.evaluate(node => {
+    for (const animation of node.getAnimations()) {
+      animation.pause();
+      animation.currentTime = animation.effect.getTiming().duration * .45;
+    }
+    const anchor = document.querySelector('#presence').getBoundingClientRect();
+    const initial = { width: anchor.width, y: anchor.y + anchor.height / 2 };
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    visualViewport.dispatchEvent(new Event('resize'));
+    return initial;
+  });
+  await expect(page.locator('#call')).toHaveAttribute('data-talk-keyboard', '');
+  const target = await page.locator('#presence').boundingBox();
+  expect(before.width).toBeGreaterThan(315);
+  expect(target.width).toBeCloseTo(before.width, 0);
+  expect(target.y + target.height / 2).toBeLessThan(before.y - 60);
+  await expect.poll(() => orb.evaluate(node => node.getAnimations().length)).toBe(0);
+  const after = await orb.boundingBox();
+  expect(after.width).toBeCloseTo(target.width, 0);
+  expect(after.y + after.height / 2).toBeCloseTo(target.y + target.height / 2, 0);
+});
+
+test('finishing practice keeps review actions separate and retry focuses the next draft', async ({ page }) => {
+  await page.locator('#practice-scroll').evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  await page.locator('.case-card[aria-hidden="false"] .case-start').tap();
+  const input = page.locator('#practice-composer textarea');
+  for (const reply of ['Мне важно доверие.', 'Попроси её удалить запись.', 'Давай сначала обсудим.']) {
+    await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+    await input.fill(reply);
+    await page.locator('#practice-composer .talk-send').tap();
+  }
+  await page.locator('#review-button').tap();
+  const reflect = await page.locator('#reflect-review-button').boundingBox();
+  const exit = await page.locator('#back-to-home-button').boundingBox();
+  expect(exit.y).toBeGreaterThanOrEqual(reflect.y + reflect.height);
+  await page.locator('#restart-button').tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+});

@@ -1,0 +1,65 @@
+.preview-keyboard {
+  --key-fill: #505054;
+  --key-gap: clamp(4px, 1.5vw, 6px);
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(5px, 1.1dvh, 10px);
+  position: relative;
+  height: var(--keyboard-height, min(33dvh, 320px));
+  margin-top: 16px;
+  padding: min(2dvh, 18px) var(--key-gap) max(env(safe-area-inset-bottom), min(5.5dvh, 54px));
+  border-radius: 24px 24px 0 0;
+  background: #262628;
+  box-shadow: inset 0 1px 1px #ffffff32;
+  color: #fff;
+  font: 400 clamp(16px, 2.6dvh, 23px)/1 system-ui, sans-serif;
+  user-select: none;
+}
+.preview-keyboard-row {
+  display: flex;
+  gap: var(--key-gap);
+  min-height: 0;
+}
+.preview-keyboard-row:nth-child(2) { padding-inline: 5%; }
+.preview-keyboard[data-language='ru'] .preview-keyboard-row:nth-child(2) { padding-inline: 0; }
+.preview-keyboard button {
+  display: grid;
+  place-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  background: var(--key-fill);
+  border: 0;
+  border-radius: 9px;
+  box-shadow: inset 0 1px #ffffff0a, 0 1px 1px #0005;
+  font: inherit;
+  outline-offset: 1px;
+}
+.preview-keyboard button[data-action] {
+  flex: 1.45;
+  background: #39393c;
+  font-size: .78em;
+}
+.preview-keyboard button[aria-pressed='true'] { background: #eee; color: #111; }
+.preview-keyboard button[data-action='space'] { flex: 5; background: var(--key-fill); }
+.preview-keyboard button[data-action='enter'] { flex: 2; }
+.preview-keyboard svg { width: 22px; height: 22px; }
+.preview-keyboard[data-numeric] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--key-gap);
+  font-size: clamp(19px, 2.9dvh, 26px);
+}
+.preview-keyboard[data-numeric] button { border-radius: 12px; }
+.preview-keyboard[data-numeric] button[data-action] { background: transparent; box-shadow: none; }
+.preview-keyboard small {
+  font-size: .39em;
+  font-weight: 600;
+  letter-spacing: .25em;
+  padding-left: .25em;
+  line-height: 1.3;
+}
+.preview-keyboard button:hover { filter: brightness(1.2); }
+.preview-keyboard button:active,
+.preview-keyboard button[data-action]:active { background: #77777c; color: #fff; }

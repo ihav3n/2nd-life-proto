@@ -1,0 +1,192 @@
+.reflection-screen {
+  --talk-bottom: calc(var(--space-tab-bottom) + 54px);
+  touch-action: pan-y pinch-zoom;
+}
+.reflection-entity, .reflection-interior {
+  position: absolute;
+  left: 50%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.reflection-interior {
+  top: 50%;
+  width: max(115%, 118dvh);
+}
+.reflection-entity {
+  top: var(--mode-art-center);
+  width: min(91%, 335px, 40dvh);
+  opacity: .85;
+}
+.space-shell[data-reflection-lit] {
+  --reflection-ink: #143649;
+}
+.space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
+  background: #dceffa;
+}
+.space-shell[data-reflection-lit] .reflection-screen {
+  color-scheme: light;
+  color: var(--reflection-ink);
+  --text: var(--reflection-ink);
+  --quiet: #2d5063;
+  --secondary: var(--quiet);
+  --action-fill: var(--reflection-ink);
+  --action-hover: #214d64;
+}
+.space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
+.space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
+.space-shell[data-reflection-lit] :is(button, .reflection-transcript):focus-visible {
+  outline-color: var(--reflection-ink);
+}
+.space-shell[data-reflection-lit] .reflection-screen .talk-send {
+  color: white;
+  --glass-glint: rgb(255 255 255 / 5%);
+  --glass-edge: rgb(255 255 255 / 17.5%);
+}
+.space-shell[data-reflection-lit] .talk-cancel { background: transparent; }
+.space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
+.space-shell[data-reflection-lit] .talk-keyboard img { filter: invert(.9); }
+.reflection-welcome {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  opacity: calc(1 - min(1, var(--reflection-depth, 0) * 2.8));
+}
+.reflection-welcome-copy {
+  position: absolute;
+  top: var(--talk-focus-y);
+  left: 50%;
+  width: calc(100% - var(--scene-gutter) * 2);
+  transform: translate(-50%, -50%);
+}
+.reflection-welcome-copy .talk-line {
+  font-size: var(--talk-focus-size);
+}
+.reflection-welcome-copy .talk-author { color: var(--secondary); }
+.reflection-start {
+  position: absolute;
+  top: var(--talk-reply-y);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.reflection-screen:focus { outline: none; }
+.reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {
+  animation: reflection-arrival 240ms var(--dialogue-ease) both;
+}
+.reflection-screen[data-state='leaving'] :is(.reflection-transcript, .reflection-footer) {
+  opacity: clamp(0, (var(--reflection-depth, 1) - .56) / .44, 1);
+}
+@keyframes reflection-arrival {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
+.reflection-footer { min-height: 44px; }
+
+.reflection-screen[data-state='entering'] .reflection-footer {
+  opacity: var(--reflection-depth, 0);
+}
+.reflection-screen[data-state='chat'] .reflection-footer:has(.talk-native) {
+  animation: none;
+}
+
+/* One native scroll surface. The current turn stays centered in its own page. */
+.reflection-stream {
+  --history-progress: 0;
+  grid-area: 1 / 1 / -1;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--scene-gutter));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overflow-anchor: none;
+}
+/* Keep scrolling text clear of the tabs without painting over the shared background. */
+.reflection-screen:not([data-composing], [data-talk-keyboard]) .reflection-stream {
+  mask-image: linear-gradient(transparent, black 24px, black calc(100% - var(--talk-bottom)),
+    transparent calc(100% - var(--talk-bottom) + 32px));
+}
+.reflection-turn, .reflection-archive {
+  padding-inline: var(--scene-gutter);
+  scroll-snap-align: end;
+}
+.reflection-turn {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+.reflection-turn :is(.talk-message, textarea) { overscroll-behavior-y: auto; }
+.reflection-archive {
+  display: flex;
+  flex-direction: column;
+  scroll-snap-stop: always;
+  min-height: 100%;
+  padding-block: var(--scene-top) var(--talk-bottom);
+}
+.reflection-history-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-inline: auto;
+  font-size: 11px;
+  letter-spacing: .06em;
+}
+.reflection-history-link::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.reflection-turn > .reflection-history-link {
+  position: absolute;
+  top: var(--scene-top);
+  justify-self: center;
+  z-index: 2;
+}
+.reflection-turn > .reflection-history-link::before { transform: translateY(2px) rotate(225deg); }
+@container (height < 380px) {
+  .reflection-turn > .reflection-history-link { top: 0; }
+}
+.reflection-screen .reflection-history-link:hover { color: var(--text); }
+.reflection-archive ol {
+  display: grid;
+  gap: 40px;
+  padding: 16px 0;
+  margin: auto 0;
+  list-style: none;
+}
+.reflection-archive .talk-message { overflow: visible; max-height: none; }
+.reflection-archive .talk-author { color: var(--secondary); margin-bottom: 5px; }
+.reflection-archive .talk-message + .talk-message { margin-top: 18px; }
+.reflection-screen .reflection-archive li .talk-message:last-child .talk-line {
+  font: 400 clamp(20px, 6vw, 24px)/1.3 var(--font);
+  text-transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reflection-turn {
+    opacity: calc(1 - var(--history-progress) * 1.65);
+    transition: opacity 320ms var(--dialogue-ease);
+  }
+  .reflection-turn > .reflection-history-link { opacity: calc(1 - var(--history-progress) * 4); }
+  .reflection-archive > .reflection-history-link { opacity: calc(var(--history-progress) * 5 - 4); }
+  /* Bring the replies into view early. Only the last part of their travel
+     trails the scroll, so a quick snap still has a soft landing. */
+  .reflection-archive > * {
+    transform: translateY(calc(var(--history-progress) * (1 - var(--history-progress)) * 96cqh));
+  }
+  .reflection-archive ol {
+    opacity: calc(var(--history-progress) * 1.4);
+    translate: 0 calc((var(--history-progress) - 1) * 10cqh);
+    transition: translate 500ms var(--dialogue-ease), opacity 320ms var(--dialogue-ease);
+  }
+}
+/* Touch keyboards can resize the scroll area while the focus moves. */
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+  .reflection-screen:not([data-talk-keyboard]) .reflection-stream { scroll-behavior: smooth; }
+}
