@@ -31,6 +31,7 @@
   --quiet: #2d5063;
   --secondary: var(--quiet);
   --action-fill: var(--reflection-ink);
+  --action-hover: #214d64;
 }
 .space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
 .space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
@@ -41,7 +42,6 @@
   color: white;
   --glass-glint: rgb(255 255 255 / 10%);
   --glass-edge: rgb(255 255 255 / 35%);
-  background-color: var(--reflection-ink);
 }
 .space-shell[data-reflection-lit] .talk-cancel { background: transparent; }
 .space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }

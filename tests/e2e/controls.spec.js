@@ -130,3 +130,18 @@ test('glass edges stay inside the controls and leave text actions plain', async 
   await providers.first().click();
   expect(await actionStyle(page.locator('#signup .primary-button'))).toEqual(primary);
 });
+
+test('desktop reflection keeps the preview status and hovered send action readable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/?desk=1&scene=reflection&device=se');
+  const phone = page.frameLocator('iframe');
+  await phone.locator('#reflection-start').click();
+  await expect(page.locator('.preview-device')).toHaveAttribute('data-light-status');
+  const send = phone.locator('#reflection-composer .talk-send');
+  await send.hover();
+  await expect(send).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(send).toHaveCSS('background-color', 'rgb(33, 77, 100)');
+  await phone.locator('#reflection-composer .talk-cancel').click();
+  await phone.locator('[data-space="reflection"]').click();
+  await expect(page.locator('.preview-device')).not.toHaveAttribute('data-light-status');
+});

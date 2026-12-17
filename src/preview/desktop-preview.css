@@ -136,6 +136,10 @@
   pointer-events: none;
   mix-blend-mode: screen;
 }
+.preview-device[data-light-status] .preview-phone-status {
+  mix-blend-mode: multiply;
+  filter: invert(1);
+}
 .preview-clock {
   position: absolute;
   top: 25px;

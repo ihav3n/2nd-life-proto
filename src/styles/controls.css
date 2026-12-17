@@ -71,7 +71,7 @@
     background-color: rgb(255 255 255 / 15%);
   }
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:hover:not(:active) {
-    background-color: #fff;
+    background-color: var(--action-hover, #fff);
   }
   .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
   .settings-row:enabled:hover { background-color: rgb(255 255 255 / 4%); }
