@@ -1,0 +1,21 @@
+body { background: #000; }
+#stage {
+  --gutter: clamp(16px, 5vw, 24px);
+  --bottom: max(16px, env(safe-area-inset-bottom));
+  position: relative;
+  width: min(100%, 480px);
+  height: min(100dvh, 960px);
+  min-height: 530px;
+  margin: max(0px, (100dvh - 960px)/2) auto 0;
+}
+#demo-root { height: 100%; }
+#question {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: black;
+}
+#stage:not([inert]) #question:empty { display: none; }
+#stage > canvas[data-dw-skip] { z-index: 4 !important; }
+#stage[inert] :is(header, .volume-hint, footer, .axes) { transition: none; }
+#portrait h1:focus { outline: none; }
