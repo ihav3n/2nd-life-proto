@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Э́мси · Портрет общения</title>
+<style>
+  @font-face {font-family:Liter;src:url(/fonts/Liter-Regular.ttf)}
+  * {box-sizing:border-box}
+  body {margin:0; background:#161617; color:#efeeec; font:16px Liter, sans-serif}
+  main {max-width:1260px; margin:auto; padding:0 24px 24px}
+  header {display:flex; align-items:center; justify-content:space-between; height:74px}
+  h1 {font:normal 25px Liter; margin:0; letter-spacing:-.025em}
+  p {font-size:15px; color:#afafb4}
+  nav,section {display:grid; grid-template-columns:repeat(3,1fr); gap:22px}
+  button {text-align:left; background:none; border:none; color:inherit; font:inherit; padding:0 0 12px 4px}
+  button:first-child {color:#aeacb3}
+  iframe {width:100%; border:1px solid #343436; border-radius:28px; height:clamp(650px,100dvh - 134px,844px); background:black}
+  .mobile-link {display:none}
+  @media(max-width:1030px) {
+    .mobile-link {display:block;text-align:center;color:white;line-height:40px}
+    header {display:none}
+    main {padding:0; max-width:440px}
+    nav {gap:0}
+    button,button:first-child {padding:0; cursor:pointer; color:#aaa; font-size:15px; height:48px; text-align:center}
+    button[aria-pressed=true] {color:white; box-shadow:inset 0 -2px white}
+    section {display:block}
+    iframe {display:block; height:calc(100dvh - 88px); border:0; border-radius:0}
+    iframe:not(.active) {display:none}
+  }
+</style>
+<main>
+  <header><h1>Э́мси · Портрет общения</h1><a href="volume.html" style="color:inherit">Открыть объёмный портрет →</a></header>
+  <a class="mobile-link" href="volume.html">Объёмный портрет →</a>
+  <nav aria-label="Варианты портрета">
+    <button>Сейчас</button><button>На карте</button><button>По одному</button>
+  </nav>
+  <section>
+    <iframe title="Текущий экран" src="screen.html?view=base"></iframe>
+    <iframe title="На карте" src="screen.html?view=map" class="active"></iframe>
+    <iframe title="По одному" src="screen.html?view=wheel"></iframe>
+  </section>
+</main>
+<script type="module">
+  const panels = Array.from(document.querySelectorAll('iframe'));
+  const tabs = Array.from(document.querySelectorAll('button'));
+  const narrow = matchMedia('(max-width:1030px)');
+  function show(index) {
+    tabs.forEach((tab,i) => {
+      tab.disabled = !narrow.matches;
+      tab.setAttribute('aria-pressed', i === index);
+      panels[i].classList.toggle('active', i === index);
+    });
+  }
+  tabs.forEach((tab,i) => tab.onclick = () => show(i));
+  narrow.onchange = () => show(panels.findIndex(panel => panel.classList.contains('active')));
+  show(1);
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !panels.some(p => p.contentWindow === e.source)) return;
+    for (const p of panels.slice(1)) if (p.contentWindow !== e.source) p.contentWindow.postMessage(e.data, location.origin);
+  });
+</script>
+</html>

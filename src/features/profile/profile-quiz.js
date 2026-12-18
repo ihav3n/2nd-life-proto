@@ -1,19 +1,12 @@
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
-import { makeProfileChart, renderProfileMetrics, revealProfileChart } from './profile-chart.js';
+import { mountPortrait, presentPortrait } from './volume/volume.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
-import { successRevealDelay } from '../../shared/success-wave.js';
-import { playPortraitWave } from './portrait-wave.js';
 
 const choicesForAddress = [
   ['Он / его', 'он/его'],
   ['Она / её', 'она/её'],
   ['Не указывать', ''],
 ];
-const resultSummaries = {
-  secure: 'Вы чаще говорили прямо о своих чувствах.',
-  anxious: 'Вам было важно понять реакцию собеседника.',
-  avoidant: 'Вы чаще брали паузу в разговоре.',
-};
 const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
@@ -189,76 +182,23 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     }
   }
 
-  function drawResult(value) {
-    byId('quiz-done').textContent = fromProfile ? 'В профиль' : 'К практике';
-    byId('quiz-result-summary').textContent = resultSummaries[value.attachmentType];
-    const chart = makeProfileChart(value.metrics);
-    byId('quiz-result-chart').replaceChildren(chart);
-    renderProfileMetrics(byId('quiz-result-metrics'), value.metrics);
-    return chart;
-  }
-
-  function revealResult(chart, start) {
-    const animations = revealProfileChart(chart, start + 360);
-    animations.push(
-      byId('quiz-result-title').animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: start, duration: 620, easing: 'cubic-bezier(.19,.64,.37,1)', fill: 'backwards',
-      }),
-      rise(byId('quiz-result-summary'), start + 180, 460),
-    );
-    const metrics = byId('quiz-result-metrics');
-    animations.push(metrics.animate([{ opacity: 0 }, { opacity: 1 }], {
-      delay: start + 600, duration: 440, easing, fill: 'backwards',
-    }));
-    for (const [index, row] of Array.from(metrics.children).entries()) {
-      animations.push(rise(row, start + 680 + index * 80, 440));
-    }
-    // Fading the footer as a group isolates its backdrop filters from the scores.
-    const footerStart = start + 900;
-    for (const layer of result.querySelectorAll('.quiz-result-fade')) {
-      animations.push(layer.animate([
-        { opacity: 0, transform: 'translateY(32px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ], { delay: footerStart, duration: 620, easing: 'cubic-bezier(.19,.64,.37,1)', fill: 'backwards' }));
-    }
-    animations.push(byId('quiz-done').animate([
-      { opacity: 0, transform: 'translateY(16px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ], { delay: footerStart + 60, duration: 560, easing: 'ease', fill: 'backwards' }));
-    return animations;
-  }
-
+  let resultView;
   async function completeQuiz(source) {
     setBusy(true);
-    const chart = drawResult(portrait);
-    const resultTitle = byId('quiz-result-title');
-    let backdrop;
+    const box = source.getBoundingClientRect();
+    const origin = (box.top + box.height / 2 - screen.getBoundingClientRect().top) / screen.clientHeight;
+    byId('quiz-done').textContent = fromProfile ? 'В профиль' : 'К практике';
+    screen.dataset.panel = 'result';
     result.hidden = false;
-    result.querySelector('.quiz-result-body').scrollTop = 0;
     try {
-      if (!reducedMotion.matches && result.animate) {
-        screen.dataset.panel = 'result';
-        // The lens hides its destination until the sweep clears the whole screen.
-        // Give it only the background so the live heading can fade in earlier.
-        backdrop = document.createElement('div');
-        backdrop.className = 'quiz-wave-backdrop';
-        result.before(backdrop);
-        const wave = playPortraitWave(screen, questions, backdrop, source);
-        // Without WebGL the library runs a short crossfade instead of the lens.
-        const delay = screen.querySelector(':scope > canvas') ? successRevealDelay : 180;
-        const animations = revealResult(chart, delay);
-        try {
-          const reveal = Promise.allSettled(animations.map(animation => animation.finished));
-          await Promise.all([wave, reveal]);
-        } finally {
-          animations.forEach(animation => animation.cancel());
-        }
-      }
+      const chart = byId('quiz-result-chart');
+      resultView = reducedMotion.matches
+        ? mountPortrait(chart, portrait.metrics)
+        : await presentPortrait(screen, questions, chart, portrait.metrics, origin);
     } finally {
-      backdrop?.remove();
       showPanel('result');
       setBusy(false);
-      resultTitle.focus({ preventScroll: true });
+      byId('quiz-result-title').focus({ preventScroll: true });
     }
   }
 
@@ -338,6 +278,8 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
 
   return {
     show({ fromCards = false, startQuestions = false } = {}) {
+      resultView?.destroy();
+      resultView = undefined;
       choices.length = 0;
       pronouns = undefined;
       portrait = null;

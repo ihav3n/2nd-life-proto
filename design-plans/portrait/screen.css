@@ -1,0 +1,160 @@
+:is(.map,.wheel) #quiz-result .intro-footer {
+  position:relative;
+  inset:auto;
+  padding-block:8px var(--intro-bottom);
+}
+:is(.map,.wheel) #quiz-result .quiz-result-body {
+  padding:12px 0 0;
+  gap:0;
+}
+.explore {
+  flex:1 0 auto;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-evenly;
+  gap:12px;
+  width:100%;
+  padding-block:14px;
+  touch-action:pan-y;
+}
+.explore button {
+  background:none;
+  border:none;
+  color:inherit;
+  padding:0;
+  touch-action:inherit;
+}
+.figure {position:relative; width:min(100%,43dvh); aspect-ratio:1}
+.geometry {position:relative; width:100%}
+.point {
+  position:absolute;
+  width:44px;
+  height:44px;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+}
+.marker {
+  position:absolute;
+  z-index:2;
+  pointer-events:none;
+  width:21px;
+  height:21px;
+  border:1px solid white;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  transition:top .42s var(--dialogue-ease),left .42s var(--dialogue-ease);
+}
+.qualities button {
+  display:flex;
+  align-items:center;
+  position:absolute;
+  line-height:1.1;
+  min-height:44px;
+  transition:opacity .32s;
+}
+.map .qualities button {
+  flex-direction:column;
+  justify-content:center;
+  gap:3px;
+  font-size:clamp(13px,3.6vw,15px);
+  color:#bdbcc1;
+}
+.qualities strong {font-weight:400; letter-spacing:-.045em}
+.map .qualities strong {font-size:clamp(20px,5.9vw,25px); color:#ddd}
+.map small {font-size:.7em; margin-left:1px}
+.map [data-axis="0"],.map [data-axis="3"] {left:50%; transform:translateX(-50%)}
+.map [data-axis="0"] {top:0}
+.map [data-axis="3"] {bottom:0}
+.map .qualities [data-axis="1"],.map .qualities [data-axis="2"] {right:1%; align-items:flex-end}
+.map .qualities [data-axis="4"],.map .qualities [data-axis="5"] {left:1%; align-items:flex-start}
+.map [data-axis="1"],.map [data-axis="5"] {top:18%}
+.map [data-axis="2"],.map [data-axis="4"] {bottom:18%}
+.map .qualities :is([data-axis="2"],[data-axis="3"],[data-axis="4"]) {flex-direction:column-reverse}
+.map .qualities [aria-pressed=true], .map .qualities [aria-pressed=true] strong {color:white}
+.map .qualities [aria-pressed=true] span {text-decoration:underline; text-underline-offset:3px}
+.wheel .figure {width:min(100%,max(238px,40dvh)); margin-block:-3dvh}
+.wheel .qualities {
+  width:88%;
+  height:138px;
+  position:relative;
+  overflow:hidden;
+  touch-action:none;
+}
+.wheel .qualities button {
+  width:100%;
+  height:46px;
+  top:46px;
+  justify-content:space-between;
+  font-size:clamp(24px,7vw,32px);
+  letter-spacing:-.035em;
+  opacity:.54;
+  transform:translateY(calc(46px * var(--offset)));
+  transition:transform .5s var(--dialogue-ease), opacity .4s;
+}
+.wheel .qualities button:focus-visible {outline-offset:-2px}
+.wheel .qualities button[data-far=true] {opacity:0;pointer-events:none; transition:none}
+.wheel .qualities [aria-pressed=true] {opacity:1}
+.wheel .qualities span,.wheel .qualities strong {transition:transform .42s var(--dialogue-ease)}
+.wheel [aria-pressed=false] span {transform-origin:left; transform:scale(.72)}
+.wheel [aria-pressed=false] strong {transform-origin:right; transform:scale(.72)}
+.example {
+  display:grid;
+  grid-template-columns:44px 1fr 44px;
+  width:95%;
+  align-items:center;
+  text-align:center;
+  min-height:clamp(100px,15dvh,132px);
+}
+.example button {display:grid; place-items:center; height:54px; color:#aeacb3}
+.example button:active {transform:scale(.93)}
+.example p {
+  color:var(--secondary);
+  font:400 11px/1.4 var(--speaker-font);
+  text-transform:uppercase;
+  letter-spacing:.045em;
+  text-wrap:balance;
+  margin-bottom:10px;
+}
+blockquote {
+  font-size:clamp(19px,5.6vw,25px);
+  line-height:1.19;
+  letter-spacing:-.02em;
+  text-wrap:balance;
+  margin:0;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .example [aria-live] > div {animation:reveal .48s var(--dialogue-ease)}
+  @keyframes reveal {from {opacity:0; transform:translateY(6px)}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .explore *, .explore *::after {transition:none!important}
+}
+@media (max-height:705px) {
+  :is(.map,.wheel) .quiz-result header p {margin-top:8px; font-size:15px}
+  :is(.map,.wheel) #quiz-result .quiz-result-body {padding-top:0}
+  .explore {gap:6px;padding-block:8px}
+  .wheel .figure {width:222px}
+  .example p {margin-bottom:6px}
+  blockquote {font-size:18px}
+}
+@media (max-height:745px) {
+  .wheel .figure {width:min(222px,32dvh)}
+}
+@media (max-height:610px) {
+  :is(.map,.wheel) .quiz-result header p {display:none}
+  :is(.map,.wheel) .quiz-result {padding-top:max(12px,var(--safe-top))}
+  .map .figure {width: min(94%,278px); aspect-ratio:1 / .98}
+  .map .geometry {width:80%}
+  .map .qualities button {font-size:13px; gap:2px}
+  .map .qualities strong {font-size:18px}
+  .map [data-axis="1"],.map [data-axis="5"] {top:19%}
+  .map [data-axis="2"],.map [data-axis="4"] {bottom:19%}
+  .example {min-height:90px}
+  .example p {font-size:10px}
+  blockquote {font-size:17px}
+  .wheel .figure {width:188px}
+  .wheel .qualities {height:126px}
+  .wheel .qualities button {top:40px}
+}

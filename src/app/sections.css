@@ -19,12 +19,12 @@
   z-index: 3;
   flex: none;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   margin: var(--scene-top) -4px 0;
 }
 .profile-screen:focus, .space-conversation-header h1:focus { outline: none; }
-.profile-login {
+.profile-login, .profile-settings {
   min-height: 48px;
   padding: 0;
   width: 72px;
@@ -34,83 +34,23 @@
   color: var(--text);
   font-size: 15px;
 }
-.profile-login:active { background-color: rgb(255 255 255 / 16%); }
-.space-shell[data-profile-keyboard] .profile-editor-form {
-  bottom: calc(var(--profile-keyboard-inset) + 12px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .profile-editor-form { transition: bottom 240ms var(--dialogue-ease); }
-}
-.space-shell[data-profile-keyboard] .mode-device-indicator { display: none; }
-.profile-editor { --keyboard-height: min(33dvh, 320px); }
-.profile-editor > .preview-keyboard { position: absolute; inset: auto 0 0; }
-.profile-editor:has(> .preview-keyboard) .profile-editor-form {
-  bottom: calc(var(--keyboard-height) + 16px);
-}
-.profile-editor-form {
-  position: absolute;
-  inset: calc(var(--scene-top) + 82px) var(--scene-gutter) var(--action-bottom);
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-  font: 400 14px/1.45 var(--speaker-font);
-  text-transform: uppercase;
-}
-.profile-editor-form > label, .profile-editor-form legend {
-  padding: 0;
-  color: #a3a3a3;
-  font: 400 11px/16px var(--speaker-font);
-  text-transform: uppercase;
-}
-.profile-editor-form > input {
-  min-height: 48px;
-  margin-top: 8px;
-  padding-inline: 14px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--surface);
-  color: #fff;
-  font: 400 16px/1.4 var(--speaker-font);
-  user-select: text;
-  -webkit-user-select: text;
-  -webkit-touch-callout: default;
-}
-.profile-editor-form fieldset {
-  min-inline-size: 0;
-  margin: 24px 0 20px;
-  padding: 5px 0 0;
-  border: 0;
-}
-.profile-editor-form fieldset label {
-  display: flex;
-  min-height: 44px;
+.profile-settings {
+  display: inline-flex;
+  gap: 8px;
+  justify-content: center;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--secondary);
+  width: auto;
+  padding-inline: 17px;
+  background-clip: border-box;
 }
-.profile-editor-form fieldset label:has(input:checked) { color: var(--text); }
-.profile-editor-form fieldset input {
-  appearance: none;
-  order: 1;
-  width: 12px;
-  height: 12px;
-  margin-inline: 4px;
-  border-radius: 50%;
-  background: #606060;
+.profile-login { margin-left: auto; }
+/* In a detail view, reserve the leading 48px for the map's back button. */
+.profile-screen:has(#profile-chart.detail) .profile-settings:not(:only-child) { translate: 56px 0; }
+@media (max-width: 332px) {
+  .profile-settings { padding-inline: 11px; gap: 6px; }
+  .profile-login { width: 58px; background: none; }
 }
-.profile-editor-form fieldset input:checked { background: var(--text); }
-.profile-editor-form fieldset input:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-@media (forced-colors: active) {
-  .profile-editor-form fieldset input { appearance: auto; }
-}
-.profile-editor-form button { flex: none; margin-top: auto; }
-.profile-editor-form:has(+ .preview-keyboard) fieldset { margin-block: 12px 8px; }
-.profile-editor-form:has(+ .preview-keyboard) .primary-button {
-  position: sticky;
-  bottom: 0;
-  box-shadow: 0 0 0 6px black, 0 -12px 12px black;
-}
+.profile-login:active { background-color: rgb(255 255 255 / 16%); }
 .profile-chart {
   align-self: center;
   flex: none;
@@ -249,6 +189,4 @@
   .profile-screen { gap: 10px; }
 }
 
-.profile-retake { font-size: 12px; align-self: flex-start; }
-.profile-editor-form .profile-retake { margin-top: 0; margin-bottom: 14px; }
 .portrait-axis-label { font: 400 15px var(--speaker-font); }

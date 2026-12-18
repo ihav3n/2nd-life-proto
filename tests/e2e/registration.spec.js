@@ -43,19 +43,156 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   const settings = page.getByRole('button', { name: 'Настройки' });
   await settings.click();
   const sheet = page.getByRole('dialog', { name: 'Настройки' });
-  await expect(sheet).toContainText('Анна');
+  await expect(sheet.getByLabel('Имя', { exact: true })).toHaveValue('Анна');
   await expect(sheet).toContainText('anya@example.org');
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
   await settings.click();
-  await sheet.getByText('anya@example.org').click();
-  await page.locator('#profile-name-input').fill('Аня');
+  await sheet.getByLabel('Имя', { exact: true }).fill('Аня');
+  await sheet.getByLabel('Местоимения').selectOption('она/её');
   await page.getByRole('button', { name: 'Сохранить' }).click();
   await settings.click();
-  await expect(sheet).toContainText('Аня');
+  await expect(sheet.getByLabel('Имя', { exact: true })).toHaveValue('Аня');
+  await expect(sheet.getByLabel('Местоимения')).toHaveValue('она/её');
+  await expect(sheet).toContainText('anya@example.org');
   await sheet.getByText('Выйти из аккаунта').click();
   await expect(login).toBeVisible();
+  const heading = await page.locator('.profile-heading').boundingBox();
+  const left = await settings.boundingBox();
+  const right = await login.boundingBox();
+  expect(left.x).toBeCloseTo(heading.x, 0);
+  expect(right.x + right.width).toBeCloseTo(heading.x + heading.width, 0);
+  expect(left.y).toBeCloseTo(right.y, 0);
   await expect(page.locator('.profile-heading')).not.toContainText('Профиль');
+});
+
+for (const reducedMotion of ['reduce', 'no-preference']) {
+  test(`signed-in settings float above the viewport edges and dismiss (${reducedMotion})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => localStorage.setItem('emsi-demo-account', JSON.stringify({
+      name: 'Анна', age: 27, provider: 'email', email: 'anna@example.org',
+    })));
+    await openPractice(page);
+    await page.locator('[data-space="profile"]').click();
+    const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Настройки' });
+    await expect(page.locator('#space-shell')).toHaveAttribute('data-view', 'profile');
+    await expect(page.locator('.profile-heading button')).toHaveCount(1);
+    await expect(settings).toHaveText('Настройки');
+    const box = await settings.boundingBox();
+    expect(box.x + box.width / 2).toBeCloseTo(195, 0);
+    await settings.click();
+    await expect.poll(() => sheet.evaluate(node => {
+      const { left, right, bottom } = node.getBoundingClientRect();
+      return { left, right: innerWidth - right, bottom: innerHeight - bottom };
+    })).toEqual({ left: 8, right: 8, bottom: 8 });
+    for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right']) {
+      await expect(sheet).toHaveCSS(`border-${corner}-radius`, /^[1-9]\d*px$/);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(settings).toBeFocused();
+    await settings.click();
+    await expect(sheet).toBeVisible();
+    await page.mouse.click(195, 40);
+    await expect(sheet).toBeHidden();
+    await settings.click();
+    await sheet.getByRole('button', { name: 'Закрыть настройки' }).click();
+    await expect(sheet).toBeHidden();
+  });
+}
+
+test('touching the handle during the entrance does not count as a dismiss gesture', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openPractice(page);
+  await page.locator('[data-space="profile"]').click();
+  await expect(page.locator('#space-shell')).toHaveAttribute('data-view', 'profile');
+  await page.locator('#profile-edit-button').evaluate(button => {
+    button.click();
+    const slide = document.querySelector('#profile-editor').getAnimations().find(a => a.id === 'sheet-slide');
+    slide.pause();
+    slide.currentTime = slide.effect.getTiming().duration * .1;
+  });
+  const header = page.locator('#profile-editor .sheet-header');
+  await header.click();
+  await expect.poll(() => header.evaluate(node => {
+    const sheet = node.closest('dialog');
+    return sheet.open && getComputedStyle(sheet).transform === 'none';
+  })).toBe(true);
+});
+
+test('guest settings survive signing in before the first quiz', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openPractice(page);
+  await page.locator('[data-space="profile"]').click();
+  const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+  await settings.click();
+  await page.getByLabel('Имя', { exact: true }).fill('Ира');
+  await page.getByLabel('Местоимения').selectOption('она/её');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await page.locator('.profile-login').click();
+  await page.getByText('Войти через Apple').click();
+  await expect(page.locator('#signup input')).toHaveValue('Ира');
+  await next(page, 'Ирина');
+  await next(page, '27');
+  await page.getByRole('button', { name: 'В профиль' }).click();
+  await settings.click();
+  await expect(page.getByLabel('Местоимения')).toHaveValue('она/её');
+});
+
+test('one settings sheet keeps edits above the keyboard and discards a cancelled draft', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('uptou-profile-portrait')) return;
+    localStorage.setItem('emsi-demo-account', JSON.stringify({ name: 'Ира' }));
+    localStorage.setItem('uptou-profile-portrait', JSON.stringify({
+      metrics: { u: 58, eq: 67, sg: 84, tp: 30, sm: 37, au: 60 },
+    }));
+  });
+  await openPractice(page);
+  const profile = page.locator('[data-space="profile"]');
+  const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+  const sheet = page.getByRole('dialog', { name: 'Настройки' });
+  const name = sheet.getByLabel('Имя', { exact: true });
+  const pronouns = sheet.getByLabel('Местоимения');
+  await profile.click();
+  await settings.click();
+  await name.fill('Черновик');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 350 });
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 34 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  expect((await sheet.boundingBox()).y).toBeGreaterThanOrEqual(42);
+  await expect(name).toBeInViewport({ ratio: 1 });
+  const save = sheet.getByRole('button', { name: 'Сохранить' });
+  const bounds = await save.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(376);
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  await expect(page.locator('#space-shell')).not.toHaveAttribute('data-profile-keyboard', '');
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    delete visualViewport.offsetTop;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await settings.click();
+  await expect(name).toHaveValue('Ира');
+  await pronouns.selectOption('она/её');
+  await save.click();
+  await page.reload();
+  await profile.click();
+  await settings.click();
+  await expect(pronouns).toHaveValue('она/её');
+  await expect(sheet.getByText('Пройти тест заново')).toBeVisible();
+  await sheet.getByText('Знакомство с э́мси').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '1');
 });
 
 for (const provider of ['Apple', 'Google']) {
@@ -75,7 +212,7 @@ for (const provider of ['Apple', 'Google']) {
     await phone.getByRole('button', { name: 'В профиль' }).click();
     await expect(phone.locator('.profile-heading')).not.toContainText('Кирилл');
     await phone.getByRole('button', { name: 'Настройки' }).click();
-    await expect(phone.getByRole('dialog')).toContainText('Кирилл');
+    await expect(phone.getByRole('dialog').getByLabel('Имя', { exact: true })).toHaveValue('Кирилл');
     await expect(phone.getByRole('dialog')).toContainText(provider.toLowerCase() + '@example.com');
     await openPractice(page);
     await page.locator('[data-space="profile"]').click();

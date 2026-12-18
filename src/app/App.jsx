@@ -19,7 +19,7 @@ export function App({ onMount, navigate }) {
       <Practice />
       <Profile navigate={navigate} />
       <Registration navigate={navigate} />
-      <ProfileEditor />
+      <ProfileEditor navigate={navigate} />
       <Reflection />
       <nav className="space-tabs" id="space-tabs" aria-label="Разделы">
         <button type="button" data-space="profile">

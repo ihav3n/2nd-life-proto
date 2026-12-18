@@ -1,10 +1,14 @@
 import { successRevealDelay } from '../shared/success-wave.js';
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
+import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
 import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
-import { makeProfileChart, renderProfileMetrics } from '../features/profile/profile-chart.js';
+import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
+import { axis, heatColor } from '../features/profile/volume/heat-field.js';
+import { previewAxes } from '../features/profile/volume/preview.js';
+import { mountPortrait } from '../features/profile/volume/volume.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
@@ -14,19 +18,26 @@ import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
 const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
 
+function smoothRange(start, end, value) {
+  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+  return t * t * (3 - 2 * t);
+}
+
 export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
   const shell = byId('space-shell');
   const profile = byId('profile-screen');
   const resumeIntro = byId('mode-resume-intro');
   const reflectionScreen = byId('reflection-screen');
   const scene = createScene(shell);
+  const editor = byId('profile-editor');
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
-  let profilePronouns = '';
+  let profilePronouns;
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
   const profileEmptyTitle = byId('profile-empty-title');
   const profileChart = byId('profile-chart');
+  let profileView;
   const tabs = byId('space-tabs');
   const tabButtons = [...tabs.querySelectorAll('[data-space]')];
   const reflectionTab = tabs.querySelector('[data-space="reflection"]');
@@ -46,8 +57,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const panels = [profile, practiceScreen, reflectionScreen];
   let selectedMode = 'practice';
   let travel;
-  let morphAmount = 0;
-  let morphFrame = 0;
   let reflectionDepth = 0;
   let reflectionFrame = 0;
   let arrival = [];
@@ -125,53 +134,31 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     if (destination === 'profile' && focus) focusProfile();
     if (destination === 'signup' && focus) byId('signup-title').focus({ preventScroll: true });
-    if (destination === 'profile-edit') {
-      profileNameInput.value = getIdentity().name ?? '';
-      profileForm.elements.pronouns.value = profilePronouns;
-      if (focus) byId('profile-editor-title').focus({ preventScroll: true });
-    }
     if (destination === 'reflection') reflection.show(focus);
   }
 
   function resizeProfileEditor() {
-    if (scene.current !== 'profile-edit' && !shell.hasAttribute('data-profile-keyboard')) return;
+    if (!editor.open && !shell.hasAttribute('data-profile-keyboard')) return;
     const editingName = document.activeElement === profileNameInput || shell.hasAttribute('data-profile-keyboard');
-    const keyboard = scene.current === 'profile-edit' && editingName && viewport
+    const keyboard = editor.open && editingName && viewport
       && viewport.scale < 1.1 && innerHeight - viewport.height > 90;
     shell.toggleAttribute('data-profile-keyboard', Boolean(keyboard));
-    if (keyboard) shell.style.setProperty('--profile-keyboard-inset', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
-    else shell.style.removeProperty('--profile-keyboard-inset');
+    if (keyboard) {
+      shell.style.setProperty('--profile-keyboard-inset', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+      shell.style.setProperty('--profile-visible-height', `${viewport.height}px`);
+    } else {
+      shell.style.removeProperty('--profile-keyboard-inset');
+      shell.style.removeProperty('--profile-visible-height');
+    }
   }
 
   function artworkAnchor(name) {
     if (name === 'chooser') return chooser.scrollFraction() > .99 ? practiceAnchor : shell.querySelector('.mode-art');
     if (name === 'reflection') return reflectionDepth === 1 ? reflectionInterior : reflectionAnchor;
-    if (name === 'profile') return profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart;
     if (name === 'signup') return ['welcome', 'done'].includes(signup.dataset.step) ? signupAnchor : null;
     if (name === 'case') return caseAnchor;
     if (name === 'review') return byId('review-art');
     return null;
-  }
-
-  function morph(to, animate = false) {
-    cancelAnimationFrame(morphFrame);
-    const from = morphAmount;
-    function frame(value) {
-      morphAmount = value;
-      artwork.morphPortrait(value);
-    }
-    if (!animate || reducedMotion.matches || Math.abs(to - from) < .001) {
-      frame(to);
-      return;
-    }
-    const start = performance.now();
-    const duration = motionTime('modes', 570);
-    const update = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      frame(from + (to - from) * (t * t * (3 - 2 * t)));
-      if (t < 1) morphFrame = requestAnimationFrame(update);
-    };
-    morphFrame = requestAnimationFrame(update);
   }
 
   function boxBetween(a, b, t) {
@@ -267,6 +254,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   function show(destination = 'chooser', options = {}) {
+    if (destination === 'profile-edit') {
+      profileNameInput.value = getIdentity().name ?? '';
+      profileForm.elements.pronouns.value = profilePronouns ?? getIdentity().pronouns ?? '';
+      openSheet(editor);
+      return;
+    }
     const previous = scene.current;
     if (destination === 'practice') {
       destination = 'chooser';
@@ -288,32 +281,22 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (fromTab) {
       if (destination === 'chooser') followPractice();
       else stage.show(artworkAnchor(destination), { animate: false });
-      morph(destination === 'profile' ? 1 : 0);
       return;
     }
 
     const anchor = artworkAnchor(destination);
-    if (destination === 'profile' && options.sourceArtwork) {
-      // The grid and the shared drop follow the same path back to the profile.
-      anchor.replaceChildren(sourceArtwork);
-      artwork.setMode(modes[0]);
-      morph(1);
-      stage.show(anchor, { from: origin, grid: sourceArtwork });
-    } else {
-      const modeId = destination === 'chooser' ? selectedMode : destination;
-      if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
-      else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
-      else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
-      stage.show(anchor, {
-        from: origin,
-        sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
-        immersion: destination === 'reflection',
-        landing,
-        duration: landing ? motionTime('modes', 810) : undefined,
-        animate: Boolean(previous || sourceArtwork),
-      });
-      morph(destination === 'profile' ? 1 : 0, Boolean(previous));
-    }
+    const modeId = destination === 'chooser' ? selectedMode : destination;
+    if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
+    else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
+    else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
+    stage.show(anchor, {
+      from: origin,
+      sourceArtwork: destination === 'profile' || !anchor ? null : sourceArtwork,
+      immersion: destination === 'reflection',
+      landing,
+      duration: landing ? motionTime('modes', 810) : undefined,
+      animate: Boolean(previous || sourceArtwork),
+    });
     if (landing) landInPractice(previous);
     if (anchor && previous && !['profile', 'chooser', 'reflection'].includes(destination)) {
       revealView(destination, { delay: 90, duration: 205, stagger: 18, distance: 0, anchor });
@@ -366,13 +349,16 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (scene.current === 'profile' && !travel) stage.sync();
   }, { passive: true, capture: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
-  byId('profile-retake').addEventListener('click', onStartQuiz);
+  byId('profile-retake').addEventListener('click', () => closeSheet(editor, onStartQuiz));
   viewport?.addEventListener('resize', resizeProfileEditor);
   viewport?.addEventListener('scroll', resizeProfileEditor);
   profileNameInput.addEventListener('focus', resizeProfileEditor);
   profileNameInput.addEventListener('blur', resizeProfileEditor);
-  profileEditButton.addEventListener('click', () => show('profile-edit'));
-  byId('profile-editor-back').addEventListener('click', () => show('profile'));
+  profileEditButton.addEventListener('click', () => {
+    profileEditButton.focus({ preventScroll: true });
+    show('profile-edit');
+  });
+  editor.addEventListener('close', resizeProfileEditor);
   profileForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!profileNameInput.value.trim()) {
@@ -380,9 +366,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileNameInput.reportValidity();
       return;
     }
-    saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim() });
-    profilePronouns = profileForm.elements.pronouns.value;
-    show('profile');
+    const pronouns = profileForm.elements.pronouns.value;
+    const portrait = loadPortrait();
+    if (profileView) profilePronouns = pronouns;
+    if (portrait) savePortrait({ ...portrait, pronouns });
+    // Before the first quiz there is no saved portrait to hold this choice.
+    saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim(), pronouns: portrait ? undefined : pronouns });
+    closeSheet(editor);
   });
 
   function activateTab(space) {
@@ -398,7 +388,14 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
     }
-    travel.grid?.style.removeProperty('transform');
+    if (travel.grid) {
+      travel.grid.style.removeProperty('transform');
+      profile.removeAttribute('data-forming');
+      profile.style.removeProperty('--profile-chrome');
+      const showingProfile = (clear ? travel.source : travel.destination) === profile;
+      profileView?.setFormation(1, 1, !showingProfile);
+      artwork.morphPortrait(0);
+    }
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
     travel = null;
@@ -407,6 +404,15 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function tabPose(index) {
     if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
+    if (!anchor) {
+      if (profileChart.hidden) {
+        return { rect: profileEmpty.querySelector('.quiz-chart').getBoundingClientRect(), opacity: 0 };
+      }
+      const rect = profileChart.getBoundingClientRect();
+      const size = rect.width * .75;
+      return { rect: { left: rect.left + (rect.width-size)/2, top: rect.top + (rect.height-size)/2,
+        width: size, height: size }, opacity: 0 };
+    }
     return { rect: anchor.getBoundingClientRect(), opacity: Number(getComputedStyle(anchor).opacity) };
   }
 
@@ -432,8 +438,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         source: panels[from], destination: panels[to], direction,
         start,
         end: tabPose(to), depth: reflectionDepth,
-        grid: from === 0 || to === 0 ? artworkAnchor('profile').querySelector('.portrait-model') : null,
+        grid: from === 0 || to === 0
+          ? profile.querySelector(profileChart.hidden ? '.portrait-preview' : '.volume-scene') : null,
       };
+      if (travel.grid) {
+        profile.setAttribute('data-forming', '');
+        if (to === 0) profileView?.setFormation(0, 0, true);
+      }
     }
     const { source, destination, start, end, depth, grid } = travel;
     source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
@@ -449,15 +460,27 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       setReflectionLight(depth * (1 - amount));
     }
     const rect = boxBetween(start.rect, end.rect, amount);
+    let opacity = start.opacity + (end.opacity - start.opacity) * amount;
     if (grid) {
-      // Counter the panel's horizontal travel so the grid and drop share a centre.
+      // Project both surfaces at the same centre. The shader changes shape
+      // first, then the relief tilts into place and its controls come into view.
       const base = from === 0 ? start.rect : end.rect;
       const x = rect.left - base.left + (rect.width - base.width) / 2 + (1 - profileWeight) * 28;
       const y = rect.top - base.top + (rect.height - base.height) / 2;
+      const entering = from === 1;
+      const surface = entering ? smoothRange(.32, 1, profileWeight) : smoothRange(.2, .9, profileWeight);
+      const handoff = entering ? smoothRange(.24, 1, profileWeight) : smoothRange(.12, .94, profileWeight);
+      const chrome = smoothRange(.64, 1, profileWeight);
       grid.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${rect.width / base.width})`;
+      profile.style.opacity = String(surface);
+      profile.style.setProperty('--profile-chrome', String(chrome));
+      profileView?.setFormation(smoothRange(entering ? .43 : .34, 1, profileWeight),
+        entering ? smoothRange(.84, 1, profileWeight) : chrome);
+      artwork.morphPortrait(entering ? smoothRange(.06, .94, profileWeight) : Math.min(1, profileWeight / .78));
+      const practice = from === 0 ? end : start;
+      opacity = practice.opacity * (1 - handoff);
     }
-    morph(profileWeight);
-    stage.follow(rect, start.opacity + (end.opacity - start.opacity) * amount);
+    stage.follow(rect, opacity);
     if (!amount) {
       finishTravel();
       stage.show(artworkAnchor(scene.current), { animate: false });
@@ -473,7 +496,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     getCount: () => modes.length,
     getWidth: surface => surface === tabs ? tabTravelWidth(tabs) : Math.max(220, shell.clientWidth * .72),
     canStartPointer(event) {
-      if (tabs.hidden || shell.hidden || shell.inert) return false;
+      if (tabs.hidden || shell.hidden || shell.inert || event.target.closest('.volume-scene')) return false;
       if (event.currentTarget === practiceStage) return event.target !== resumeIntro;
       return event.currentTarget === tabs || (!event.currentTarget.hasAttribute('data-composing') &&
         !event.target.closest('button, input, textarea, dialog'));
@@ -487,7 +510,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: () => motionTime('modes', 420),
+    glideDuration: (from, to) => motionTime('modes', from === 1 && to === 0 ? 550 : 420),
     commitDistance: .26,
   });
 
@@ -519,16 +542,21 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     setPortrait(portrait) {
       profile.toggleAttribute('data-no-portrait', !portrait);
-      byId('profile-retake').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
+      byId('profile-retake-label').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
-      byId('profile-metrics').hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);
-      if (portrait) profileChart.replaceChildren(makeProfileChart(portrait.metrics));
-      artwork.setPortraitField(artworkAnchor('profile').querySelector('emsi-thermal'));
+      // Match the heat sources of the current relief in the shared WebGL drop.
+      const points = previewAxes.map(([key, , example], index) => {
+        const [x, y] = axis(index);
+        return { x: .5 + x * .47, y: .5 + y * .4, score: (portrait?.metrics[key] ?? example) / 100 };
+      });
+      artwork.setPortraitField(points, Array.from({ length: 9 }, (_, i) => heatColor(i / 8)));
+      profileView?.destroy();
+      profileView = undefined;
+      profilePronouns = portrait?.pronouns;
       if (!portrait) return;
-      renderProfileMetrics(byId('profile-metrics'), portrait.metrics);
-      profilePronouns = portrait.pronouns ?? '';
+      profileView = mountPortrait(profileChart, portrait.metrics);
     },
     clearBackdrop: scene.clearBackdrop,
   };

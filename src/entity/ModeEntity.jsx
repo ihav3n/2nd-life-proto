@@ -177,9 +177,8 @@ export function createModeArtwork(layer, model) {
       camera.depth = depth;
       material.style.setProperty('--reflection-depth', String(depth));
     },
-    setPortraitField(host) {
-      portrait.field = createPortraitField(host.points);
-      material.style.setProperty('--portrait-clip', host.style.clipPath);
+    setPortraitField(points, ramp) {
+      portrait.field = { ...createPortraitField(points), ramp };
     },
     morphPortrait(amount) {
       if (portrait.amount === amount) return;

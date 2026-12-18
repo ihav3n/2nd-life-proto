@@ -39,7 +39,14 @@
   text-align: center;
   user-select: none;
 }
-.quiz-chart { position: relative; inline-size: min(100%, 292px, 34dvh); }
+.quiz-chart { position: relative; inline-size: min(100%, 336px, 39dvh); }
+.portrait-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.12;
+  pointer-events: none;
+}
 .quiz-offer-card h1, .quiz-result h1, .quiz-prompt h1 {
   color: #fff;
   font: 400 clamp(26px, 7.7vw, 34px)/1.08 var(--heading-font);
@@ -50,7 +57,7 @@
 .profile-empty .quiz-offer-card { width: 100%; padding-inline: 0; }
 @media (max-height: 680px) {
   .quiz-offer-card { padding: 8px 0; gap: 16px; }
-  .profile-empty .quiz-chart { inline-size: min(100%, 31dvh); }
+  .profile-empty .quiz-chart { inline-size: min(100%, 34dvh); }
 }
 
 .quiz-questions {

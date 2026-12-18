@@ -17,12 +17,13 @@ export function validateAnswer(step, input) {
 
 export function readIdentity(data) {
   if (!data || typeof data.name !== 'string' || validateAnswer('name', data.name)) return {};
-  const name = data.name.trim();
+  const profile = { name: data.name.trim() };
+  if (['он/его', 'она/её', 'они/их'].includes(data.pronouns)) profile.pronouns = data.pronouns;
   if (!['google', 'apple', 'email'].includes(data.provider) || typeof data.email !== 'string'
     || validateAnswer('email', data.email) || !Number.isInteger(data.age) || validateAnswer('age', String(data.age))) {
-    return { name };
+    return profile;
   }
-  return { name, age: data.age, provider: data.provider, email: data.email };
+  return { ...profile, age: data.age, provider: data.provider, email: data.email };
 }
 
 function loadIdentity() {

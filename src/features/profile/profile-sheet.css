@@ -1,0 +1,196 @@
+.profile-sheet {
+  --sheet-inset: 8px;
+  --sheet-lift: 0px;
+  --sheet-pad: clamp(18px, 6vw, 26px);
+  --keyboard-height: min(33dvh, 320px);
+  width: min(100% - 16px, 424px);
+  max-width: none;
+  max-height: none;
+  margin: auto auto calc(var(--sheet-inset) + var(--sheet-lift));
+  border-radius: 38px;
+  background: transparent;
+  overflow: visible;
+}
+.profile-sheet::backdrop {
+  background: rgb(0 0 0 / 28%);
+}
+/* WebKit can composite a modal above its backdrop without sampling the
+   underlying canvas. Defocus the actual scene as it recedes, too. */
+.space-shell:has(.profile-sheet[open]:not([data-closing])) :is(.profile-screen, .space-tabs) {
+  filter: blur(18px) saturate(1.35);
+}
+.space-shell:has(.profile-sheet[open]:not([data-closing])) #profile-start-quiz { opacity: .08; }
+.sheet-panel {
+  display: flex;
+  flex-direction: column;
+  border-radius: inherit;
+  overflow: hidden;
+  max-height: calc(var(--profile-visible-height, 100dvh - var(--sheet-lift)) - var(--safe-top) - 16px);
+  background: #19191c;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), 0 16px 60px rgb(0 0 0 / 38%);
+}
+/* The live relief supplies the light. Keep its colour near the name, with
+   a denser base for the actions. Blur the panel, not the keyboard container. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sheet-panel {
+    background: linear-gradient(173deg, rgb(35 35 41 / 47%), rgb(21 21 25 / 79%) 64%, rgb(21 21 25 / 94%));
+    -webkit-backdrop-filter: blur(36px) saturate(1.65);
+    backdrop-filter: blur(36px) saturate(1.65);
+  }
+}
+.sheet-header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 19px 14px 4px;
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-header:active { cursor: grabbing; }
+.sheet-header::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  width: 36px;
+  height: 4px;
+  background: rgb(255 255 255 / 24%);
+  border-radius: 4px;
+}
+.sheet-header h2 {
+  grid-area: 1 / 1;
+  font: 400 13px/1.2 var(--speaker-font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sheet-header h2:focus { outline: none; }
+.sheet-header .icon-button {
+  grid-area: 1 / 1;
+  justify-self: end;
+  background-clip: content-box;
+  padding: 6px;
+}
+.sheet-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--sheet-pad);
+  scrollbar-width: thin;
+}
+.settings-identity {
+  text-align: center;
+  padding: clamp(8px, 2dvh, 20px) 0 clamp(26px, 4.6dvh, 42px);
+}
+.settings-name {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-inline: 28px;
+  min-height: 48px;
+  cursor: text;
+}
+.settings-name input {
+  field-sizing: content;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 2px;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+  font: 400 clamp(27px, 8.2vw, 36px)/1.2 var(--heading-font);
+  letter-spacing: -.035em;
+  border: 0;
+  border-radius: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+.settings-name input::placeholder { color: rgb(255 255 255 / 74%); }
+.settings-name svg { flex: none; margin: 3px -28px 0 10px; opacity: .7; }
+.settings-name:focus-within svg { opacity: 1; color: #fff; }
+.settings-identity p {
+  font: 400 15px/1.45 var(--font);
+  color: rgb(255 255 255 / 74%);
+  overflow-wrap: anywhere;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: clamp(52px, 7.2dvh, 62px);
+  padding: 0 2px;
+  color: var(--text);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: 400 clamp(16px, 4.4vw, 18px)/1.2 var(--font);
+  cursor: pointer;
+}
+.settings-row + .settings-row { border-top: 1px solid rgb(255 255 255 / 9%); }
+.settings-row svg { flex: none; stroke-width: 1.55; }
+.settings-row svg:last-child { margin-left: auto; color: var(--secondary); }
+.settings-pronouns select {
+  min-width: 0;
+  flex: 1;
+  font: 400 15px var(--font);
+  text-align: right;
+  text-align-last: right;
+  appearance: none;
+  color-scheme: dark;
+  background: transparent;
+  color: #cfccd1;
+  padding: 0 24px 0 0;
+  margin: 0 -30px 0 0;
+  min-height: 48px;
+  border: none;
+  cursor: pointer;
+}
+.settings-pronouns svg:last-child { pointer-events: none; }
+.settings-pronouns option { background: var(--surface); }
+.sheet-panel footer {
+  flex: none;
+  display: grid;
+  padding: clamp(14px, 2.8dvh, 26px) 16px max(16px, env(safe-area-inset-bottom) - 8px);
+}
+.profile-sheet .settings-account {
+  min-height: 52px;
+  font: 400 16px var(--font);
+  text-transform: none;
+  letter-spacing: 0;
+  color: #d3cfd6;
+}
+.sheet-body :is(button, input, select):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.sheet-body .settings-name input:focus-visible { outline: none; }
+.settings-name input:focus-visible + svg { outline: 1px solid var(--secondary); outline-offset: 5px; border-radius: 50%; }
+.space-shell[data-profile-keyboard] #profile-editor { --sheet-lift: var(--profile-keyboard-inset); }
+.space-shell[data-profile-keyboard] .mode-device-indicator { display: none; }
+#profile-editor:has(> .preview-keyboard) { --sheet-lift: var(--keyboard-height); }
+#profile-editor > .preview-keyboard { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin: auto; }
+@media (max-width: 350px) {
+  .settings-row { gap: 8px; }
+  .settings-pronouns select { font-size: 14px; margin-right: -25px; padding-right: 20px; }
+}
+@media (max-height: 360px) {
+  .sheet-header { padding-block: 10px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .space-shell:has(.profile-sheet[open]) .profile-screen {
+    transform-origin: 50% 8%;
+    transition: filter 250ms ease, scale 250ms var(--dialogue-ease);
+  }
+  .space-shell:has(.profile-sheet[open]:not([data-closing])) .profile-screen {
+    scale: 1.14;
+    transition-duration: 360ms, 480ms;
+  }
+  .profile-sheet::backdrop { transition: opacity 260ms ease-out; }
+  @starting-style { .profile-sheet[open]::backdrop { opacity: 0; } }
+  .profile-sheet[data-closing]::backdrop { opacity: 0; }
+  .profile-sheet[open] .settings-identity { animation: sheet-name-in 440ms 70ms var(--dialogue-ease) backwards; }
+  @keyframes sheet-name-in {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sheet-panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

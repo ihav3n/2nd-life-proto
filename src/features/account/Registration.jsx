@@ -63,7 +63,8 @@ export function Registration({ navigate }) {
 
   function choose(provider) {
     const email = provider === 'email' ? '' : provider + '@example.com';
-    setDraft({ provider, email, name: getIdentity().name ?? '' });
+    const { name = '', pronouns } = getIdentity();
+    setDraft({ provider, email, name, pronouns });
     go(provider === 'email' ? 'email' : 'name');
   }
 

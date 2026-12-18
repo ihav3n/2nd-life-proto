@@ -66,125 +66,71 @@ test('question steps crossfade in both directions with answers following the pro
   await expect(phone.locator('#quiz-answers button').first()).toHaveAttribute('data-chosen', '');
 });
 
-test('the wave reveals the heading, model and scores in reading order', async ({ page }) => {
+test('the wave keeps the quiz inert until the portrait and its controls are ready', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?desk=1&scene=quiz');
   const phone = page.frameLocator('iframe');
   await phone.locator('#quiz-start').click();
   const answer = await reachLastAnswer(phone);
-  // Inspect the first frame synchronously, even when the GPU is slow.
-  const { stages, overlap } = await answer.evaluate(async button => {
+  // Sample the actual reveal in the iframe. The camera and labels use animation frames.
+  const reveal = await answer.evaluate(async button => {
+    const quiz = document.querySelector('#profile-quiz');
+    const webgl = Boolean(document.querySelector('.mode-material canvas'));
     button.click();
-    const stages = Array.from(document.querySelectorAll(
-      '#quiz-result-title, #quiz-result-summary, #quiz-result-chart emsi-thermal, #quiz-result-metrics > div',
-    ), element => ({
-      opacity: getComputedStyle(element).opacity,
-      delay: element.getAnimations()[0]?.effect.getTiming().delay,
-    }));
-    const wave = document.querySelector('#profile-quiz > canvas');
-    if (!wave) return { stages, overlap: null }; // WebGL fallback
-    const title = document.querySelector('#quiz-result-title');
-    while (wave.isConnected && Number(getComputedStyle(title).opacity) < .1) {
+    const locked = quiz.inert;
+    let wave = false;
+    let fading = false;
+    while (quiz.inert) {
+      wave ||= Boolean(quiz.querySelector(':scope > canvas')?.getClientRects().length);
+      const axes = quiz.querySelector('#quiz-result-chart .axes');
+      if (axes) {
+        const opacity = Number(getComputedStyle(axes).opacity);
+        fading ||= opacity > 0 && opacity < 1;
+      }
       await new Promise(requestAnimationFrame);
     }
-    return {
-      stages,
-      overlap: wave.getClientRects().length > 0
-        && getComputedStyle(title.closest('section')).opacity === '1'
-        && Number(getComputedStyle(title).opacity) < 1,
-    };
+    return { locked, webgl, wave, fading };
   });
-  if (overlap !== null) expect(overlap).toBe(true);
-  expect(stages).toHaveLength(9);
-  for (const [index, stage] of stages.entries()) {
-    expect(stage.opacity).toBe('0');
-    expect(stage.delay).toBeGreaterThan(stages[index - 1]?.delay ?? 0);
-  }
-  await expect(phone.locator('#quiz-result-title')).toBeFocused();
-  await expect(phone.locator('#quiz-result-metrics > div').last()).toHaveCSS('opacity', '1');
+  expect(reveal.locked).toBe(true);
+  // Without WebGL the quiz can skip the camera flight.
+  if (reveal.webgl) expect(reveal.wave).toBe(true);
+  if (reveal.wave) expect(reveal.fading).toBe(true);
+  const chart = phone.locator('#quiz-result-chart.volume-portrait');
+  await expect(chart.locator('#quiz-result-title')).toBeFocused();
+  await expect(chart.locator('.volume-scene canvas')).toBeVisible();
+  await expect(chart.locator('.axes')).toHaveCSS('opacity', '1');
+  await expect(chart.locator('.axis strong')).toHaveText(['14%', '29%', '47%', '30%', '37%', '30%']);
   await expect(phone.locator('#profile-quiz > canvas')).toHaveCount(0);
   await expect(phone.locator('.quiz-wave-backdrop')).toHaveCount(0);
-  await phone.locator('#quiz-done').click();
+  await expect(phone.locator('#quiz-result-summary, .quiz-result-fade')).toHaveCount(0);
+  await expect(chart.locator('#quiz-done')).toHaveAccessibleName('К практике');
+  await chart.locator('#quiz-done').click();
   await expect(phone.locator('#profile-quiz')).toBeHidden();
 });
 
-test('the portrait fades in the button while both blur layers rise over the scores', async ({ page }) => {
+test('a pin zooms to its score and the back button restores the overview on a small phone', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?desk=1&scene=quiz&device=se');
   const phone = page.frameLocator('iframe');
   await phone.locator('#quiz-start').click();
   const answer = await reachLastAnswer(phone);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const frames = await answer.evaluate(button => {
-    button.click();
-    const footer = document.querySelector('#quiz-result footer');
-    const layers = [...footer.querySelectorAll('.quiz-result-fade')];
-    const lastRow = document.querySelector('#quiz-result-metrics > div:last-child');
-    const lastDelay = lastRow.getAnimations()[0].effect.getTiming().delay;
-    const animations = footer.getAnimations({ subtree: true });
-    const { delay, duration } = layers[0].getAnimations()[0].effect.getTiming();
-    for (const animation of animations) animation.pause();
-    const samples = [0, .25, .75].map(progress => {
-      for (const animation of animations) animation.currentTime = delay + duration * progress;
-      return {
-        footer: getComputedStyle(footer).opacity,
-        button: Number(getComputedStyle(footer.querySelector('button')).opacity),
-        layers: layers.map(layer => {
-          const style = getComputedStyle(layer);
-          return {
-            blur: style.backdropFilter || style.webkitBackdropFilter,
-            opacity: Number(style.opacity),
-            y: new DOMMatrix(style.transform).m42,
-          };
-        }),
-      };
-    });
-    for (const animation of animations) animation.finish();
-    return { delay, lastDelay, samples };
-  });
-  const [start, early, late] = frames.samples;
-  expect(frames.delay).toBeLessThan(frames.lastDelay);
-  expect(start.button).toBe(0);
-  expect(early.button).toBeGreaterThan(0);
-  expect(late.button).toBeGreaterThan(early.button);
-  expect(late.button).toBeLessThan(1);
-  for (const frame of frames.samples) {
-    // Group opacity would cut the backdrop filters off from the scores below.
-    expect(frame.footer).toBe('1');
-    expect(frame.layers.map(layer => layer.blur)).toEqual(['blur(3px)', 'blur(12px)']);
-  }
-  for (const [index, layer] of early.layers.entries()) {
-    expect(start.layers[index].opacity).toBe(0);
-    expect(layer.opacity).toBeGreaterThan(0);
-    expect(layer.opacity).toBeLessThan(late.layers[index].opacity);
-    expect(layer.y).toBeLessThan(start.layers[index].y);
-    expect(layer.y).toBeGreaterThan(late.layers[index].y);
-    expect(late.layers[index].y).toBeGreaterThan(0);
-  }
+  await answer.click();
+  const chart = phone.locator('#quiz-result-chart');
+  await expect(chart.locator('#quiz-result-title')).toBeFocused();
+  await expect(chart.locator('#quiz-done')).toBeInViewport({ ratio: 1 });
+  await chart.locator('button.pin').first().click();
+  const detail = chart.locator('.readout[aria-hidden="false"]');
+  await expect(detail.locator('.score')).toHaveText('14%');
+  await expect(chart.locator('.axes')).toHaveCSS('opacity', '0');
+  await chart.locator('.switch button').last().click();
+  await expect(detail.locator('.score')).toHaveText('29%');
+  await chart.locator('.back').click();
+  await expect(detail).toHaveCount(0);
+  await expect(chart.locator('.axes')).toHaveCSS('opacity', '1');
+  await expect(chart.locator('button.axis').nth(1)).toBeFocused();
+  await expect(chart.locator('#quiz-done')).toBeInViewport({ ratio: 1 });
 });
-
-async function checkRadar(chart) {
-  const labels = chart.locator('svg text');
-  await expect(labels).toHaveCount(6);
-  const geometry = await labels.evaluateAll(nodes => {
-    const svg = nodes[0].ownerSVGElement;
-    const box = svg.viewBox.baseVal;
-    const inside = nodes.every(node => {
-      const { x, y, width, height } = node.getBBox();
-      return x >= box.x && y >= box.y && x + width <= box.x + box.width && y + height <= box.y + box.height;
-    });
-    // The longest label comes closest to the sloped upper-left edge.
-    const label = nodes.find(node => node.textContent === 'Аутентичность').getBBox();
-    const ring = svg.querySelector('[data-portrait-ring]').points;
-    const top = ring.getItem(0);
-    const left = ring.getItem(5);
-    const fraction = (top.x - label.x - label.width) / (top.x - left.x);
-    const clearance = top.y + fraction * (left.y - top.y) - (label.y + label.height);
-    return { inside, clearance };
-  });
-  expect(geometry.inside).toBe(true);
-  expect(geometry.clearance).toBeGreaterThan(12);
-}
 
 test('reduced motion enters the quiz and shows the complete portrait immediately', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -194,16 +140,21 @@ test('reduced motion enters the quiz and shows the complete portrait immediately
   const answer = await reachLastAnswer(phone);
   expect(await answer.evaluate(button => {
     button.click();
+    const chart = document.querySelector('#quiz-result-chart');
     return {
       focus: document.activeElement.id,
-      opacity: getComputedStyle(document.querySelector('#quiz-result-metrics > div:last-child')).opacity,
-      button: getComputedStyle(document.querySelector('#quiz-done')).opacity,
-      footerAnimations: document.querySelector('#quiz-result footer').getAnimations({ subtree: true }).length,
+      inert: document.querySelector('#profile-quiz').inert,
+      axes: getComputedStyle(chart.querySelector('.axes')).opacity,
+      button: getComputedStyle(chart.querySelector('#quiz-done')).opacity,
+      animations: chart.getAnimations({ subtree: true }).length,
       wave: Boolean(document.querySelector('#profile-quiz > canvas')),
     };
-  })).toEqual({ focus: 'quiz-result-title', opacity: '1', button: '1', footerAnimations: 0, wave: false });
-  await checkRadar(phone.locator('#quiz-result-chart'));
-  await phone.locator('#quiz-done').click();
-  await expect(phone.locator('#profile-chart')).toBeVisible();
-  await checkRadar(phone.locator('#profile-chart'));
+  })).toEqual({ focus: 'quiz-result-title', inert: false, axes: '1', button: '1', animations: 0, wave: false });
+  for (const id of ['quiz-result-chart', 'profile-chart']) {
+    const chart = phone.locator('#' + id + '.volume-portrait');
+    await expect(chart.locator('.volume-scene canvas')).toBeVisible();
+    await expect(chart.locator('button.pin')).toHaveCount(6);
+    await expect(chart.locator('.axis strong')).toHaveText(['14%', '29%', '47%', '30%', '37%', '30%']);
+    if (id === 'quiz-result-chart') await chart.locator('#quiz-done').click();
+  }
 });
