@@ -1,9 +1,11 @@
 import { successRevealDelay } from '../shared/success-wave.js';
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
+import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
 import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
+import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
 import { axis, heatColor } from '../features/profile/volume/heat-field.js';
 import { previewAxes } from '../features/profile/volume/preview.js';
 import { mountPortrait } from '../features/profile/volume/volume.js';
@@ -27,9 +29,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const resumeIntro = byId('mode-resume-intro');
   const reflectionScreen = byId('reflection-screen');
   const scene = createScene(shell);
+  const editor = byId('profile-editor');
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
-  let profilePronouns = '';
+  let profilePronouns;
   const profileEditButton = byId('profile-edit-button');
   const profileEmpty = byId('profile-empty');
   const profileEmptyTitle = byId('profile-empty-title');
@@ -131,22 +134,22 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     if (destination === 'profile' && focus) focusProfile();
     if (destination === 'signup' && focus) byId('signup-title').focus({ preventScroll: true });
-    if (destination === 'profile-edit') {
-      profileNameInput.value = getIdentity().name ?? '';
-      profileForm.elements.pronouns.value = profilePronouns;
-      if (focus) byId('profile-editor-title').focus({ preventScroll: true });
-    }
     if (destination === 'reflection') reflection.show(focus);
   }
 
   function resizeProfileEditor() {
-    if (scene.current !== 'profile-edit' && !shell.hasAttribute('data-profile-keyboard')) return;
+    if (!editor.open && !shell.hasAttribute('data-profile-keyboard')) return;
     const editingName = document.activeElement === profileNameInput || shell.hasAttribute('data-profile-keyboard');
-    const keyboard = scene.current === 'profile-edit' && editingName && viewport
+    const keyboard = editor.open && editingName && viewport
       && viewport.scale < 1.1 && innerHeight - viewport.height > 90;
     shell.toggleAttribute('data-profile-keyboard', Boolean(keyboard));
-    if (keyboard) shell.style.setProperty('--profile-keyboard-inset', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
-    else shell.style.removeProperty('--profile-keyboard-inset');
+    if (keyboard) {
+      shell.style.setProperty('--profile-keyboard-inset', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+      shell.style.setProperty('--profile-visible-height', `${viewport.height}px`);
+    } else {
+      shell.style.removeProperty('--profile-keyboard-inset');
+      shell.style.removeProperty('--profile-visible-height');
+    }
   }
 
   function artworkAnchor(name) {
@@ -251,6 +254,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   function show(destination = 'chooser', options = {}) {
+    if (destination === 'profile-edit') {
+      profileNameInput.value = getIdentity().name ?? '';
+      profileForm.elements.pronouns.value = profilePronouns ?? getIdentity().pronouns ?? '';
+      openSheet(editor);
+      return;
+    }
     const previous = scene.current;
     if (destination === 'practice') {
       destination = 'chooser';
@@ -340,13 +349,16 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (scene.current === 'profile' && !travel) stage.sync();
   }, { passive: true, capture: true });
   byId('profile-start-quiz').addEventListener('click', onStartQuiz);
-  byId('profile-retake').addEventListener('click', onStartQuiz);
+  byId('profile-retake').addEventListener('click', () => closeSheet(editor, onStartQuiz));
   viewport?.addEventListener('resize', resizeProfileEditor);
   viewport?.addEventListener('scroll', resizeProfileEditor);
   profileNameInput.addEventListener('focus', resizeProfileEditor);
   profileNameInput.addEventListener('blur', resizeProfileEditor);
-  profileEditButton.addEventListener('click', () => show('profile-edit'));
-  byId('profile-editor-back').addEventListener('click', () => show('profile'));
+  profileEditButton.addEventListener('click', () => {
+    profileEditButton.focus({ preventScroll: true });
+    show('profile-edit');
+  });
+  editor.addEventListener('close', resizeProfileEditor);
   profileForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!profileNameInput.value.trim()) {
@@ -354,9 +366,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileNameInput.reportValidity();
       return;
     }
-    saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim() });
-    profilePronouns = profileForm.elements.pronouns.value;
-    show('profile');
+    const pronouns = profileForm.elements.pronouns.value;
+    const portrait = loadPortrait();
+    if (profileView) profilePronouns = pronouns;
+    if (portrait) savePortrait({ ...portrait, pronouns });
+    // Before the first quiz there is no saved portrait to hold this choice.
+    saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim(), pronouns: portrait ? undefined : pronouns });
+    closeSheet(editor);
   });
 
   function activateTab(space) {
@@ -526,7 +542,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     setPortrait(portrait) {
       profile.toggleAttribute('data-no-portrait', !portrait);
-      byId('profile-retake').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
+      byId('profile-retake-label').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);

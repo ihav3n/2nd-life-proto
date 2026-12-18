@@ -166,31 +166,6 @@
 .account-settings::backdrop { background: rgb(0 0 0 / 64%); backdrop-filter: blur(6px); }
 .settings-sheet { padding: 18px var(--scene-gutter) max(28px, env(safe-area-inset-bottom)); }
 .settings-sheet h2 { padding-left: 4px; font-size: 24px; }
-.settings-sheet h3 {
-  margin: 28px 0 5px;
-  color: var(--quiet);
-  font: 400 12px/1.5 var(--speaker-font);
-  text-transform: uppercase;
-}
-.settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 54px;
-  padding: 10px 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  overflow-wrap: anywhere;
-  font-size: 18px;
-}
-.settings-row svg { flex: none; color: var(--secondary); }
-.settings-row small { display: block; color: var(--secondary); margin-top: 4px; }
-.settings-row + .settings-row { border-top: 1px solid rgb(255 255 255 / 9%); }
-.settings-signout { margin-top: 28px; width: 100%; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) {
   /* Keep interpolating if the last keyboard resize arrives after form removal. */
   .signup { transition: height 240ms var(--dialogue-ease), padding 240ms var(--dialogue-ease); }

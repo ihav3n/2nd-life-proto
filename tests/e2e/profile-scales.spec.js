@@ -1,68 +1,103 @@
 import { expect, test } from '@playwright/test';
 import { openPractice } from './onboarding.js';
 
-test('quiz and profile share neutral bars and aligned radar labels at 320px', async ({ page }) => {
+test('quiz and profile show the same six interactive scores without overlap at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openPractice(page);
   await page.locator('[data-space="profile"]').click();
+  await expect(page.locator('#profile-empty-title')).toBeVisible();
+  await expect(page.locator('#profile-chart')).toBeHidden();
   await page.locator('#profile-start-quiz').click();
-  for (let step = 1; step <= 6; step++) {
-    await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
-    await page.locator('#quiz-answers button').nth(2).click();
+  // Choose distinct scores so a swapped label or a hard-coded demo value fails the test.
+  const answers = [2, 2, 1, 3, 2, 0];
+  const names = ['Уверенность', 'EQ', 'Гибкость', 'Креативность', 'Стратегия', 'Аутентичность'];
+  const scores = ['58%', '48%', '53%', '30%', '37%', '70%'];
+  for (const [index, option] of answers.entries()) {
+    await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(index + 1));
+    await page.locator('#quiz-answers button').nth(option).click();
   }
 
   for (const prefix of ['quiz-result', 'profile']) {
-    const chart = page.locator('#' + prefix + '-chart svg');
-    await expect(chart).toBeVisible();
-    const labels = await chart.locator('text').evaluateAll(async nodes => {
+    const chart = page.locator('#' + prefix + '-chart.volume-portrait');
+    await expect(chart.locator('.volume-scene canvas')).toBeVisible();
+    await expect(chart.locator('button.pin')).toHaveCount(6);
+    await expect(chart.locator('svg [data-portrait-ring]')).toHaveCount(0);
+    await expect(page.locator('#' + prefix + '-metrics')).toHaveCount(0);
+    const axes = chart.locator('.axes button.axis');
+    await expect(axes.locator('span')).toHaveText(names);
+    await expect(axes.locator('strong')).toHaveText(scores);
+    const labels = await axes.evaluateAll(async nodes => {
       await document.fonts.ready;
       return nodes.map(node => node.getBoundingClientRect().toJSON());
     });
-    expect(labels).toHaveLength(6);
-    const right = labels[1].left - labels[2].left;
-    const left = labels[4].left - labels[5].left;
-    expect(right).toBeGreaterThan(3);
-    expect(right).toBeLessThan(8);
-    expect(left).toBeCloseTo(right, 0);
     for (const [index, label] of labels.entries()) {
       expect(label.left).toBeGreaterThanOrEqual(0);
       expect(label.right).toBeLessThanOrEqual(320);
+      expect(label.top).toBeGreaterThanOrEqual(0);
+      expect(label.bottom).toBeLessThanOrEqual(568);
       for (const other of labels.slice(index + 1)) {
         expect(label.bottom <= other.top || label.top >= other.bottom ||
           label.right <= other.left || label.left >= other.right).toBe(true);
       }
     }
 
-    const bars = await page.locator('#' + prefix + '-metrics > div').evaluateAll(rows =>
-      rows.map(row => ({
-        divider: getComputedStyle(row).borderTopWidth,
-        score: row.querySelector('dd').textContent,
-        image: getComputedStyle(row, '::after').backgroundImage,
-      })),
-    );
-    expect(bars).toHaveLength(6);
-    for (const { score, image, divider } of bars) {
-      expect(divider).toBe('0px');
-      expect(image).toContain('rgb(44, 45, 50) ' + score);
-      expect(image).toContain('rgb(189, 199, 219) ' + score);
+    const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+    const settingsBox = prefix === 'profile' ? await settings.boundingBox() : null;
+    await axes.last().click();
+    if (settingsBox) {
+      const back = await chart.locator('.back').boundingBox();
+      const shifted = await settings.boundingBox();
+      const login = await page.locator('.profile-login').boundingBox();
+      expect(back.x).toBeCloseTo(settingsBox.x, 0);
+      expect(back.x + back.width).toBeLessThan(shifted.x);
+      expect(shifted.x + shifted.width).toBeLessThan(login.x);
+      expect(back.y).toBeCloseTo(settingsBox.y, 0);
+      await expect.poll(() => page.locator('#profile-screen').evaluate(
+        node => node.scrollWidth - node.clientWidth,
+      )).toBe(0);
     }
-    if (prefix === 'quiz-result') await page.locator('#quiz-done').click();
+    const detail = chart.locator('.readout[aria-hidden="false"]');
+    await expect(detail).toBeVisible();
+    await expect(detail.locator('.score')).toHaveText(scores.at(-1));
+    await chart.locator('.switch button').last().click();
+    await expect(detail.locator('.score')).toHaveText(scores[0]);
+    await chart.locator('.back').click();
+    await expect(detail).toHaveCount(0);
+    await expect(axes.first()).toBeFocused();
+    if (settingsBox) expect(await settings.boundingBox()).toEqual(settingsBox);
+    if (prefix === 'quiz-result') await chart.locator('#quiz-done').click();
   }
 });
 
-test('the portrait remains visible after the shared canvas loses its context', async ({ page }) => {
+test('the portrait remains interactive after the shared canvas loses its context', async ({ page }) => {
   await page.goto('/?desk=1&scene=portrait');
   const phone = page.frameLocator('iframe');
-  const shared = phone.locator('.mode-material[data-portrait-plane="1"] canvas');
+  const shared = phone.locator('.mode-material canvas');
   const chart = phone.locator('#profile-chart');
-  await expect(shared).toBeVisible();
-  await expect(chart.locator('emsi-thermal')).toBeHidden();
+  const surface = chart.locator('.volume-scene canvas');
+  await expect(surface).toBeVisible();
+  await expect(shared).toBeAttached();
   await shared.evaluate(canvas => {
     const loss = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
     if (loss) loss.loseContext();
     else canvas.dispatchEvent(new Event('webglcontextlost'));
   });
   await expect(shared).toHaveCount(0);
-  await expect(chart.locator('emsi-thermal canvas')).toBeVisible();
-  await expect(chart.locator('[data-portrait-point]')).toHaveCount(6);
+  await expect(surface).toBeVisible();
+  // A blank canvas or just the pale wireframe would still pass a visibility check.
+  await expect.poll(() => surface.evaluate(canvas => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d').getImageData(width / 4, height / 4, width / 2, height / 2);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] && Math.abs(data[i] - data[i + 2]) > 40) return true;
+    }
+    return false;
+  })).toBe(true);
+  await expect(chart.locator('button.pin')).toHaveCount(6);
+  const axis = chart.locator('button.axis').first();
+  const score = await axis.locator('strong').textContent();
+  await axis.click();
+  await expect(chart.locator('.readout[aria-hidden="false"] .score')).toHaveText(score);
+  await chart.locator('.back').click();
+  await expect(axis).toBeFocused();
 });

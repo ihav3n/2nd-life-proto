@@ -1,10 +1,10 @@
 /* Позиционирование экрана (absolute, sticky) остаётся приоритетным. */
-:where(.space-shell :is(.icon-button, .profile-login, .quiz-option, .signup-providers > button,
+:where(.space-shell :is(.icon-button, .profile-login, .profile-settings, .quiz-option, .signup-providers > button,
   .primary-button, .talk-send)) {
   position: relative;
 }
 
-.space-shell :is(.icon-button, .profile-login, .primary-button, .talk-send,
+.space-shell :is(.icon-button, .profile-login, .profile-settings, .primary-button, .talk-send,
   .signup-providers > button, .quiz-option):not([hidden]) {
   transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease;
 }
@@ -14,31 +14,33 @@
   background-color: var(--action-pressed, #d6d4d1);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .space-shell button.profile-settings:not([hidden]) {
+    transition: translate 240ms var(--dialogue-ease), scale 150ms var(--dialogue-ease), background-color 140ms ease;
+  }
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button, .quiz-option):enabled:active {
     scale: .985;
   }
-  .space-shell :is(.icon-button, .profile-login):enabled:active { scale: .95; }
+  .space-shell :is(.icon-button, .profile-login, .profile-settings):enabled:active { scale: .95; }
   .space-shell :is(.text-button, .home-category, .settings-row, .signup-consent > button,
-    .preview-keyboard button, .profile-editor-form fieldset label),
+    .preview-keyboard button),
   .space-tabs button span, .mode-material canvas {
     transition: scale 150ms var(--dialogue-ease), color 140ms ease;
   }
   .space-shell :is(.text-button, .home-category, .settings-row,
     .signup-consent > button, .preview-keyboard button):enabled:active,
-  .profile-editor-form fieldset label:active,
   .space-tabs:not(.is-turning) button:active span,
   .space-shell:has(#mode-open:active) .mode-material canvas { scale: .975; }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .space-shell :is(.profile-login, .signup-providers > button):enabled:hover:not(:active) {
+  .space-shell :is(.profile-login, .profile-settings, .signup-providers > button):enabled:hover:not(:active) {
     background-color: rgb(255 255 255 / 15%);
   }
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:hover:not(:active) {
     background-color: var(--action-hover, #fff);
   }
   .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
-  .settings-row:enabled:hover { background-color: rgb(255 255 255 / 4%); }
+  .settings-row:hover { color: white; }
   .space-tabs:not(.is-turning) button:enabled:hover span { opacity: 1; }
   .onboarding-track:not(.is-dragging) .onboarding-card:not(.is-current):hover {
     background-color: var(--surface);

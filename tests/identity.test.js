@@ -8,6 +8,8 @@ test('the local profile stores only a complete demo identity or a guest name', (
   assert.deepEqual(readIdentity({ ...account, age: '20' }), { name: 'Аня' });
   assert.deepEqual(readIdentity({ ...account, provider: 'unknown' }), { name: 'Аня' });
   assert.deepEqual(readIdentity({ name: ' Аня ' }), { name: 'Аня' });
+  assert.deepEqual(readIdentity({ name: 'Аня', pronouns: 'она/её' }), { name: 'Аня', pronouns: 'она/её' });
+  assert.deepEqual(readIdentity({ name: 'Аня', pronouns: 'invalid' }), { name: 'Аня' });
   for (const invalid of [null, {}, { name: 25 }, { name: '   ' }]) assert.deepEqual(readIdentity(invalid), {});
 });
 
