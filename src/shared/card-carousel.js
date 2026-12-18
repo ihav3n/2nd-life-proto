@@ -166,7 +166,7 @@ export function createCardCarousel({
     }
 
     setMoving(true);
-    const duration = typeof travelDuration === 'function' ? travelDuration() : travelDuration;
+    const duration = typeof travelDuration === 'function' ? travelDuration(index, targetIndex) : travelDuration;
     if (duration > 0) {
       glideTo(targetIndex, target, initialSpeed, duration);
       return;

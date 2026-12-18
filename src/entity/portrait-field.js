@@ -62,12 +62,13 @@ export function createPortraitUniforms(gl, program) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(at('uPortraitMask'), 1);
-  gl.uniform3fv(at('ramp[0]'), palette.flat());
+  const ramp = at('ramp[0]');
   let current;
   return {
     upload(field) {
       if (current === field) return;
       current = field;
+      gl.uniform3fv(ramp, (field.ramp ?? palette).flat());
       gl.uniform4fv(sources, field.sources.flatMap(({ x, y, peak, falloff }) => [x, y, peak, falloff]));
       gl.uniform1f(radius, field.radius);
       gl.activeTexture(gl.TEXTURE1);

@@ -8,5 +8,6 @@
 @import '../features/reflection/reflection-chat.css';
 @import '../features/onboarding/onboarding.css';
 @import '../features/profile/profile-quiz.css';
+@import '../features/profile/volume/volume.css';
 @import '../features/account/account.css';
 @import './controls.css';

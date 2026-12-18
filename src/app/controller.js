@@ -5,7 +5,8 @@ import { mountOnboarding } from '../features/onboarding/onboarding.js';
 import { loadOnboardingProgress, saveOnboardingProgress } from '../features/onboarding/onboarding-data.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from '../features/practice/home-data.js';
 import { previewScene } from '../preview/preview-environment.js';
-import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
+import { getIdentity } from '../features/account/identity.js';
+import { loadPortrait, savePortrait, scoreProfile } from '../features/profile/profile-quiz-data.js';
 import { mountProfileQuiz } from '../features/profile/profile-quiz.js';
 import { mountDemoReply } from '../shared/conversation/demo-reply.js';
 import { mountTalkStage } from '../shared/conversation/talk-stage.js';
@@ -513,7 +514,7 @@ export function mountApp(model) {
         savePortrait(portrait);
         spaces.setPortrait(portrait);
       }
-      const sourceArtwork = panel?.querySelector('.quiz-chart > .portrait-model');
+      const sourceArtwork = panel?.querySelector('.portrait-preview, .volume-scene > canvas');
       onboardingController.reset();
       spaces.show(quizReturn, { focus: false, sourceArtwork });
     },
@@ -522,10 +523,8 @@ export function mountApp(model) {
       else $('mode-open').focus({ preventScroll: true });
     },
   });
-  spaces.setPortrait(preview === 'portrait' && !savedPortrait ? {
-    metrics: { u: 83, eq: 79, sg: 69, tp: 58, sm: 71, au: 87 },
-    pronouns: '',
-  } : savedPortrait);
+  spaces.setPortrait(preview === 'portrait' && !savedPortrait
+    ? scoreProfile([2, 0, 2, 0, 2], getIdentity().pronouns ?? '') : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
     onComplete: () => startQuiz('chooser', true),

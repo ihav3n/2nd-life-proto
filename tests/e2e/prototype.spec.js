@@ -52,7 +52,7 @@ test('the quiz produces a six-axis portrait', async ({ page }) => {
     await phone.locator('#quiz-answers button').first().click();
   }
   await expect(phone.locator('#quiz-result')).toBeVisible();
-  await expect(phone.locator('#quiz-result-metrics dd')).toHaveCount(6);
+  await expect(phone.locator('#quiz-result-chart .axis strong')).toHaveCount(6);
 });
 
 test('a practice dialogue pauses, resumes and accepts a prepared reply', async ({ page }) => {
@@ -99,7 +99,7 @@ test('the portrait keeps all six scores on a small screen after saving and reope
     await expect(phone.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
     await phone.locator('#quiz-answers button').first().click();
   }
-  const values = phone.locator('#quiz-result-metrics dd');
+  const values = phone.locator('#quiz-result-chart .axis strong');
   await expect(values.last()).toHaveText(/^\d+%$/);
   const scores = await values.allTextContents();
   expect(scores).toHaveLength(6);
@@ -108,14 +108,14 @@ test('the portrait keeps all six scores on a small screen after saving and reope
   await expect(phone.locator('#quiz-done')).toBeInViewport();
   await phone.locator('#quiz-done').click();
   await page.reload();
-  await expect(phone.locator('.mode-material[data-portrait-plane="1"] canvas')).toBeVisible();
-  await expect(phone.locator('#profile-chart emsi-thermal + svg [data-portrait-point]')).toHaveCount(6);
-  await expect(phone.locator('#profile-metrics dd')).toHaveText(scores);
-  const rows = phone.locator('#profile-metrics > div');
-  const tops = await rows.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
-  expect(new Set(tops).size).toBe(6);
-  await rows.last().scrollIntoViewIfNeeded();
-  await expect(rows.last()).toBeInViewport();
+  const chart = phone.locator('#profile-chart');
+  await expect(chart.locator('.volume-scene canvas')).toBeVisible();
+  await expect(chart.locator('.axis strong')).toHaveText(scores);
+  await expect(chart.locator('.pin')).toHaveCount(6);
+  await chart.locator('.pin').last().click();
+  await expect(chart.locator('.readout[aria-hidden="false"] .score')).toHaveText(scores.at(-1));
+  await chart.locator('.back').click();
+  await expect(chart.locator('.axis').last()).toBeInViewport();
 });
 
 test('the desktop editor accepts preview keyboard taps and saves the focused name', async ({ page }) => {

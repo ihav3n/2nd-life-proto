@@ -1,5 +1,5 @@
 import { NavIcon } from '../../shared/NavIcon.jsx';
-import { ProfileMetrics } from './ProfileMetrics.jsx';
+import { VolumePortrait } from './volume/VolumePortrait.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
 
 export function ProfileQuiz() {
@@ -67,24 +67,9 @@ export function ProfileQuiz() {
         </div>
       </section>
       <section className="quiz-result" id="quiz-result" aria-labelledby="quiz-result-title" hidden>
-        {/* Keep the wave's snapshot black. The live portrait fades in behind it. */}
-        <div className="quiz-result-body" data-dw-skip="">
-          <header>
-            <h1 id="quiz-result-title" tabIndex="-1">
-              Ваш портрет общения
-            </h1>
-            <p id="quiz-result-summary"></p>
-          </header>
-          <div className="quiz-result-portrait">
-            <div className="quiz-chart" id="quiz-result-chart" aria-hidden="true"></div>
-            <ProfileMetrics id="quiz-result-metrics" />
-          </div>
-        </div>
-        <footer className="intro-footer" data-dw-skip="">
-          <span className="quiz-result-fade" aria-hidden="true" />
-          <span className="quiz-result-fade" aria-hidden="true" />
+        <VolumePortrait id="quiz-result-chart" titleId="quiz-result-title">
           <button className="primary-button" id="quiz-done" type="button" />
-        </footer>
+        </VolumePortrait>
       </section>
     </section>
   );

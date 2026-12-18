@@ -125,13 +125,7 @@ export function createArtworkStage(layer, material) {
         bridge.animate([{ opacity: 1 }, { opacity: 0 }], blend),
         material.animate([{ opacity: 0 }, { opacity: destinationOpacity }], blend),
       );
-      const axes = sourceArtwork.querySelector('svg');
-      if (landing && axes) {
-        animations.push(axes.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: duration * .32, easing: 'ease-out', fill: 'both',
-        }));
-      }
-      restoreSource = () => holder?.append(sourceArtwork);
+      restoreSource = () => holder?.prepend(sourceArtwork);
     }
     if (grid && starting) {
       const x = starting.rect.left - rect.left + (starting.rect.width - rect.width) / 2;

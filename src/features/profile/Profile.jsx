@@ -1,5 +1,5 @@
 import { AccountHeader } from '../account/AccountHeader.jsx';
-import { ProfileMetrics } from './ProfileMetrics.jsx';
+import { VolumePortrait } from './volume/VolumePortrait.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
 
 export function Profile({ navigate }) {
@@ -13,11 +13,10 @@ export function Profile({ navigate }) {
       hidden
     >
       <AccountHeader navigate={navigate} />
-      <div className="profile-chart" id="profile-chart" aria-hidden="true"></div>
-      <ProfileMetrics id="profile-metrics" hidden />
+      <VolumePortrait id="profile-chart" showTitle={false} />
       <section className="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
         <div className="quiz-offer-stage">
-          <ProfileInvitation id="profile-empty" empty />
+          <ProfileInvitation id="profile-empty" />
         </div>
         <button className="primary-button" id="profile-start-quiz" type="button">
           Начать тест

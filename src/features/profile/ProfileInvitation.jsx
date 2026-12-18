@@ -1,12 +1,11 @@
-import { makeProfileChart } from './profile-chart.js';
+import { mountPreview } from './volume/preview.js';
 
-export function ProfileInvitation({ id, empty = false }) {
-  function chartRef(node) {
-    if (node) node.replaceChildren(makeProfileChart(empty ? null : undefined));
-  }
+export function ProfileInvitation({ id }) {
   return (
     <div className="quiz-offer-card" id={id + '-card'}>
-      <div className="quiz-chart" aria-hidden="true" ref={chartRef} />
+      <div className="quiz-chart" aria-hidden="true">
+        <canvas className="portrait-preview" ref={mountPreview} />
+      </div>
       <div className="onboarding-card-copy">
         <h1 id={id + '-title'} tabIndex="-1">
           Составьте свой профиль
