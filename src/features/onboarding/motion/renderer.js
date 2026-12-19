@@ -1,0 +1,79 @@
+import { duet } from './duet.js';
+import { webglRenderer } from './material.js';
+import { makeFields, size } from './shapes.js';
+import { softRenderer } from './soft.js';
+
+const bufferDpr = Number(import.meta.env.VITE_MAX_BUFFER_DPR);
+const maxDpr = bufferDpr > 0 ? Math.min(2, bufferDpr) : 2;
+// Limit the offscreen passes too when CI runs WebGL on the CPU.
+const maxResolution = Math.max(1, Math.round(size * maxDpr));
+
+// The controller owns the canvas inside an empty React host. A canvas with a
+// WebGL context cannot switch to 2D in place, so read renderer.canvas after loss.
+export function createIntroRenderer(canvas) {
+  let fields = makeFields();
+  let gpu;
+  let render;
+  let lastFrame;
+
+  function resize() {
+    const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
+    const side = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    if (canvas.width !== side) canvas.width = side;
+    if (canvas.height !== side) canvas.height = side;
+  }
+
+  function releaseWebgl() {
+    canvas.removeEventListener('webglcontextlost', fallback);
+    gpu?.destroy();
+    gpu = null;
+  }
+
+  function fallback() {
+    releaseWebgl();
+    const replacement = canvas.cloneNode(false);
+    canvas.replaceWith(replacement);
+    canvas = replacement;
+    canvas.dataset.renderer = '2d';
+    render = softRenderer(canvas, fields, maxResolution);
+    // Reduced motion may leave the controller idle indefinitely.
+    if (lastFrame) render(...lastFrame);
+  }
+
+  resize();
+  try {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+    });
+    if (gl) gpu = webglRenderer(gl, fields, maxResolution);
+  } catch (error) {
+    console.warn('Color Drop', error.message);
+  }
+  if (gpu) {
+    canvas.dataset.renderer = 'webgl';
+    canvas.addEventListener('webglcontextlost', fallback);
+    render = gpu.draw;
+  } else {
+    fallback();
+  }
+
+  return {
+    get canvas() {
+      return canvas;
+    },
+    resize,
+    draw(position, elapsed, time, questionTime, fullScale) {
+      const state = duet(position, elapsed, time, fullScale);
+      lastFrame = [position, time === 0 ? 0 : state.local, state, questionTime];
+      render(...lastFrame);
+      return { depth: state.depth, scale: state.scale };
+    },
+    destroy() {
+      releaseWebgl();
+      render = lastFrame = fields = null;
+    },
+  };
+}
