@@ -42,9 +42,6 @@
   .space-shell .home-category[aria-pressed='false']:enabled:hover { color: #c9c8cc; }
   .settings-row:hover { color: white; }
   .space-tabs:not(.is-turning) button:enabled:hover span { opacity: 1; }
-  .onboarding-track:not(.is-dragging) .onboarding-card:not(.is-current):hover {
-    background-color: var(--surface);
-  }
 }
 @media (hover: none), (pointer: coarse) {
   .signup-consent > button:hover:not(:active) { color: inherit; }

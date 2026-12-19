@@ -17,7 +17,7 @@ export function ProfileQuiz() {
             className="icon-button"
             id="quiz-offer-back"
             type="button"
-            aria-label="Назад к карточкам"
+            aria-label="Назад к знакомству"
             hidden
           >
             <NavIcon name="back" />

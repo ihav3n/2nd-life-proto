@@ -54,9 +54,10 @@
   text-wrap: balance;
 }
 .quiz-offer-card p { max-width: 32ch; }
-.profile-empty .quiz-offer-card { width: 100%; padding-inline: 0; }
+.profile-empty .quiz-offer-card { padding-inline: 0; }
 @media (max-height: 680px) {
   .quiz-offer-card { padding: 8px 0; gap: 16px; }
+  .profile-empty .quiz-offer-card { width: 100%; }
   .profile-empty .quiz-chart { inline-size: min(100%, 34dvh); }
 }
 

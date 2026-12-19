@@ -24,6 +24,49 @@ test('the phone saves completed onboarding and opens the profile', async ({ page
   await expect(page.locator('#profile-name-input')).toHaveValue('Лена');
 });
 
+test('skipping onboarding hides a previous portrait until the quiz is completed again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('uptou-profile-portrait', JSON.stringify({
+    pronouns: 'она/её', metrics: { u: 58, eq: 67, sg: 84, tp: 30, sm: 37, au: 60 },
+  })));
+  await page.reload();
+  await openQuizOffer(page);
+  await page.getByRole('button', { name: 'Пропустить тест' }).click();
+  const profile = page.locator('[data-space="profile"]');
+  const start = page.locator('#profile-start-quiz');
+  const chart = page.locator('#profile-chart');
+  await profile.click();
+  await expect(page.locator('#profile-empty-title')).toHaveText('Составьте свой профиль');
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await expect(chart).toBeHidden();
+
+  await page.reload();
+  await profile.click();
+  await expect(page.locator('#profile-empty .portrait-preview')).toBeVisible();
+  await page.locator('#profile-edit-button').click();
+  await expect(page.locator('#profile-editor-form select')).toHaveValue('она/её');
+  await page.getByLabel('Имя', { exact: true }).fill('Ира');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('uptou-profile-portrait')));
+  expect(saved).toMatchObject({ pronouns: 'она/её', skipped: true });
+  await start.click();
+  for (let step = 1; step <= 6; step++) {
+    await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
+    await page.locator('#quiz-answers button').first().click();
+  }
+  await page.locator('#quiz-done').click();
+  await expect(chart).toBeVisible();
+  await page.locator('#profile-edit-button').click();
+  await page.locator('#profile-retake').click();
+  await page.locator('#quiz-back').click();
+  await expect(chart).toBeVisible();
+  await page.reload();
+  await profile.click();
+  await expect(chart.locator('.axis strong')).toHaveCount(6);
+  await expect(start).toBeHidden();
+});
+
 test('the preview follows the active palette without touching phone progress', async ({ page }) => {
   await page.goto('/?desk=1&scene=home&tool=drop');
   const phone = page.frameLocator('iframe');

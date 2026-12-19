@@ -368,7 +368,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
     const pronouns = profileForm.elements.pronouns.value;
     const portrait = loadPortrait();
-    if (profileView) profilePronouns = pronouns;
+    profilePronouns = portrait || profileView ? pronouns : undefined;
     if (portrait) savePortrait({ ...portrait, pronouns });
     // Before the first quiz there is no saved portrait to hold this choice.
     saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim(), pronouns: portrait ? undefined : pronouns });
@@ -540,7 +540,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с э́мси';
       practice.setIntroLimited(status === 'skipped');
     },
-    setPortrait(portrait) {
+    setPortrait(saved) {
+      const portrait = saved?.skipped ? null : saved;
       profile.toggleAttribute('data-no-portrait', !portrait);
       byId('profile-retake-label').textContent = portrait ? 'Пройти тест заново' : 'Начать тест';
       profile.scrollTop = 0;
@@ -554,7 +555,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       artwork.setPortraitField(points, Array.from({ length: 9 }, (_, i) => heatColor(i / 8)));
       profileView?.destroy();
       profileView = undefined;
-      profilePronouns = portrait?.pronouns;
+      profilePronouns = saved?.pronouns;
       if (!portrait) return;
       profileView = mountPortrait(profileChart, portrait.metrics);
     },
