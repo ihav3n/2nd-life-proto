@@ -513,6 +513,12 @@ export function mountApp(model) {
       if (portrait) {
         savePortrait(portrait);
         spaces.setPortrait(portrait);
+      } else if (quizReturn === 'chooser') {
+        // Skipping the introduction hides older scores. Cancelling a retake keeps them visible.
+        const previous = loadPortrait();
+        const skipped = previous && { ...previous, skipped: true };
+        if (skipped) savePortrait(skipped);
+        spaces.setPortrait(skipped);
       }
       const sourceArtwork = panel?.querySelector('.portrait-preview, .volume-scene > canvas');
       onboardingController.reset();
@@ -523,7 +529,7 @@ export function mountApp(model) {
       else $('mode-open').focus({ preventScroll: true });
     },
   });
-  spaces.setPortrait(preview === 'portrait' && !savedPortrait
+  spaces.setPortrait(preview === 'portrait' && (!savedPortrait || savedPortrait.skipped)
     ? scoreProfile([2, 0, 2, 0, 2], getIdentity().pronouns ?? '') : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
