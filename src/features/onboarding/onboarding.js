@@ -1,106 +1,39 @@
-import { ONBOARDING_CARDS } from './onboarding-data.js';
 import { createCardCarousel } from '../../shared/card-carousel.js';
 import { motionTime } from '../../preview/preview-tuning.js';
-import { makeCaseMotif } from '../../shared/case-motifs.js';
+import { clamp, ease, mix } from './motion/math.js';
+import { createIntroRenderer } from './motion/renderer.js';
 
-const glideDuration = 440;
-const sideScale = .76;
-const cardGap = 12;
 const commitDistance = .22;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const smoothstep = t => t * t * (3 - 2 * t);
+const durations = [830, 830, 1080, 1510];
 
 export function mountOnboarding({ onComplete }) {
   const screen = document.getElementById('onboarding');
   const stage = screen.querySelector('.onboarding-stage');
   const track = document.getElementById('onboarding-track');
+  const visual = screen.querySelector('.onboarding-visual');
+  const story = track.querySelector('.onboarding-story');
+  const cards = [...track.querySelectorAll('.onboarding-card')];
+  const last = cards.length - 1;
   const nextButton = document.getElementById('onboarding-next');
   const progress = document.getElementById('onboarding-position');
   const segments = progress.querySelectorAll('.progress-track span');
   const quizOffer = document.getElementById('quiz-offer');
   const quizCard = document.getElementById('quiz-offer-card');
-  const offerTitle = document.getElementById('quiz-offer-title');
-  const offerDescription = quizCard.querySelector('p');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let stride = 0;
-  let perspective = 0;
-  let offerExtra = 0;
+  let renderer;
+  let position = 0;
+  let fullScale = 1;
+  let frame = 0;
+  let previous = 0;
+  let clock = 0;
+  let duetTime = 0;
+  let bubbleTime = 0;
   let offerProgress = 0;
-  let lastCardDrag = 0;
   let swipeStart;
-  let carousel;
-
-  const cards = ONBOARDING_CARDS.map(({ title, description, motif }, index) => {
-    const card = document.createElement('article');
-    card.className = 'onboarding-card';
-    card.setAttribute('role', 'group');
-    card.setAttribute('aria-roledescription', 'карточка знакомства');
-    card.setAttribute('aria-label', `${index + 1} из ${ONBOARDING_CARDS.length}: ${title}`);
-    card.dataset.index = String(index);
-
-    const copy = document.createElement('div');
-    copy.className = 'onboarding-card-copy';
-    const heading = document.createElement('h1');
-    heading.id = `onboarding-title-${index}`;
-    heading.textContent = title;
-    const text = document.createElement('p');
-    text.textContent = description;
-    copy.append(heading, text);
-    const art = makeCaseMotif(motif);
-    art.classList.add('onboarding-card-art');
-    card.append(art, copy);
-    return card;
-  });
-  track.replaceChildren(...cards);
-
-  function measure() {
-    const width = cards[0].offsetWidth;
-    if (!width) return;
-    perspective = width * 3;
-    stride = width * (1 + sideScale) / 2 + cardGap;
-    offerExtra = Math.max(0, (quizCard.offsetWidth - width) / 2);
-    carousel.repaint();
-  }
-
-  function placeCard(card, offset, opacity = 1, travel = stride) {
-    const edge = smoothstep(Math.min(1, Math.abs(offset)));
-    // Complementary projected sizes keep the gap open. Translate after projection
-    // so the card centre follows the pointer independently of depth.
-    const projectedScale = 1 - (1 - sideScale) * edge;
-    // Retain most of the size change even in renderers that flatten 3D layers.
-    const scale = 1 - .18 * edge;
-    const depth = perspective * (1 - scale / projectedScale);
-    const tilt = 4 * edge * (1 - edge);
-    const yaw = reduceMotion.matches ? 0 : Math.sign(offset) * (edge * 14 + tilt * 11);
-    card.style.transform = edge
-      ? `translateX(${travel * offset}px) perspective(${perspective}px) translateZ(${depth}px) rotateY(${yaw}deg) scale(${scale})`
-      : 'none';
-    card.style.filter = edge ? `blur(${4 * edge ** 2}px)` : 'none';
-    card.style.opacity = String(opacity * (1 - edge * .28));
-  }
-
-  function paint(index, phase = 0) {
-    lastCardDrag = index === cards.length - 1 ? Math.max(0, phase) : 0;
-    const position = index + phase + offerProgress;
-    cards.forEach((card, order) => {
-      const offset = order - position;
-      const distance = Math.abs(offset);
-      const visible = distance < 1.65;
-      card.style.visibility = visible ? 'visible' : 'hidden';
-      if (!visible) return;
-      placeCard(card, offset, 1 - smoothstep(offerProgress), stride + offerExtra * offerProgress);
-    });
-    if (screen.dataset.view === 'quiz-travel') {
-      placeCard(quizCard, 1 - offerProgress, smoothstep(offerProgress), stride + offerExtra);
-      const controls = smoothstep(clamp((offerProgress - .62) / .38, 0, 1));
-      quizOffer.style.setProperty('--offer-controls-opacity', String(controls));
-      screen.style.setProperty('--onboarding-footer-opacity', String(Math.max(0, 1 - offerProgress * 2)));
-    }
-  }
 
   function select(index) {
     screen.dataset.step = String(index);
-    nextButton.textContent = index === cards.length - 1 ? 'Составить профиль' : 'Дальше';
+    nextButton.textContent = index === last ? 'Составить профиль' : 'Дальше';
     progress.setAttribute('aria-valuenow', String(index + 1));
     cards.forEach((card, order) => {
       segments[order].toggleAttribute('data-reached', order <= index);
@@ -109,31 +42,113 @@ export function mountOnboarding({ onComplete }) {
     });
   }
 
-  carousel = createCardCarousel({
+  function requestDraw() {
+    if (renderer && !frame && !document.hidden && !screen.hidden) frame = requestAnimationFrame(draw);
+  }
+
+  function draw(now) {
+    frame = 0;
+    if (!renderer || screen.hidden || document.hidden) return;
+    const reduced = reduceMotion.matches;
+    const dt = previous && !reduced ? Math.min(80, now - previous) / 1000 : 0;
+    previous = now;
+    clock += dt;
+    bubbleTime = position > 1 && position < 3 ? bubbleTime + dt : 0;
+    // Start the two attempts only after the swipe has settled.
+    if (position <= 2) duetTime = 0;
+    if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
+
+    const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
+      reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
+    const intro = reduced ? 1 : ease(0, .86, clock);
+    const exit = position - last;
+    if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
+    const scale = scene.scale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
+    renderer.canvas.style.transform = `scale(${scale})`;
+    renderer.canvas.style.opacity = String(ease(0, .76, intro) * (1 - ease(.28, .92, exit)));
+    screen.toggleAttribute('data-inside', scene.depth > .51);
+    if (!reduced) requestDraw();
+  }
+
+  function measure() {
+    if (!renderer || screen.hidden) return;
+    const box = visual.getBoundingClientRect();
+    if (!box.width) return;
+    const outer = screen.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    // Zoom from the actual artwork center, including safe-area offsets.
+    fullScale = 2.55 * Math.max(x - outer.left, outer.right - x, y - outer.top, outer.bottom - y) / box.width;
+    renderer.resize();
+    requestDraw();
+  }
+
+  const observer = new ResizeObserver(measure);
+  function resume() {
+    if (!renderer) {
+      const canvas = document.createElement('canvas');
+      canvas.id = 'onboarding-entity';
+      visual.append(canvas);
+      renderer = createIntroRenderer(canvas);
+      observer.observe(stage);
+      observer.observe(visual);
+    }
+    previous = 0;
+    measure();
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    observer.disconnect();
+    if (renderer) {
+      renderer.destroy();
+      renderer.canvas.remove();
+      renderer = undefined;
+    }
+  }
+
+  function paint(index, phase) {
+    position = clamp(index + phase + offerProgress, 0, last + 1);
+    const exit = position - last;
+    cards.forEach((card, order) => {
+      const opacity = order === last
+        ? ease(last - .4, last - .04, position) * (1 - ease(.04, .32, exit))
+        : 1 - ease(.04, .55, Math.abs(position - order));
+      card.style.opacity = String(opacity);
+      card.style.visibility = opacity > .001 ? 'visible' : 'hidden';
+      segments[order].style.setProperty('--progress', clamp(position + 1 - order));
+    });
+    progress.style.opacity = String(1 - ease(0, .5, exit));
+    nextButton.style.opacity = String(1 - ease(.2, .61, exit));
+    if (screen.dataset.view === 'quiz-travel') {
+      quizCard.style.opacity = String(ease(.26, .84, exit));
+      quizOffer.style.setProperty('--offer-controls-opacity', ease(.58, 1, exit));
+    }
+    requestDraw();
+  }
+
+  const stride = () => stage.clientWidth * .88;
+  const carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
-    glideDuration: () => motionTime('intro', glideDuration),
+    glideDuration: (from, to) => motionTime('intro', durations[Math.min(from, to)] ?? 830),
     getCount: () => cards.length,
+    getWidth: stride,
     paint,
     onChange: select,
-    onMovingChange(value) {
-      track.classList.toggle('is-dragging', value);
+    onMovingChange: moving => track.classList.toggle('is-dragging', moving),
+    onTap() {
+      if (position === 3) duetTime = 0;
     },
-    getTappedIndex(event) {
-      const card = event.target.closest('.onboarding-card');
-      return card ? Number(card.dataset.index) : undefined;
-    },
-    getWidth: () => stride,
-    // Returning the pointer to its start should cancel even a fast reversal.
     commitDistance,
     lockAxis: true,
     wheel: true,
   });
 
-  // The offer is a separate scene. Carry the carousel's edge drag into its
-  // handoff before the carousel can spring back to the final card.
+  // Carry the last edge drag into the real quiz before the carousel springs back.
   stage.addEventListener('pointerdown', event => {
-    if (event.isPrimary && event.button === 0 && carousel.getIndex() === cards.length - 1) {
+    if (event.isPrimary && event.button === 0 && carousel.getIndex() === last) {
       swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
     }
   });
@@ -142,8 +157,8 @@ export function mountOnboarding({ onComplete }) {
     const dx = swipeStart.x - event.clientX;
     const dy = swipeStart.y - event.clientY;
     swipeStart = null;
-    if (dx < stride * commitDistance || dx <= Math.abs(dy)) return;
-    offerProgress = lastCardDrag;
+    if (dx < stride() * commitDistance || dx <= Math.abs(dy)) return;
+    offerProgress = Math.max(0, position - last);
     carousel.cancel();
     onComplete();
   }, true);
@@ -151,91 +166,79 @@ export function mountOnboarding({ onComplete }) {
 
   nextButton.addEventListener('click', () => {
     if (screen.hidden || stage.inert) return;
-    if (carousel.getIndex() < cards.length - 1) carousel.moveBy(1, { deliberate: true });
+    if (carousel.getIndex() < last) carousel.moveBy(1, { deliberate: true });
     else if (!track.classList.contains('is-dragging')) onComplete();
   });
-  new ResizeObserver(measure).observe(track);
-  reduceMotion.addEventListener('change', measure);
+  document.addEventListener('visibilitychange', () => {
+    previous = 0;
+    requestDraw();
+  });
+  reduceMotion.addEventListener('change', requestDraw);
 
-  // Keep the sweep continuous with the drag. Give the content its own time
-  // to settle even when the swipe has already covered most of the distance.
   function revealOffer(travel) {
-    const easing = 'cubic-bezier(.23, 1, .32, 1)';
     const reveal = (element, delay, distance, scale = 1) => element.animate([
       { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
       { opacity: 1, transform: 'none' },
-    ], { delay, duration: motionTime('intro', 740), easing, fill: 'backwards' });
+    ], { delay, duration: motionTime('intro', 740), easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
     return [
-      reveal(quizCard.querySelector('.quiz-chart'), travel * .4, 0, .81),
-      reveal(offerTitle, travel * .8, 18),
-      reveal(offerDescription, travel * .8 + motionTime('intro', 140), 16),
-      reveal(quizOffer.querySelector('.intro-footer'), travel * .8 + motionTime('intro', 280), 16),
+      reveal(quizCard.querySelector('.quiz-chart'), travel * .32, 0, .81),
+      reveal(quizCard.querySelector('h1'), travel * .48, 14),
+      reveal(quizCard.querySelector('p'), travel * .56, 12),
+      reveal(quizOffer.querySelector('.intro-footer'), travel * .64, 12),
     ];
   }
 
   async function slideOffer(to) {
     const from = offerProgress;
-    if (reduceMotion.matches) {
-      offerProgress = to;
-      carousel.repaint();
-      return;
+    screen.dataset.view = 'quiz-travel';
+    carousel.cancel();
+    if (!reduceMotion.matches) {
+      const start = performance.now();
+      const duration = motionTime('intro', 1240) * Math.abs(to - from);
+      const reveal = to ? revealOffer(duration) : [];
+      await new Promise(resolve => {
+        function tick(now) {
+          const t = duration ? clamp((now - start) / duration) : 1;
+          offerProgress = mix(from, to, ease(0, 1, t));
+          carousel.repaint();
+          if (t < 1) requestAnimationFrame(tick);
+          else resolve();
+        }
+        requestAnimationFrame(tick);
+      });
+      await Promise.allSettled(reveal.map(animation => animation.finished));
     }
-    const start = performance.now();
-    const duration = motionTime('intro', to ? 610 : glideDuration) * Math.abs(to - from);
-    const reveal = to ? revealOffer(duration) : [];
-    await new Promise((resolve) => {
-      function frame(now) {
-        const t = duration ? clamp((now - start) / duration, 0, 1) : 1;
-        const eased = smoothstep(t);
-        offerProgress = from + (to - from) * eased;
-        carousel.repaint();
-        if (t < 1) requestAnimationFrame(frame);
-        else resolve();
-      }
-      requestAnimationFrame(frame);
-    });
-    await Promise.allSettled(reveal.map(animation => animation.finished));
-  }
-
-  function resetOfferStyles() {
-    quizCard.style.removeProperty('transform');
-    quizCard.style.removeProperty('filter');
+    offerProgress = to;
+    carousel.repaint();
+    screen.dataset.view = to ? 'quiz' : 'focus';
     quizCard.style.removeProperty('opacity');
     quizOffer.style.removeProperty('--offer-controls-opacity');
-    screen.style.removeProperty('--onboarding-footer-opacity');
   }
 
   return {
     async turnToOffer() {
-      screen.dataset.view = 'quiz-travel';
-      stage.inert = true;
-      nextButton.inert = true;
-      measure();
-      carousel.cancel();
+      stage.inert = nextButton.inert = true;
       await slideOffer(1);
-      screen.dataset.view = 'quiz';
-      resetOfferStyles();
+      stop();
     },
     async returnFromOffer() {
-      screen.dataset.view = 'quiz-travel';
-      measure();
+      resume();
       await slideOffer(0);
-      screen.dataset.view = 'focus';
-      stage.inert = false;
-      nextButton.inert = false;
-      resetOfferStyles();
+      stage.inert = nextButton.inert = false;
       nextButton.focus({ preventScroll: true });
     },
     reset() {
+      stop();
       offerProgress = 0;
-      stage.inert = false;
-      nextButton.inert = false;
+      stage.inert = nextButton.inert = false;
       carousel.cancel();
     },
     show(step = 0) {
       screen.dataset.view = 'focus';
-      offerProgress = 0;
-      measure();
+      offerProgress = clock = duetTime = bubbleTime = 0;
+      stage.inert = nextButton.inert = false;
+      story.style.opacity = reduceMotion.matches ? '1' : '0';
+      resume();
       carousel.reset(step);
       select(step);
     },

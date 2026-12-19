@@ -4,84 +4,78 @@
   --intro-bottom: var(--action-bottom);
 }
 .onboarding {
-  --card-clearance: clamp(18px, 2.65dvh, 26px);
   display: flex;
   flex-direction: column;
   padding-block: max(var(--intro-top), calc(var(--safe-top) + 10px)) var(--intro-bottom);
   overflow: hidden;
   color: var(--text);
+  background: #000;
 }
-
 .onboarding-stage {
   position: relative;
-  z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
-
 .onboarding-track {
   position: absolute;
   inset: 0;
-  overflow: visible;
-  outline: none;
-  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(14px, 3.4dvh, 36px);
+  cursor: grab;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.onboarding-track:focus-visible { outline: 1px solid #555; outline-offset: -1px; }
 .onboarding-track.is-dragging { cursor: grabbing; }
-
-.onboarding-card {
+.onboarding-track > * { pointer-events: none; }
+.onboarding-visual {
+  position: relative;
+  flex: none;
+  width: min(100%, 46dvh);
+  aspect-ratio: 1;
+}
+#onboarding-entity {
   position: absolute;
   inset: 0;
-  margin: auto;
-  visibility: hidden;
-  display: flex;
-  width: 86%;
-  height: min(calc(100% - 2 * var(--card-clearance)), 810px);
-  min-height: 0;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(21px, 4dvh, 34px);
-  padding: clamp(16px, 5vw, 26px);
-  overflow: hidden;
-  color: #f4f4f4;
-  text-align: center;
-  background: #111113;
-  cursor: pointer;
-  will-change: transform, opacity;
+  width: 100%;
+  height: 100%;
 }
-.onboarding-card.is-current { cursor: auto; }
-.onboarding-card-copy {
+.onboarding-story {
   position: relative;
-  z-index: 3;
+  display: grid;
+  width: min(100% - 42px, 313px);
+  align-items: start;
+  min-height: 145px;
+  text-align: center;
+}
+.onboarding-card {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.onboarding-card-copy {
   display: grid;
   justify-items: center;
   gap: 10px;
 }
-.onboarding-card-art {
-  display: block;
-  width: min(48%, 118px);
-  min-height: 0;
-  max-height: 120px;
-  overflow: visible;
-  pointer-events: none;
-}
 .onboarding-card-copy h1 {
-  max-width: 20ch;
+  max-width: 15ch;
   font: 400 clamp(25px, 7.6vw, 31px)/1.07 var(--font);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
+.onboarding-card:nth-child(2) h1 { max-width: 12ch; }
 .onboarding-card-copy p {
-  max-width: 34ch;
+  max-width: 37ch;
   color: var(--secondary);
-  font: 400 16px/1.38 var(--font);
-  text-wrap: pretty;
+  font: 400 14px/1.48 var(--speaker-font);
+  text-wrap: balance;
 }
+.onboarding-card:last-child { color: #143649; }
+.onboarding-card:last-child p { color: #2d5063; }
 
 .intro-footer {
   position: relative;
@@ -89,39 +83,41 @@
   flex: 0 0 auto;
   padding: 12px var(--intro-gutter) 0;
 }
-.onboarding-position {
-  margin-inline: var(--intro-gutter);
-  transition: opacity 190ms ease-out, visibility 0s;
-}
-.onboarding:not([data-view='focus']) .onboarding-position {
-  opacity: 0;
-  visibility: hidden;
-  transition-delay: 0s, 190ms;
-}
-.onboarding-position .progress-track span { height: 2px; background: #303033; }
-.onboarding-position .progress-track span::after { background: #bbb; }
-@media (max-height: 680px) {
-  .onboarding-card { gap: 22px; padding: 18px; }
-  .onboarding-card-copy { gap: 10px; }
-  .intro-footer { padding-top: 8px; }
-}
-/* The solid button needs a little more air than the small controls above. */
 .onboarding-footer { padding-top: 8px; }
-.onboarding[data-view='quiz'],
-.onboarding[data-view='quiz-travel'] {
-  z-index: 2;
-  inset: 0;
+.onboarding-position {
+  position: relative;
+  z-index: 1;
+  margin-inline: var(--intro-gutter);
   pointer-events: none;
 }
-.onboarding[data-view='quiz'] .onboarding-stage { opacity: 0; }
-.onboarding[data-view='quiz'] .onboarding-footer {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 190ms ease-out, visibility 0s 190ms;
+.onboarding-position .progress-track span { height: 2px; background: #303033; }
+.onboarding-position .progress-track span::after {
+  background: #bbb;
+  transform: scaleX(var(--progress, 0));
+  transition: background-color 220ms;
 }
-.onboarding[data-view='quiz-travel'] .onboarding-footer {
-  opacity: var(--onboarding-footer-opacity, 1);
+.onboarding[data-inside] .progress-track span { background: #14364933; }
+.onboarding[data-inside] .progress-track span::after { background: #143649b8; }
+.onboarding[data-inside] .primary-button {
+  --action-fill: #143649;
+  --action-hover: #22485d;
+  --action-pressed: #0d2939;
+  color: white;
 }
-/* The reverse slide already faded the offer. Do not replay the scene fade
-   when its travel styles are cleared and the backdrop is hidden. */
+.onboarding:not([data-view='focus']) { pointer-events: none; }
+.onboarding[data-view='quiz'] { visibility: hidden; }
 .space-shell[data-view='intro'] .profile-quiz[hidden] { transition: none; }
+
+@media (max-height: 680px) {
+  .intro-footer { padding-top: 8px; }
+  .onboarding-story { min-height: 135px; }
+  .onboarding-card-copy p { font-size: 13px; }
+  .onboarding-visual { width: min(100%, 44dvh); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .onboarding-track { flex-direction: row; gap: 2%; }
+  .onboarding-visual { width: min(45%, 58dvh); }
+  .onboarding-story { width: 49%; min-height: 0; }
+  .onboarding-card h1 { font-size: 21px; }
+  .onboarding-card-copy p { font-size: 12px; }
+}
