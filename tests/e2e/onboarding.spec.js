@@ -9,74 +9,100 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function drag(page, distance, reverse = false) {
-  const box = await page.locator('#onboarding-track').boundingBox();
+  const track = page.locator('#onboarding-track');
+  const current = track.locator('.onboarding-card.is-current');
+  await expect(current).toHaveCSS('opacity', '1');
+  const box = await track.boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - distance, y, { steps: 8 });
-  const track = page.locator('#onboarding-track');
   await expect(track).toHaveClass(/is-dragging/);
   if (reverse) {
-    const current = track.locator('.is-current');
-    const motion = await current.evaluate(card => {
-      const style = getComputedStyle(card);
-      const matrix = new DOMMatrixReadOnly(style.transform);
-      const rect = card.getBoundingClientRect();
-      const layers = card.querySelectorAll('.onboarding-card-art, .onboarding-card-copy, h1, p');
-      return {
-        x: matrix.m41 / matrix.m44, depth: matrix.m43, yaw: matrix.m13,
-        perspective: matrix.m34, scale: rect.height / card.offsetHeight,
-        gap: card.nextElementSibling.getBoundingClientRect().left - rect.right,
-        clip: style.clipPath, blur: parseFloat(style.filter.slice(5)), opacity: Number(style.opacity),
-        transforms: Array.from(layers, node => getComputedStyle(node).transform),
-        layerOpacity: Array.from(layers, node => getComputedStyle(node).opacity),
-      };
-    });
-    expect(motion.x).toBeCloseTo(-distance);
-    expect(motion.depth).toBeLessThan(0);
-    expect(motion.perspective).toBeLessThan(0);
-    expect(motion.yaw).toBeGreaterThan(0);
-    expect(motion.scale).toBeLessThan(1);
-    expect(motion.gap).toBeGreaterThan(0);
-    expect(motion.clip).toBe('none');
-    expect(motion.blur).toBeGreaterThan(0);
-    expect(motion.opacity).toBeGreaterThan(0);
-    expect(motion.opacity).toBeLessThan(1);
-    expect(motion.transforms).toEqual(['none', 'none', 'none', 'none']);
-    expect(motion.layerOpacity).toEqual(['1', '1', '1', '1']);
+    // Hold the gesture partway through the fade, before committing the next step.
+    await expect.poll(() => current.evaluate(card => Number(getComputedStyle(card).opacity)))
+      .toBeLessThan(1);
+    expect(await current.evaluate(card => Number(getComputedStyle(card).opacity))).toBeGreaterThan(0);
+    await expect(current).toHaveCSS('transform', 'none');
     await page.mouse.move(x, y, { steps: 6 });
   }
   await page.mouse.up();
   await expect(track).not.toHaveClass(/is-dragging/);
-  await expect(track.locator('.is-current')).toHaveCSS('filter', 'none');
-  await expect(track.locator('.is-current')).toHaveCSS('opacity', '1');
+  await expect(current).toHaveCSS('opacity', '1');
 }
 
 for (const width of [320, 390]) {
-  test.describe(`Swipe at ${width}px`, () => {
+  test.describe(`Onboarding at ${width}px`, () => {
     test.use({ viewport: { width, height: width === 320 ? 568 : 844 } });
 
-    test('the card leaves extra space above the primary button with and without a safe area', async ({ page }) => {
-      for (const safeTop of [0, width === 320 ? 44 : 62]) {
-        await page.evaluate(top => document.documentElement.style.setProperty('--safe-top', top + 'px'), safeTop);
-        const card = await page.locator('.onboarding-card.is-current').boundingBox();
-        const next = await page.locator('#onboarding-next').boundingBox();
-        const below = next.y - card.y - card.height;
-        expect(next.height).toBe(53);
-        expect(below).toBeGreaterThanOrEqual(24);
-        const progress = await page.getByRole('progressbar', { name: 'Знакомство' }).boundingBox();
-        expect(progress.y).toBeGreaterThanOrEqual(safeTop);
-        expect(progress.height).toBe(2);
-        expect(card.y - progress.y - progress.height).toBeCloseTo(below - 8, 1);
-        expect(card.width).toBeGreaterThan(width * .84);
-        await expect(page.locator('.onboarding-card').nth(1)).toContainText('лучше понимать себя и других');
-        expect(await page.locator('.onboarding-card').nth(1).evaluate(card =>
-          card.scrollHeight <= card.clientHeight && card.scrollWidth <= card.clientWidth)).toBe(true);
+    test('the illustration and all five captions fit above the action with and without a safe area', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const track = page.locator('#onboarding-track');
+      const cards = track.locator('.onboarding-card');
+      const entity = track.locator('canvas#onboarding-entity');
+      const next = page.locator('#onboarding-next');
+      const progress = page.getByRole('progressbar', { name: 'Знакомство' });
+      await expect(track.locator('canvas')).toHaveCount(1);
+      await expect(cards).toHaveCount(5);
+      await expect(cards.locator('canvas, svg, img')).toHaveCount(0);
+      await expect(cards.locator('h1')).toHaveText([
+        'Пространство для себя', 'В основе — психология', 'Репетиция разговора',
+        'Скажите по-другому', 'Прислушайтесь к себе',
+      ]);
+      await expect(entity).toBeVisible();
+      await expect(entity).toHaveCSS('opacity', '1');
+      await page.evaluate(() => document.fonts.ready);
+
+      for (let step = 0; step < 5; step++) {
+        if (step) await next.click();
+        const card = cards.nth(step);
+        await expect(card).toHaveClass(/is-current/);
+        await expect(card).toBeVisible();
+        await expect(card).toHaveAttribute('aria-hidden', 'false');
+        await expect(track.locator('.onboarding-card[aria-hidden="true"]')).toHaveCount(4);
+        await expect(card).toHaveCSS('opacity', '1');
+        await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(card).toHaveCSS('border-width', '0px');
+        await expect(card.locator('h1')).toHaveCSS('font-family', /Liter/);
+        await expect(card.locator('p')).toHaveCSS('font-family', /JetBrains Mono/);
+        await expect(card.locator('p')).toHaveCSS('font-size', width === 320 ? '13px' : '14px');
+        if (step === 4) {
+          await expect(card.locator('h1')).toHaveCSS('color', 'rgb(20, 54, 73)');
+          await expect(next).toHaveCSS('color', 'rgb(255, 255, 255)');
+        }
+
+        for (const safeTop of [0, width === 320 ? 44 : 62]) {
+          await page.evaluate(top => document.documentElement.style.setProperty('--safe-top', top + 'px'), safeTop);
+          const bar = await progress.boundingBox();
+          const action = await next.boundingBox();
+          const art = await entity.boundingBox();
+          const copy = await card.boundingBox();
+          expect(bar.y).toBeGreaterThanOrEqual(safeTop);
+          expect(bar.height).toBe(2);
+          expect(action.height).toBe(53);
+          expect(copy.x).toBeGreaterThanOrEqual(0);
+          expect(copy.x + copy.width).toBeLessThanOrEqual(width);
+          expect(copy.y).toBeGreaterThan(bar.y + bar.height);
+          expect(copy.y + copy.height).toBeLessThan(action.y);
+          expect(await card.evaluate(node =>
+            node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true);
+          // The final scene zooms inside the illustration, behind the text and controls.
+          if (step < 4) {
+            expect(art.width).toBeGreaterThan(width / 2);
+            expect(art.width).toBeCloseTo(art.height, 0);
+            expect(art.x).toBeGreaterThanOrEqual(0);
+            expect(art.x + art.width).toBeLessThanOrEqual(width);
+            expect(art.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+            expect(art.y + art.height).toBeLessThan(copy.y);
+          } else {
+            expect(art.width).toBeGreaterThan(width);
+          }
+        }
       }
     });
 
-    test('cards follow the pointer in 3D and regain focus after a reversal', async ({ page }) => {
+    test('a swipe fades the current caption and reversing restores it', async ({ page }) => {
       const onboarding = page.locator('#onboarding');
       await drag(page, 140);
       await expect(onboarding).toHaveAttribute('data-step', '1');
@@ -92,7 +118,10 @@ for (const width of [320, 390]) {
 
 test('the last swipe can reverse or continue to the offer and back', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (let step = 1; step < 5; step++) await page.locator('#onboarding-next').click();
+  for (let step = 1; step < 5; step++) {
+    await page.locator('#onboarding-next').click();
+    await expect(page.locator('#onboarding')).toHaveAttribute('data-step', String(step));
+  }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const onboarding = page.locator('#onboarding');
   await page.mouse.move(260, 400);
@@ -119,23 +148,37 @@ test('the next button reaches the quiz offer and its back action returns to card
   for (let step = 1; step < 5; step++) {
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
+    await expect(page.locator('.onboarding-card.is-current')).toHaveCSS('opacity', '1');
   }
   await page.getByRole('button', { name: 'Составить профиль', exact: true }).click();
-  await expect(page.locator('#quiz-offer')).toBeVisible();
-  const reveals = await page.locator('#quiz-offer').evaluate(panel =>
-    ['.quiz-chart', 'h1', 'p', 'footer'].map(selector =>
-      panel.querySelector(selector).getAnimations()[0].effect.getTiming()));
-  const delays = reveals.map(reveal => reveal.delay);
-  for (const reveal of reveals) {
-    expect(reveal.duration).toBeGreaterThan(600);
-    expect(reveal.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  const offer = page.locator('#quiz-offer');
+  await expect(offer).toBeVisible();
+  // Track the order in which each part starts fading in, regardless of the animation API.
+  const selectors = ['.quiz-chart', 'h1', 'p', 'footer'];
+  const reveals = await offer.evaluate(async (panel, selectors) => {
+    const intro = document.getElementById('onboarding');
+    const parts = selectors.map(selector => panel.querySelector(selector));
+    const faded = new Set();
+    while (intro.dataset.view !== 'quiz' && faded.size < parts.length) {
+      parts.forEach((part, i) => {
+        const opacity = Number(getComputedStyle(part).opacity);
+        if (opacity > 0 && opacity < 1) faded.add(selectors[i]);
+      });
+      await new Promise(requestAnimationFrame);
+    }
+    return [...faded];
+  }, selectors);
+  expect(reveals).toEqual(selectors);
+  await expect(page.locator('#quiz-offer-title')).toBeFocused();
+  for (const part of selectors) {
+    await expect(offer.locator(part)).toHaveCSS('opacity', '1');
   }
-  expect(delays[0]).toBeGreaterThan(0);
-  for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   await expect(onboarding).toHaveAttribute('data-view', 'quiz');
   await page.locator('#quiz-offer-back').click();
   await expect(page.locator('#onboarding-next')).toBeFocused();
   await expect(onboarding).toBeVisible();
+  await expect(onboarding).toHaveAttribute('data-view', 'focus');
+  await expect(page.locator('#onboarding-entity')).toHaveCSS('opacity', '1');
   await expect(onboarding).toHaveAttribute('data-step', '4');
 });
 
@@ -143,9 +186,16 @@ test('reduced motion changes cards and opens and returns from the quiz offer', a
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   const onboarding = page.locator('#onboarding');
+  const entity = page.locator('#onboarding-entity');
+  await expect(entity).toHaveAttribute('data-renderer', 'webgl');
+  await expect(entity).toHaveCSS('opacity', '1');
   await page.locator('#onboarding-track').focus();
+  const first = await entity.screenshot();
   await page.keyboard.press('ArrowRight');
   await expect(onboarding).toHaveAttribute('data-step', '1');
+  const second = await entity.screenshot();
+  expect(second.equals(first)).toBe(false);
+  expect((await entity.screenshot()).equals(second)).toBe(true);
   for (let step = 2; step < 5; step++) {
     await page.locator('#onboarding-next').click();
     await expect(onboarding).toHaveAttribute('data-step', String(step));
@@ -170,7 +220,7 @@ test('five quiet segments track the cards in both directions without skip or glo
   await expect(reached).toHaveCount(2);
   const card = page.locator('.onboarding-card.is-current');
   await expect(card.locator('h1')).toHaveText('В основе — психология');
-  await expect(card.locator('p')).toHaveText('Вместе с психологами мы создаём упражнения на основе исследований. Они помогают лучше понимать себя и других');
+  await expect(card.locator('p')).toHaveText('Мы создаём упражнения вместе с психологами, опираясь на научные исследования.');
   await drag(page, -140);
   await expect(reached).toHaveCount(1);
 });

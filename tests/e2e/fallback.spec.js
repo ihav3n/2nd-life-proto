@@ -31,6 +31,10 @@ async function expectTerrainPreview(chart) {
   await expect(chart).toHaveAttribute('aria-hidden', 'true');
   await expect(chart).toHaveText('');
   await expect(chart.locator('button, [role="button"], svg, emsi-thermal')).toHaveCount(0);
+  await expectWarmAndCoolColors(preview);
+}
+
+async function expectWarmAndCoolColors(preview) {
   // A blank canvas, a single colour or just the pale grid should not pass.
   await expect.poll(() => preview.evaluate(canvas => {
     const { width, height } = canvas;
@@ -65,11 +69,20 @@ test('the empty profile shows unlabelled terrain without WebGL', async ({ page }
   await expect(phone.locator('.mode-material')).toBeHidden();
 });
 
-test('onboarding cards still turn without WebGL', async ({ page }) => {
+test('onboarding draws both sides of the conversation without WebGL', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?plain=1');
+  const entity = page.locator('#onboarding-entity');
+  await expect(entity).toBeVisible();
+  await expect(entity).toHaveAttribute('data-renderer', '2d');
   await page.locator('#onboarding-next').click();
   await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '1');
+  await expect(page.locator('.onboarding-card.is-current')).toHaveCSS('opacity', '1');
+  await page.locator('#onboarding-next').click();
+  await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '2');
+  await expect(page.locator('.onboarding-card.is-current h1')).toHaveText('Репетиция разговора');
+  await expect(entity).toHaveCSS('opacity', '1');
+  await expectWarmAndCoolColors(entity);
   await expect(page.locator('.onboarding-gloss')).toHaveCount(0);
 });
