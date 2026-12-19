@@ -530,7 +530,7 @@ export function mountApp(model) {
     },
   });
   spaces.setPortrait(preview === 'portrait' && (!savedPortrait || savedPortrait.skipped)
-    ? scoreProfile([2, 0, 2, 0, 2], getIdentity().pronouns ?? '') : savedPortrait);
+    ? scoreProfile([2, 0, 2, 0, 2], savedPortrait?.pronouns ?? getIdentity().pronouns ?? '') : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
     onComplete: () => startQuiz('chooser', true),

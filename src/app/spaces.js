@@ -368,7 +368,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
     const pronouns = profileForm.elements.pronouns.value;
     const portrait = loadPortrait();
-    profilePronouns = pronouns;
+    profilePronouns = portrait || profileView ? pronouns : undefined;
     if (portrait) savePortrait({ ...portrait, pronouns });
     // Before the first quiz there is no saved portrait to hold this choice.
     saveIdentity({ ...getIdentity(), name: profileNameInput.value.trim(), pronouns: portrait ? undefined : pronouns });

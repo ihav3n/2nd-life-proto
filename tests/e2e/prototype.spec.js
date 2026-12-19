@@ -44,6 +44,12 @@ test('skipping onboarding hides a previous portrait until the quiz is completed 
   await page.reload();
   await profile.click();
   await expect(page.locator('#profile-empty .portrait-preview')).toBeVisible();
+  await page.locator('#profile-edit-button').click();
+  await expect(page.locator('#profile-editor-form select')).toHaveValue('она/её');
+  await page.getByLabel('Имя', { exact: true }).fill('Ира');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('uptou-profile-portrait')));
+  expect(saved).toMatchObject({ pronouns: 'она/её', skipped: true });
   await start.click();
   for (let step = 1; step <= 6; step++) {
     await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
