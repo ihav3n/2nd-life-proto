@@ -1,3 +1,4 @@
+import { practiceMenuAppearance } from '../../../entity/mode-appearance.js';
 import { opalLightGLSL } from '../../../entity/opal-light.js';
 import { reflectionInteriorGLSL } from '../../../entity/reflection-interior.js';
 import { plasmaVolumeGLSL } from '../../../entity/plasma-volume.js';
@@ -70,33 +71,35 @@ vec2 conversationFields(vec2 p){
  return vec2(dist(p-drift.xy,2.),dist(p-drift.zw,3.));
 }
 
-// Each shape samples the same Color Drop volume in local coordinates.
-// The internal light moves with the contour, like the temple on the previous page.
-vec3 bubble(vec2 p,float lower,float field){
- vec2 center=mix(vec2(.344,.332)+drift.xy,vec2(.678,.678)+drift.zw,lower);
- vec2 local=(p-center)/mix(vec2(.241,.218),vec2(.212,.191),lower);
- local.x*=1.-2.*lower;
- float phase=.94*time+1.7*lower;
- float a=.52+.51*sin(.77*time+lower*2.1);
- vec2 uv=mat2(cos(a),sin(a),-sin(a),cos(a))*local;
- vec3 cloudLight=texture(cloud,.5+.32*uv).rgb;
- float veil=.5+.5*sin(3.1*local.x+1.55*local.y+1.4*sin(phase+2.3*local.y)+.69*time);
- float facing=smoothstep(-.8,.85,local.x-.5*local.y);
- // Keep the soft contour and narrow tails at a steady luminance.
- // Use the volume for depth, with a separate pigment for each speaker.
- float density=dot(cloudLight,vec3(.25,.56,.19));
- float core=smoothstep(.002,.071,field);
- vec3 shade=mix(vec3(.435,.255,.40),vec3(.165,.32,.525),lower);
- vec3 tint=mix(vec3(.976,.636,.58),vec3(.44,.779,.867),lower);
- vec3 light=mix(vec3(1.,.954,.88),vec3(.91,.997,1.),lower);
- float lum=.64*density+.32*veil+.18*facing-.045;
- vec3 body=mix(shade,tint,smoothstep(.14,.76,lum));
- body=mix(body,light,smoothstep(.59,1.,lum));
- vec2 arc=local+vec2(.34+.14*sin(phase),-.15+.1*cos(phase));
- float glint=exp(-17.*pow(abs(length(arc)-.91),2.))*facing;
- body=mix(body,light,.46*glint);
- vec3 edge=mix(tint,light,.18+.15*facing)*(.72+.19*facing);
- return mix(edge,body,.1+.9*core);
+${opalLightGLSL}
+
+vec3 bubbleTint(float lower){
+ return mix(vec3(.605,.34,1.),vec3(.12,.686,1.),lower);
+}
+
+// Follow the same light through the speech silhouettes and the two drops.
+// Signed distance gives the tails a thinner layer than the rounded centres.
+vec3 bubble(vec2 local, float depth, float side, float tone){
+ float thickness=sqrt(depth*(2.-depth));
+ float t=time+2.1*side;
+ vec2 parallax=vec2(sin(.54*t),cos(.47*t));
+ vec2 point=(local+.27*thickness*parallax)*vec2(.31,-.31)+.5;
+ float angle=.32*sin(t*.48)+side*1.6;
+ vec2 volume=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(point-.5)*2.28;
+ vec3 ink=texture(cloud,.5+.5*volume).rgb;
+ vec2 waves=opalWaves(point,t);
+ vec3 tint=bubbleTint(tone);
+ vec3 pearl=opalLight(point,t,ink,tint,waves.x,waves.y,1.);
+ vec3 surface=opalSurface(pearl,local,volume,.68*t,thickness,parallax,
+   ${practiceMenuAppearance.settings.highlightBrightness / 100});
+ float lum=dot(surface,vec3(.2126,.7152,.0722));
+ vec3 shade=mix(vec3(.205,.106,.57),vec3(.045,.22,.59),tone);
+ vec3 light=mix(vec3(.96,.81,1.),vec3(.73,.975,1.),tone);
+ vec3 iridescence=mix(vec3(.33,.51,1.),vec3(.27,.40,1.),tone);
+ vec3 dye=mix(tint,iridescence,.65*waves.y*(1.-waves.x));
+ vec3 body=mix(shade,dye,smoothstep(.18,.74,lum));
+ body=mix(body,light,smoothstep(.73,1.26,lum));
+ return mix(opalCompress(mix(body,surface,.22)),tint,.29*(1.-thickness));
 }
 
 float contour(vec2 v,float offset){
@@ -104,26 +107,6 @@ float contour(vec2 v,float offset){
  float t=time*.82+offset;
  return .171*(1.-length(v)+.081*sin(3.*a+t)+.064*cos(2.*a-.78*t)+.031*sin(5.*a-.66*t));
 }
-vec3 pigment(vec2 v,float side,float field){
- float a=side*2.15+.6*sin(.54*time+side);
- vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*v;
- vec3 cloudLight=texture(cloud,.5+.32*q).rgb;
- float fold=.5+.5*sin(3.8*q.x-2.7*q.y+1.55*sin(3.1*q.y+.67*time)+.55*time);
- float ridge=length(q+vec2(.38,.18*sin(.95*time)))-.94;
- float gleam=exp(-28.*ridge*ridge)*smoothstep(-.35,.7,q.x-.52*q.y);
- float rim=exp(-abs(field-.012)*26.);
- float sweep=.5+.5*sin(3.*v.y+v.x+.33*time);
- float dye=smoothstep(.04,.96,fx.w*1.66-.55+.46*sweep-.28*abs(v.x));
- float cool=mix(side,1.-side,dye);
- vec3 deep=mix(vec3(.29,.065,.245),vec3(.042,.11,.37),cool);
- vec3 tint=mix(vec3(1.,.40,.305),vec3(.21,.55,1.),cool);
- vec3 pearl=mix(vec3(1.,.875,.74),vec3(.68,.95,1.),cool);
- vec3 color=mix(deep,tint,.18+.67*fold);
- color=mix(color,cloudLight,.32)+.14*cloudLight;
- return mix(color,pearl,clamp(.61*gleam+.41*rim+.25*fold,0.,1.));
-}
-
-${opalLightGLSL}
 ${reflectionInteriorGLSL}
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -142,7 +125,7 @@ void main(){
  float face=max(0.,1.-abs(pos-1.));
  float dialog=smoothstep(1.,2.,pos);
  float reply=smoothstep(2.,3.,pos);
- float exchange=dialog*(1.-reply);
+ float focused=dialog*(1.-smoothstep(3.,4.,pos));
  float reflection=smoothstep(3.,4.,pos)*(1.-smoothstep(4.,5.,pos));
  float intro=1.-smoothstep(.0,1.,pos);
  float sunrise=smoothstep(4.,5.,pos);
@@ -173,8 +156,10 @@ void main(){
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
  // The dense body resolves separately from the soft ambient light.
- float feather=max(.75*fwidth(field),mix(.013+.010*intro+.015*morph+.006*dialog+.005*exchange,
+ float pixelWidth=fwidth(field);
+ float feather=max(.75*pixelWidth,mix(.013+.010*intro+.015*morph+.006*dialog,
    .018+.012*reflection+.007*sunrise,reply));
+ feather=mix(feather,opalFeather(mix(.21,.171,reply),pixelWidth),focused);
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
  float edge=smoothstep(0.,.045+.05*camera.x,min(min(pt.x,1.-pt.x),min(pt.y,1.-pt.y)));
@@ -202,23 +187,26 @@ void main(){
  float inner=dist(p+vec2(.086+.014*sin(t*.7),-.026),1.);
  float edgeLight=exp(-sqrt(inner*inner+.000012)*28.);
  body+=face*(.25*edgeLight*pearl+.36*vec3(.75,.41,.18)*smoothstep(-.05,.06,-inner));
- float blendWidth=.085+.21*morph;
- float lower=smoothstep(-blendWidth,blendWidth,turn.y-turn.x);
- vec3 silk=exchange>0.?bubble(p,lower,field):base;
- vec3 tint=silk;
- if(reply>0.){
-   float width=.026+.108*fx.z;
+ vec3 bloom=base;
+ if(dialog>0.){
+   float width=mix(.085+.21*morph,.026+.108*fx.z,reply);
    float side=smoothstep(-width,width,turn.y-turn.x);
-   vec3 liquid=mix(pigment(l,0.,field),pigment(r,1.,field),side);
+   vec2 center=mix(vec2(.344,.332)+drift.xy,vec2(.678,.678)+drift.zw,side);
+   vec2 radii=mix(vec2(.241,.218),vec2(.212,.191),side);
+   vec2 local=mix((p-center)/radii,mix(l,r,side),reply);
+   float depth=clamp(field/mix(radii.y,.171,reply),0.,1.);
+   float sweep=.5+.5*sin(3.*local.y+local.x+.33*time);
+   float dye=smoothstep(.04,.96,fx.w*1.66-.55+.46*sweep-.28*abs(local.x));
+   float tone=mix(side,1.-side,dye*reply);
+   vec3 silk=bubble(local*vec2(1.-2.*side,-1.),depth,side,tone);
    float contact=exp(-dot((p-.5)*vec2(9.,5.),(p-.5)*vec2(9.,5.)));
-   liquid=mix(liquid,pearl,.69*contact*fx.z);
-   silk=mix(silk,liquid,reply);
-   tint=silk;
+   silk=mix(silk,pearl,.69*contact*fx.z*reply);
+   body=mix(body,silk,dialog);
+   bloom=mix(base,bubbleTint(tone),dialog);
  }
- body=mix(body,silk,dialog);
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
- vec3 bloom=mix(base,tint,dialog);
- vec3 col=body*skin+shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48)+bloom*halo*(1.-skin)*.21;
+ vec3 rim=shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48);
+ vec3 col=body*skin+rim*(1.-focused)+bloom*halo*(1.-skin)*.21;
  if(fx.y>0.){
    vec2 trail=vec2(0.);
    for(int i=0;i<5;i++){
@@ -226,7 +214,7 @@ void main(){
      vec2 x=(radii-vec2(.17,.158))*44.;
      trail+=exp(-x*x)*(.21-.036*float(i));
    }
-   col+=fx.y*reply*(1.-skin)*(trail.x*vec3(.98,.54,.44)+trail.y*vec3(.41,.69,1.));
+   col+=fx.y*reply*(1.-skin)*(trail.x*vec3(.69,.46,1.)+trail.y*vec3(.41,.69,1.));
  }
  if(fx.x>0.){
    vec2 flash=(p-vec2(.55,.53))*vec2(13.,5.);

@@ -107,6 +107,17 @@ test('onboarding draws both sides of the conversation without WebGL', async ({ p
   await expect(page.locator('#onboarding')).toHaveAttribute('data-step', '2');
   await expect(page.locator('.onboarding-card.is-current h1')).toHaveText('Репетиция разговора');
   await expect(entity).toHaveCSS('opacity', '1');
-  await expectWarmAndCoolColors(entity);
+  await expect.poll(() => entity.evaluate(canvas => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+    let violet = 0, sky = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const red = data[i], green = data[i + 1], blue = data[i + 2];
+      if (blue < 120) continue;
+      if (i < data.length / 2 && red > green + 20 && blue > red + 30) violet++;
+      if (i > data.length / 2 && green > red + 40 && blue > green + 25) sky++;
+    }
+    return Math.min(violet, sky) / (width * height);
+  })).toBeGreaterThan(.01);
   await expect(page.locator('.onboarding-gloss')).toHaveCount(0);
 });
