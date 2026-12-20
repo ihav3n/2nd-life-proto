@@ -28,6 +28,54 @@ const scenes = [
 ];
 const stagePadding = 14;
 
+function showTouches(frame, toggle) {
+  const active = new Map();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function move(event) {
+    const dot = active.get(event.pointerId);
+    if (dot) dot.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+  }
+
+  function release(event) {
+    const dot = active.get(event.pointerId);
+    if (!dot) return;
+    active.delete(event.pointerId);
+    const fade = dot.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: reduced.matches ? 0 : 210, delay: 75, fill: 'forwards',
+    });
+    fade.onfinish = () => dot.remove();
+  }
+
+  function clear() {
+    active.forEach(dot => dot.remove());
+    active.clear();
+  }
+
+  toggle.addEventListener('change', clear);
+  frame.addEventListener('load', () => {
+    clear();
+    const view = frame.contentWindow;
+    const listen = { capture: true, passive: true };
+    view.addEventListener('pointerdown', event => {
+      if (!toggle.checked || event.button !== 0) return;
+      const dot = document.createElement('span');
+      dot.className = 'preview-touch';
+      dot.setAttribute('aria-hidden', 'true');
+      active.get(event.pointerId)?.remove();
+      active.set(event.pointerId, dot);
+      frame.parentElement.append(dot);
+      move(event);
+    }, listen);
+    view.addEventListener('pointermove', move, listen);
+    view.addEventListener('pointerup', release, listen);
+    view.addEventListener('pointercancel', release, listen);
+    view.document.addEventListener('pointerleave', release);
+    view.addEventListener('blur', clear);
+    view.addEventListener('pagehide', clear);
+  });
+}
+
 export function mountDesktopPreview() {
   const params = new URLSearchParams(location.search);
   const initialDevice = params.get('device');
@@ -69,6 +117,7 @@ export function mountDesktopPreview() {
       <details class="preview-options">
         <summary aria-label="Другие действия">···</summary>
         <div class="preview-menu">
+          <label class="preview-touch-toggle">Показывать касания<input type="checkbox" id="preview-touches"></label>
           <button type="button" class="preview-reload">Перезапустить сцену</button>
           <button type="button" class="preview-fresh">Сбросить тестовый прогресс</button>
           <button type="button" class="preview-copy">Скопировать ссылку</button>
@@ -105,6 +154,10 @@ export function mountDesktopPreview() {
   const phone = get('.preview-device');
   const frame = get('.preview-app');
   const status = get('.preview-status');
+  const touches = get('#preview-touches');
+  touches.checked = params.get('touches') === '1';
+  showTouches(frame, touches);
+  touches.addEventListener('change', updateUrl);
   const devicePicker = get('#preview-device');
   const scenePicker = get('#preview-scene');
   const zoomPicker = get('#preview-zoom');
@@ -116,6 +169,8 @@ export function mountDesktopPreview() {
     const url = new URL(location.href);
     url.searchParams.set('desk', '1');
     url.searchParams.set('device', device);
+    if (touches.checked) url.searchParams.set('touches', '1');
+    else url.searchParams.delete('touches');
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
     if (scene !== initialReplay?.scene) url.searchParams.delete('replay');
@@ -247,7 +302,10 @@ export function mountDesktopPreview() {
     options.open = false;
     options.querySelector('summary').focus();
   });
-  options.querySelector('.preview-menu').addEventListener('click', () => { options.open = false; });
+  options.querySelector('.preview-menu').addEventListener('click', event => {
+    if (!event.target.closest('.preview-touch-toggle')) options.open = false;
+  });
+  touches.addEventListener('change', () => { options.open = false; });
   get('.preview-reload').addEventListener('click', loadScene);
   get('.preview-fresh').addEventListener('click', () => {
     const cleared = clearTestProgress();

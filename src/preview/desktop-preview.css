@@ -74,6 +74,20 @@
   text-align: left;
   text-decoration: none;
 }
+.preview-touch-toggle { justify-content: space-between; cursor: pointer; }
+.preview-touch-toggle input { accent-color: #b2c9d6; }
+.preview-touch {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 90%);
+  background: rgb(255 255 255 / 34%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 5px rgb(0 0 0 / 30%);
+  pointer-events: none;
+}
 .preview-toolbar :focus-visible { outline: 1px solid #ddd; outline-offset: -2px; }
 .preview-status {
   position: absolute;
