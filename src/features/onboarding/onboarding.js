@@ -5,6 +5,7 @@ import { createIntroRenderer } from './motion/renderer.js';
 
 const commitDistance = .22;
 const durations = [830, 830, 1080, 1510];
+const ambientFrameMs = 1000 / 30;
 
 export function mountOnboarding({ onComplete }) {
   const screen = document.getElementById('onboarding');
@@ -25,6 +26,8 @@ export function mountOnboarding({ onComplete }) {
   let fullScale = 1;
   let frame = 0;
   let previous = 0;
+  let lastDraw = 0;
+  let lastPosition;
   let clock = 0;
   let duetTime = 0;
   let bubbleTime = 0;
@@ -58,6 +61,13 @@ export function mountOnboarding({ onComplete }) {
     if (position <= 2) duetTime = 0;
     if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
 
+    // Keep swipes responsive while limiting the background shader to 30 fps.
+    if (!reduced && position === lastPosition && now - lastDraw < ambientFrameMs - dt * 500) {
+      requestDraw();
+      return;
+    }
+    lastDraw = now;
+    lastPosition = position;
     const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
       reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
     const intro = reduced ? 1 : ease(0, .86, clock);
@@ -93,7 +103,8 @@ export function mountOnboarding({ onComplete }) {
       observer.observe(stage);
       observer.observe(visual);
     }
-    previous = 0;
+    previous = lastDraw = 0;
+    lastPosition = undefined;
     measure();
   }
 

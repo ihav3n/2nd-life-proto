@@ -129,7 +129,9 @@ const DEFAULTS = {
 } as const;
 
 const MAX_STOPS = 4;
-const MAX_DPR = 1.5;
+const MAX_OUTPUT_DPR = 1.5;
+const MAX_MATERIAL_DPR = 1.25;
+const MAX_MATERIAL_SIZE = 416;
 // Software WebGL runners can cap the backing buffer without changing layout.
 const bufferDpr = Number(import.meta.env.VITE_MAX_BUFFER_DPR);
 const RGB_MAX = 255;
@@ -622,6 +624,14 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     };
 
     let renderWidth = 0, renderHeight = 0;
+    let materialWidth = 0, materialHeight = 0;
+    let materialScale = 1;
+
+    function resizeMaterial() {
+      renderWidth = Math.max(1, Math.round(materialWidth * materialScale));
+      renderHeight = Math.max(1, Math.round(materialHeight * materialScale));
+      gl.uniform2f(u.res, renderWidth, renderHeight);
+    }
     let hasSize = false;
     let lastDive = 0, lastPortrait = 0;
     let reflectionTime = 0;
@@ -664,6 +674,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     let phase = 0;
     let pending = 0;
     let last = 0;
+    let previousVsync = 0;
+    let slowFrames = 0;
     let raf = 0;
     let running = false;
     let onScreen = true;
@@ -672,6 +684,17 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     const tick = (now: number) => {
       if (config.current.paused) { stop(); return; }
       raf = requestAnimationFrame(tick);
+      // Some GPUs cannot sustain the volume shader at the default resolution.
+      // Measure vsync separately from the capped render cadence and dialogue clock.
+      const frameTime = previousVsync ? now - previousVsync : 0;
+      if (frameTime > 26) slowFrames += frameTime > 80 ? 4 : 2;
+      else slowFrames = Math.max(0, slowFrames - 1);
+      previousVsync = now;
+      if (slowFrames >= 8 && materialScale > .4 && hasSize) {
+        materialScale = Math.max(.4, materialScale * .68);
+        slowFrames = 0;
+        resizeMaterial();
+      }
       const time = clockRef.current?.() ?? now;
       // Match changing colours and camera motion to the gesture. Keep the
       // quieter cadence for drift and compositor-only shifts of the canvas.
@@ -703,7 +726,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         return;
       }
       running = true;
-      last = 0;
+      last = previousVsync = slowFrames = 0;
       pending = 0;
       raf = requestAnimationFrame(tick);
     };
@@ -747,18 +770,18 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       // a rotated canvas or a scene in flight has a different bounding rect.
       const box = entry.devicePixelContentBoxSize?.[0];
       const native = window.devicePixelRatio || 1;
-      const dpr = bufferDpr > 0 ? Math.min(native, bufferDpr) : native;
+      const dpr = Math.min(native, bufferDpr > 0 ? bufferDpr : MAX_OUTPUT_DPR, MAX_OUTPUT_DPR);
       const w = Math.max(1, Math.round((box?.inlineSize ?? width * native) * (dpr / native)));
       const h = Math.max(1, Math.round((box?.blockSize ?? height * native) * (dpr / native)));
-      const scale = Math.min(1, MAX_DPR / dpr);
+      const scale = Math.min(1, MAX_MATERIAL_DPR / dpr, MAX_MATERIAL_SIZE / Math.max(w, h));
       const sourceW = Math.max(1, Math.round(w * scale));
       const sourceH = Math.max(1, Math.round(h * scale));
-      if (wasVisible && canvas.width === w && canvas.height === h && renderWidth === sourceW && renderHeight === sourceH) return;
-      renderWidth = sourceW;
-      renderHeight = sourceH;
+      if (wasVisible && canvas.width === w && canvas.height === h && materialWidth === sourceW && materialHeight === sourceH) return;
+      materialWidth = sourceW;
+      materialHeight = sourceH;
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
-      gl.uniform2f(u.res, sourceW, sourceH);
+      resizeMaterial();
       draw();
     });
     try {

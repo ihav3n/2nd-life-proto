@@ -4,9 +4,11 @@ import { makeFields, size } from './shapes.js';
 import { softRenderer } from './soft.js';
 
 const bufferDpr = Number(import.meta.env.VITE_MAX_BUFFER_DPR);
-const maxDpr = bufferDpr > 0 ? Math.min(2, bufferDpr) : 2;
-// Limit the offscreen passes too when CI runs WebGL on the CPU.
-const maxResolution = Math.max(1, Math.round(size * maxDpr));
+const maxDpr = bufferDpr > 0 ? Math.min(1.25, bufferDpr) : 1.25;
+// The cloud is sampled with linear filtering and contains only soft details.
+const cloudResolution = Math.min(256, Math.max(1, Math.round(size * maxDpr)));
+const fallbackResolution = Math.min(160, cloudResolution);
+const maxCanvasSize = 448;
 
 // The controller owns the canvas inside an empty React host. A canvas with a
 // WebGL context cannot switch to 2D in place, so read renderer.canvas after loss.
@@ -18,7 +20,7 @@ export function createIntroRenderer(canvas) {
 
   function resize() {
     const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
-    const side = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const side = Math.min(maxCanvasSize, Math.max(1, Math.round(canvas.clientWidth * dpr)));
     if (canvas.width !== side) canvas.width = side;
     if (canvas.height !== side) canvas.height = side;
   }
@@ -35,7 +37,7 @@ export function createIntroRenderer(canvas) {
     canvas.replaceWith(replacement);
     canvas = replacement;
     canvas.dataset.renderer = '2d';
-    render = softRenderer(canvas, fields, maxResolution);
+    render = softRenderer(canvas, fields, fallbackResolution);
     // Reduced motion may leave the controller idle indefinitely.
     if (lastFrame) render(...lastFrame);
   }
@@ -48,7 +50,7 @@ export function createIntroRenderer(canvas) {
       depth: false,
       stencil: false,
     });
-    if (gl) gpu = webglRenderer(gl, fields, maxResolution);
+    if (gl) gpu = webglRenderer(gl, fields, cloudResolution);
   } catch (error) {
     console.warn('Color Drop', error.message);
   }
