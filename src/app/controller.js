@@ -386,6 +386,11 @@ export function mountApp(model) {
     hintCloseTimer = setTimeout(() => elements.hint.close(), duration);
   }
 
+  const hintContent = elements.hint.querySelector('.hint-content');
+  function syncHintScroll() {
+    hintContent.toggleAttribute('data-scrolled', hintContent.scrollTop > 1);
+  }
+  hintContent.addEventListener('scroll', syncHintScroll);
   elements.hintButton.addEventListener('click', () => {
     if (elements.hint.open) return;
     pauseScene();
@@ -427,18 +432,18 @@ export function mountApp(model) {
       return row;
     }));
     renderAssistanceHistory(entries);
-    const content = elements.hint.querySelector('.hint-content');
     elements.call.dataset.assistance = 'true';
     publishState();
     elements.hint.showModal();
-    content.scrollTop = 0;
+    hintContent.scrollTop = 0;
     const latest = $('history-list').lastElementChild;
     if (latest) {
       // Start on the most recent line. The transcript stays in reading order
       // so earlier replies remain available by scrolling up.
-      const offset = latest.getBoundingClientRect().top - content.getBoundingClientRect().top;
-      content.scrollTop = Math.max(0, offset - 16);
+      const offset = latest.getBoundingClientRect().top - hintContent.getBoundingClientRect().top;
+      hintContent.scrollTop = Math.max(0, offset - 28);
     }
+    syncHintScroll();
     hintOpenFrame = requestAnimationFrame(() => elements.hint.classList.add('is-active'));
   });
   $('close-hint-button').addEventListener('click', closeHint);

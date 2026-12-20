@@ -182,8 +182,10 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(dialog.locator('#direction-heading')).toHaveText('Варианты ответа');
   const history = dialog.getByRole('region', { name: 'История и подсказки' });
   expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect(history).toHaveAttribute('data-scrolled', '');
   await history.press('Home');
   await expect.poll(() => history.evaluate(node => node.scrollTop)).toBe(0);
+  await expect(history).not.toHaveAttribute('data-scrolled');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(call).toHaveAttribute('data-paused', 'false');

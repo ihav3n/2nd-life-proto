@@ -85,8 +85,9 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #3a3a3a transparent;
-  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 9px), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--hint-history-fade, 12px), #000 calc(100% - 9px), transparent);
 }
+.hint-content[data-scrolled] { --hint-history-fade: 28px; }
 .hint-content:focus-visible { outline: 1px solid var(--secondary); outline-offset: -1px; }
 .conversation-review > h2 {
   margin-bottom: 14px;
