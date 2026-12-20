@@ -181,13 +181,15 @@ void main() {
   float fade=clamp((radius-.83)/(.98-.83),0.0,1.0);
   float support=1.0-fade*fade*fade*(fade*(fade*6.0-15.0)+10.0);
   if (uContour > 0.) {
-    // Reuse the image pyramid for a broad light behind the silhouette.
+    // Enlarge only the defocused image behind the drop. The material and
+    // its coverage still use the original coordinates.
     float limit = floor(log2(nearest));
     float haloLod = clamp(log2(nearest * .095), 0., limit);
     int level = int(haloLod);
-    vec3 halo = mix(smoothMip(uv, level), smoothMip(uv, min(level + 1, int(limit))), fract(haloLod));
-    halo *= min(1., strength * .78);
-    bloom = mix(bloom, halo, uContour * (1. - smoothstep(.0, .12, green.a)));
+    vec2 haloUv = .5 + (uv - .5) * .89;
+    vec3 halo = mix(smoothMip(haloUv, level), smoothMip(haloUv, min(level + 1, int(limit))), fract(haloLod));
+    halo *= min(1., strength * .88);
+    bloom = mix(bloom, halo, uContour * (1. - green.a));
   }
   bloom *= support;
   vec3 color = 1.0 - (1.0 - base) * (1.0 - bloom);
