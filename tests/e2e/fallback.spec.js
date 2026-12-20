@@ -32,6 +32,12 @@ async function expectTerrainPreview(chart) {
   await expect(chart).toHaveText('');
   await expect(chart.locator('button, [role="button"], svg, emsi-thermal')).toHaveCount(0);
   await expectWarmAndCoolColors(preview);
+  // The invitation passes over a light scene. Opaque black corners reveal the canvas.
+  expect(await preview.evaluate(canvas => {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width - 1, h = canvas.height - 1;
+    return [[0,0], [w,0], [0,h], [w,h]].map(([x,y]) => ctx.getImageData(x,y,1,1).data[3]);
+  })).toEqual([0, 0, 0, 0]);
 }
 
 async function expectWarmAndCoolColors(preview) {

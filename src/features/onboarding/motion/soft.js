@@ -88,7 +88,7 @@ export function softRenderer(canvas, fields, maxResolution) {
             lower = ease(-blend, blend, b - a);
           }
           d = max(a, b) + 0.046 * join * max(0, 1 - abs(b - a) / 0.145) ** 2;
-          if (pos > 4) d = mix(d, sample(fields[4], cx, py), ease(4, 5, pos));
+          if (pos > 4) d = mix(d, sample(fields[0], cx, py), ease(4, 5, pos));
           const sw = 0.026 + 0.108 * join;
           side = ease(-sw, sw, b - a);
           const X = mix(lx, rx, side),

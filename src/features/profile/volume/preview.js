@@ -39,7 +39,7 @@ export function mountPreview(canvas) {
       terrain = undefined;
       return;
     }
-    terrain ??= createTerrain(previewAxes);
+    terrain ??= createTerrain(previewAxes, { transparent: true });
     const ratio = Math.min(devicePixelRatio, 2);
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);

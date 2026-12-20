@@ -184,7 +184,7 @@ void main(){
  else{
    float bridge=max(0.,1.-abs(turn.y-turn.x)/.145);
    field=max(turn.x,turn.y)+.046*bridge*bridge*fx.z;
-   if(pos>4.)field=mix(field,dist(p,4.),sunrise);
+   if(pos>4.)field=mix(field,dist(p,0.),sunrise);
  }
  field+=.031*morph*(1.-reply);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
