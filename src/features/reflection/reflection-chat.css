@@ -130,6 +130,11 @@
   scrollbar-width: none;
   overflow-anchor: none;
 }
+/* With no archive, a swipe on the empty chat must not pan the page. */
+.reflection-screen[data-talk-keyboard] .reflection-stream:has(.reflection-archive[hidden]) {
+  overflow: clip;
+  touch-action: pinch-zoom;
+}
 /* Keep scrolling text clear of the tabs without painting over the shared background. */
 .reflection-screen:not([data-composing], [data-talk-keyboard]) .reflection-stream {
   mask-image: linear-gradient(transparent, black 24px, black calc(100% - var(--talk-bottom)),

@@ -95,6 +95,48 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(input).toBeFocused();
 });
 
+test('reopening the keyboard keeps the draft and send action inside the final visible area', async ({ page }) => {
+  await page.locator('[data-space="reflection"]').tap();
+  await page.locator('#reflection-start').tap();
+  const screen = page.locator('#reflection-screen');
+  const input = screen.locator('textarea');
+  const send = screen.locator('.talk-send');
+  const bottom = () => send.evaluate(node => node.getBoundingClientRect().bottom);
+  await input.fill('Хочу поговорить');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bottom).toBeCloseTo(400, 0);
+  await input.blur();
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(screen).not.toHaveAttribute('data-talk-keyboard');
+  await input.tap();
+  // Safari can finish panning after its last resize, with no viewport scroll event.
+  await page.evaluate(async () => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 178 });
+    visualViewport.dispatchEvent(new Event('resize'));
+    await new Promise(requestAnimationFrame);
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 0 });
+  });
+  await expect.poll(bottom, { timeout: 2000 }).toBeCloseTo(400, 0);
+  await expectBalancedTurn(screen);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'scale', { configurable: true, value: 1.00001 });
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 390 });
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bottom).toBeCloseTo(380, 0);
+  await expect(input).toHaveValue('Хочу поговорить');
+  await send.tap();
+  await expect(screen.locator('#reflection-archive-open')).toBeVisible();
+  await expect(screen.locator('.talk-live')).toContainText('Кому вам было трудно отказать');
+});
+
 test('reflection dives through the drop and returns to the dark greeting', async ({ page }) => {
   const tab = page.locator('[data-space="reflection"]');
   await tab.tap();

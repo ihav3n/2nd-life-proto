@@ -201,6 +201,17 @@
   .talk-keyboard-toolbar { padding-block: 8px; }
 }
 
+/* Keep the document stationary while Safari pans to the focused reply.
+   The transcript and the textarea retain their own vertical scrolling. */
+:root:has(.talk-native textarea:focus, .talk-screen[data-talk-keyboard]) {
+  overflow: hidden;
+  overscroll-behavior-y: none;
+}
+.space-shell:has(.talk-native textarea:focus, .talk-screen[data-talk-keyboard]) {
+  position: fixed;
+  inset: 0;
+}
+
 /* Bound both turns independently so long messages scroll on short screens. */
 .talk-screen:has(.talk-native) {
   --answer-band: clamp(48px, 100cqh - 270px, min(24cqh, 126px));

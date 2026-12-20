@@ -11,6 +11,8 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame;
   let settle;
+  let afterPan;
+  let afterFocus;
   let inset = 0;
   let release;
 
@@ -36,8 +38,12 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
   function stopTracking() {
     stopLayout();
-    viewport?.removeEventListener('resize', scheduleViewport);
-    viewport?.removeEventListener('scroll', scheduleViewport);
+    for (const target of [viewport, window]) {
+      target?.removeEventListener('resize', followViewport);
+      target?.removeEventListener('scroll', followViewport);
+    }
+    clearTimeout(afterPan);
+    clearTimeout(afterFocus);
     clearTimeout(settle);
     cancelAnimationFrame(frame);
     frame = undefined;
@@ -50,7 +56,8 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   function updateViewport() {
     frame = undefined;
     const bounds = screen.getBoundingClientRect();
-    const covered = viewport.scale === 1 ? Math.max(0, bounds.height - viewport.height) : 0;
+    // A fractional page scale can round slightly above one at native zoom.
+    const covered = viewport.scale <= 1.01 ? Math.max(0, bounds.height - viewport.height) : 0;
     // Safari can report the final height before it resets the scroll offset.
     const top = Math.min(covered, Math.max(0, viewport.offsetTop - bounds.top));
     const keyboard = covered > 60;
@@ -81,12 +88,24 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     frame ??= requestAnimationFrame(updateViewport);
   }
 
+  // WebKit can finish panning the page after the last viewport event.
+  // Read once more when the pan settles, including a refocus with no resize.
+  function followViewport() {
+    scheduleViewport();
+    clearTimeout(afterPan);
+    afterPan = setTimeout(scheduleViewport, 160);
+  }
+
   input.addEventListener('focus', () => {
     if (!viewport) return;
     clearTimeout(settle);
-    viewport.addEventListener('resize', scheduleViewport);
-    viewport.addEventListener('scroll', scheduleViewport);
-    scheduleViewport();
+    clearTimeout(afterFocus);
+    for (const target of [viewport, window]) {
+      target.addEventListener('resize', followViewport);
+      target.addEventListener('scroll', followViewport, { passive: true });
+    }
+    followViewport();
+    afterFocus = setTimeout(scheduleViewport, 500);
   });
   input.addEventListener('blur', () => {
     if (!viewport) return;
@@ -115,6 +134,7 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   }
 
   input.addEventListener('input', () => {
+    if (viewport && document.activeElement === input) scheduleViewport();
     const value = input.value;
     // Count a hard break as a short line. Measuring wrapped lines at the
     // changing font size would repeatedly grow and shrink at a wrap boundary.
