@@ -51,7 +51,7 @@ export interface OrbProps {
   portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
   camera?: { depth: number };
   appearance?: { current?: {
-    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow'>>;
+    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus'>>;
     lighting: typeof defaultLighting;
     rotation: typeof defaultRotation;
   } };
@@ -89,6 +89,8 @@ export interface OrbProps {
   size?: number | string;
   /** Edge feather. `0` still resolves to about 1.5 device pixels. */
   softness?: number;
+  /** Strength of the readable outer contour and the interior glint. */
+  surfaceFocus?: number;
   /** Specular highlight strength. */
   specular?: number;
   /** Strength of the second, nested warp — marbling rather than blobs. */
@@ -123,6 +125,7 @@ const DEFAULTS = {
   shading: 0.05,
   shift: 0.23,
   softness: 0.005,
+  surfaceFocus: 0,
   specular: 0.2,
   turbulence: 0.4,
   wobble: 0,
@@ -178,6 +181,7 @@ uniform float uIrid;
 uniform float uAberr;
 uniform float uGrain;
 uniform float uSoft;
+uniform float uSurfaceFocus;
 uniform float uWobble;
 uniform float uGlow;
 uniform vec3  uLight;
@@ -386,6 +390,19 @@ void main() {
   vec3 outCol=linearToSrgb(plasmaToneMap(volume.rgb));
   float alpha=max(volume.a,max(outCol.r,max(outCol.g,outCol.b)));
   outCol/=max(alpha,.0001);
+  if (uSurfaceFocus > 0.) {
+    // Tighten the illuminated body while leaving the faint outer volume.
+    float body = smoothstep(.34, .58, alpha);
+    alpha = mix(alpha, body, uSurfaceFocus * .76);
+
+    // One curved glint follows the same deformation as the drop.
+    vec2 arc = (uv - vec2(-.18, .08)) * vec2(.86, 1.18);
+    float ridge = length(arc) - .56;
+    float arcLight = exp(-ridge * ridge / .0035)
+      * smoothstep(.16, .50, arc.y - .28 * arc.x)
+      * smoothstep(-.30, .32, -arc.x) * body;
+    outCol = mix(outCol, vec3(.96, .98, 1.), arcLight * uSurfaceFocus * .32);
+  }
 
   // Grain plus an always-on deband dither, stepped to 24 frames per loop so it
   // animates without breaking the seam.
@@ -565,6 +582,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       shading: at("uShading"),
       shift: at("uShift"),
       soft: at("uSoft"),
+      surfaceFocus: at("uSurfaceFocus"),
       wobble: at("uWobble"),
       spec: at("uSpec"),
       turb: at("uTurb"),
@@ -618,6 +636,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.aberr, c.aberration);
       gl.uniform1f(u.grain, c.grain);
       gl.uniform1f(u.soft, c.softness);
+      gl.uniform1f(u.surfaceFocus, c.surfaceFocus);
       gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);

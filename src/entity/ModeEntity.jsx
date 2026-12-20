@@ -87,7 +87,7 @@ export function createModeArtwork(layer, model) {
       const palette = tuning?.palettes[key] ?? mode.colors;
       const defaults = key === 'practice' ? practiceMenuAppearance : undefined;
       const edited = tuning?.appearances[key];
-      const settings = { ...preset.settings, ...defaults?.settings, ...edited?.settings };
+      const settings = { surfaceFocus: 0, ...preset.settings, ...defaults?.settings, ...edited?.settings };
       const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);
         return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
@@ -117,6 +117,7 @@ export function createModeArtwork(layer, model) {
     appearance.current = value.appearance;
     material.style.setProperty('--orb-fallback-saturation', String(value.fallback[0]));
     material.style.setProperty('--orb-fallback-brightness', String(value.fallback[1]));
+    material.style.setProperty('--orb-fallback-focus', String(value.appearance.settings.surfaceFocus));
     paletteLab.set(value.palette);
     paintShape(value.silhouette);
     const radii = value.silhouette.slice(3);

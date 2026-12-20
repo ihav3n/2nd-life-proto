@@ -75,9 +75,11 @@
   position: absolute;
   inset: 18%;
   border-radius: var(--orb-outline);
-  background: linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
-    var(--orb-color-3) 50%, var(--orb-color-1) 76%);
-  filter: blur(clamp(7px, 2.2vw, 14px)) saturate(var(--orb-fallback-saturation, 1))
+  background: radial-gradient(ellipse at 34% 26%, rgb(245 249 255 / calc(.52 * var(--orb-fallback-focus, 0))), transparent 37%),
+    linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
+      var(--orb-color-3) 50%, var(--orb-color-1) 76%);
+  filter: blur(calc(clamp(7px, 2.2vw, 14px) * (1 - .66 * var(--orb-fallback-focus, 0))))
+    saturate(var(--orb-fallback-saturation, 1))
     brightness(var(--orb-fallback-brightness, 1));
   opacity: calc((1 - var(--portrait-morph, 0)) * (1 - var(--reflection-depth, 0)));
 }
