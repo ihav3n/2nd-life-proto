@@ -189,6 +189,16 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(call).toHaveAttribute('data-paused', 'false');
   await expect(call.locator('#mother-line')).toHaveText(line);
   expect((await call.boundingBox()).width).toBeCloseTo(width);
+
+  await call.locator('#hint-button').click();
+  const reply = dialog.locator('.hint-reply').first();
+  const suggested = (await reply.textContent()).trim();
+  await reply.click();
+  await expect(dialog).toBeHidden();
+  await expect(call.locator('#practice-draft')).toHaveText(suggested);
+  await expect(call.locator('.talk-send')).toHaveText('Отправить');
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  await expect(call.locator('#mother-line')).toHaveText(line);
 });
 
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {

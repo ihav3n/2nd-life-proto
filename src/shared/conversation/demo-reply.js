@@ -133,7 +133,7 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
     input.style.removeProperty('height');
   }
 
-  input.addEventListener('input', () => {
+  function fitDraft() {
     if (viewport && document.activeElement === input) scheduleViewport();
     const value = input.value;
     // Count a hard break as a short line. Measuring wrapped lines at the
@@ -145,7 +145,9 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
       input.style.height = 'auto';
       input.style.height = input.scrollHeight + 'px';
     }
-  });
+  }
+
+  input.addEventListener('input', fitDraft);
   send.addEventListener('pointerdown', event => event.preventDefault());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -165,6 +167,11 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
 
   return {
     focusInput,
+    setDraft(text) {
+      input.value = text;
+      input.setSelectionRange(text.length, text.length);
+      fitDraft();
+    },
     close() {
       input.blur();
       stopTracking();
@@ -262,5 +269,21 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
   });
 
-  return { open, close, focusInput() {} };
+  return {
+    open,
+    close,
+    focusInput() {},
+    setDraft(text) {
+      open();
+      cancelTyping?.();
+      cancelTyping = undefined;
+      answer = text;
+      line.removeAttribute('aria-busy');
+      line.textContent = text;
+      keyboard.setAttribute('aria-disabled', 'true');
+      send.textContent = 'Отправить';
+      onLayout('type');
+      send.focus({ preventScroll: true });
+    },
+  };
 }

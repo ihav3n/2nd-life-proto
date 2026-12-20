@@ -8,14 +8,13 @@ export function HintDialog() {
       aria-labelledby="hint-heading"
       aria-describedby="hint-pause-status"
     >
-      <div className="dialog-layout">
-        <header className="dialog-header">
-          <NavButton icon="back" id="close-hint-button" aria-label="Закрыть подсказку" />
+      <div className="dialog-layout sheet-panel">
+        <header className="sheet-header">
           <div className="helper-identity">
             <h1 id="hint-heading">Помощник</h1>
             <p id="hint-pause-status">Разговор на паузе</p>
           </div>
-          <span className="header-spacer" aria-hidden="true"></span>
+          <NavButton icon="close" id="close-hint-button" aria-label="Закрыть подсказку" />
         </header>
         <div className="hint-content" tabIndex="0" role="region" aria-label="История и подсказки">
           <section className="conversation-review" aria-labelledby="history-heading">
@@ -29,11 +28,12 @@ export function HintDialog() {
             <h2 id="direction-heading"></h2>
             <p className="hint-intro" id="hint-intro"></p>
             <ul id="hint-directions"></ul>
+            <ul id="hint-replies" className="hint-replies" hidden />
             <p className="hint-note" id="hint-note"></p>
           </section>
         </div>
         <footer className="dialog-footer">
-          <button className="text-button" id="continue-button" type="button">
+          <button className="primary-button" id="continue-button" type="button">
             Вернуться к разговору
           </button>
         </footer>

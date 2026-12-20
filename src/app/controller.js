@@ -49,6 +49,7 @@ export function mountApp(model) {
   let frozenSceneAnimations = [];
   let hintCloseTimer = null;
   let hintClosing = false;
+  let hintDraft;
   let hintOpenFrame = null;
   let dialogue = scenario;
   let composing = false;
@@ -161,7 +162,7 @@ export function mountApp(model) {
       schedule(() => {
         phase = complete ? 'complete' : 'user';
         render();
-        if (!complete && elements.suggestions.hidden) practiceReply.open?.();
+        if (!complete && !insertHintDraft() && elements.suggestions.hidden) practiceReply.open?.();
       }, readingPause);
     };
 
@@ -258,6 +259,19 @@ export function mountApp(model) {
       layoutConversation();
     },
   });
+
+  function insertHintDraft() {
+    if (!hintDraft || phase !== 'user') return false;
+    const text = hintDraft;
+    hintDraft = undefined;
+    if (dialogue.session?.hints && !composing) {
+      composing = true;
+      render();
+    }
+    practiceReply.setDraft(text);
+    practiceReply.focusInput();
+    return true;
+  }
 
   $('custom-reply').addEventListener('click', () => {
     composing = true;
@@ -377,19 +391,39 @@ export function mountApp(model) {
     hintClosing = false;
     const entries = assistanceHistory();
     const { alternate, reply } = dialogue.turns[index];
+    const replies = dialogue !== scenario && (phase === 'speaking' || phase === 'user')
+      ? [alternate, reply].filter(Boolean) : [];
     const hint = dialogue === scenario ? getHint(entries, index) : {
-      title: reply ? 'Варианты ответа' : 'Что можно обсудить дальше',
+      title: replies.length ? 'Варианты ответа' : 'Что можно обсудить дальше',
       intro: '',
-      directions: reply ? [alternate, reply] : [catalogPrompt],
+      directions: replies.length ? [] : [catalogPrompt],
       note: '',
     };
     $('direction-heading').textContent = interfaceCopy(hint.title);
     $('hint-intro').textContent = interfaceCopy(hint.intro);
     $('hint-note').textContent = interfaceCopy(hint.note);
-    $('hint-directions').replaceChildren(...hint.directions.map((text) => {
+    const directions = $('hint-directions');
+    directions.hidden = !hint.directions.length;
+    directions.replaceChildren(...hint.directions.map((text) => {
       const item = document.createElement('li');
       item.textContent = interfaceCopy(text);
       return item;
+    }));
+    const options = $('hint-replies');
+    options.hidden = !replies.length;
+    options.replaceChildren(...replies.map(text => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hint-reply';
+      button.textContent = text;
+      button.addEventListener('click', () => {
+        if (hintClosing) return;
+        hintDraft = text;
+        closeHint();
+      });
+      row.append(button);
+      return row;
     }));
     renderAssistanceHistory(entries);
     const content = elements.hint.querySelector('.hint-content');
@@ -418,7 +452,10 @@ export function mountApp(model) {
     elements.hint.classList.remove('is-active');
     elements.call.dataset.assistance = 'false';
     if (phase === 'idle') frozenSceneAnimations = [];
-    else resumeScene();
+    else {
+      resumeScene();
+      insertHintDraft();
+    }
     publishState();
     layoutConversation();
   });
@@ -438,6 +475,7 @@ export function mountApp(model) {
     clearClock();
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
+    hintDraft = undefined;
     paused = true;
     phase = 'idle';
     practiceReply.close();
@@ -462,6 +500,7 @@ export function mountApp(model) {
     clearClock();
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
+    hintDraft = undefined;
     frozenSceneAnimations = [];
     elements.call.dataset.assistance = 'false';
     if (elements.pause.open) elements.pause.close();
