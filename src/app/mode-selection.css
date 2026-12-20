@@ -1,6 +1,8 @@
 .space-shell {
   --mode-art-center: 40%;
   --mode-art-width: min(96%, 378px, 45dvh);
+  --tab-radius: min(49vw, 215.6px);
+  --tab-perspective: 560px;
   --space-tab-bottom: max(12px, env(safe-area-inset-bottom));
   position: relative;
   width: min(100%, 440px);
@@ -96,6 +98,7 @@
   inset-inline: var(--scene-gutter);
   display: grid;
   gap: var(--practice-heading-gap);
+  transform: translate3d(0, var(--practice-heading-shift, 0px), 0) var(--tab-copy-pose, );
   text-align: center;
   pointer-events: none;
 }
@@ -124,7 +127,7 @@
   left: 50%;
   min-height: 44px;
   padding-inline: 12px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) var(--tab-copy-pose, );
   color: #b6b6bd;
   font-size: 12px;
   white-space: nowrap;
@@ -145,14 +148,13 @@
 .space-shell[data-pointer-navigation] :is(.mode-open, .case-carousel):focus-visible { outline: none; }
 
 .space-tabs {
-  --tab-radius: min(49vw, 215.6px);
   position: absolute;
   z-index: 5;
   right: 0;
   bottom: var(--space-tab-bottom);
   left: 0;
   height: 44px;
-  perspective: 560px;
+  perspective: var(--tab-perspective);
   perspective-origin: center;
   touch-action: pan-y;
   user-select: none;

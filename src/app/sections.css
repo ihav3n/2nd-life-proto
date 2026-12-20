@@ -190,3 +190,9 @@
 }
 
 .portrait-axis-label { font: 400 15px var(--speaker-font); }
+
+/* The map turns independently. Text and controls share the tabs' perspective. */
+.profile-screen :is(.onboarding-card-copy, #profile-start-quiz, .profile-settings,
+  .profile-login, .volume-hint, .volume-detail, .back) {
+  transform: var(--tab-copy-pose, none);
+}

@@ -161,6 +161,7 @@ test('the practice drop flies away during profile swipes and returns on a tab ch
     await expect(page.locator('#profile-screen')).toBeHidden();
     await expect(art).toHaveCSS('opacity', '1');
     await expect(art).toHaveCSS('clip-path', 'none');
+    await expect(shell.locator('#practice-heading')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
     await expect(art.locator('canvas')).toBeVisible();
     expect(await art.locator('canvas').evaluate((node, original) => node === original, canvas)).toBe(true);
     await expectAlignedDrop(art, page.locator('.mode-art'));
@@ -172,6 +173,15 @@ test('the practice drop flies away during profile swipes and returns on a tab ch
   await page.mouse.move(178, 340, { steps: 5 });
   await expect(preview).toBeVisible();
   await expectFlyingDrop(page);
+  const slopes = await shell.evaluate(node =>
+    ['#profile-start-quiz', '#profile-empty .onboarding-card-copy', '.profile-login', '#practice-heading',
+      '[data-space="profile"] span', '[data-space="practice"] span']
+      .map(selector => new DOMMatrix(getComputedStyle(node.querySelector(selector)).transform).m13));
+  expect(Math.abs(slopes[0])).toBeGreaterThan(.1);
+  expect(slopes[0]).toBeCloseTo(slopes[4], 4);
+  expect(slopes[1]).toBeCloseTo(slopes[4], 4);
+  expect(slopes[2]).toBeCloseTo(slopes[4], 4);
+  expect(slopes[3]).toBeCloseTo(slopes[5], 4);
   await page.mouse.move(45, 340, { steps: 5 });
   await page.mouse.up();
   await expectPracticeRestored();

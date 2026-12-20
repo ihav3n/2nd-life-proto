@@ -77,7 +77,7 @@ export function mountModeSelection(onScroll) {
   function paintPractice(top = scroll.scrollTop) {
     paintedTop = top;
     progress = clamp(top / layout.distance, 0, 1);
-    heading.style.transform = `translate3d(0, ${layout.travel * progress}px, 0)`;
+    heading.style.setProperty('--practice-heading-shift', `${layout.travel * progress}px`);
     title.style.transform = `scale(${1 + layout.shrink * progress})`;
     options.style.transform = `translateY(${layout.optionsShift * progress}px)`;
     hint.style.opacity = String(Math.max(0, 1 - progress * 2.4));

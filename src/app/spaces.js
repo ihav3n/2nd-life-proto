@@ -15,6 +15,14 @@ import { cameraProgressCurve, motionTime, profileDepth, profileEasing } from '..
 
 const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
+const tabYaw = offset => offset * .72;
+const tabDepth = angle => Math.cos(angle) - 1;
+
+function tiltTabCopy(panel, offset) {
+  const angle = tabYaw(offset);
+  panel.style.setProperty('--tab-copy-pose',
+    `perspective(var(--tab-perspective)) translateZ(calc(${tabDepth(angle)} * var(--tab-radius))) rotateY(${angle}rad)`);
+}
 
 export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
   const shell = byId('space-shell');
@@ -78,10 +86,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     tabButtons.forEach((button, index) => {
       const offset = index - position;
       const distance = Math.abs(offset);
-      const angle = offset * .72;
+      const angle = tabYaw(offset);
       // The label follows the cylinder's tangent. The hit area stays facing the viewer.
       button.style.setProperty('--tab-x', String(Math.sin(angle)));
-      button.style.setProperty('--tab-depth', String(Math.cos(angle) - 1));
+      button.style.setProperty('--tab-depth', String(tabDepth(angle)));
       button.style.setProperty('--tab-yaw', `${angle}rad`);
       button.style.setProperty('--tab-opacity', String(Math.max(0, 1 - distance * .29 - Math.max(0, distance - 1) * 1.42)));
       button.style.visibility = distance < 1.5 ? 'visible' : 'hidden';
@@ -406,6 +414,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     for (const panel of [travel.source, travel.destination]) {
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
+      panel.style.removeProperty('--tab-copy-pose');
     }
     travel.map?.style.removeProperty('transform');
     tabs.style.removeProperty('--fade-opacity');
@@ -470,6 +479,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practiceScreen.style.translate = `${78 * profileWeight}% 0`;
       profile.style.opacity = String(1 - practiceWeight ** 2);
       practiceScreen.style.opacity = String(1 - profileWeight ** 2);
+      tiltTabCopy(profile, -practiceWeight);
+      tiltTabCopy(practiceScreen, profileWeight);
       map.style.transform = `translateX(${-22 * practiceWeight + 100 * arc}%) perspective(900px)
         translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${mapTilt}deg)`;
 
