@@ -1,6 +1,6 @@
 import {
   ArrowBigUp, Backspace, Checkmark, ChevronDown, ChevronLeft, ChevronRight,
-  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, Signal3, Sliders, User,
+  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, Signal3, User,
 } from 'iconoteka-react';
 
 const icons = {
@@ -14,7 +14,6 @@ const icons = {
   cards: Layers,
   close: Cross,
   hint: LightBulb,
-  settings: Sliders,
   email: Mail,
   plus: Plus,
   difficulty: Signal3,

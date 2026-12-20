@@ -28,7 +28,7 @@ export function Practice() {
           <button className="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
           <button className="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>
             <span data-resume="">Продолжить знакомство</span>
-            <span data-replay="">Знакомство с <span className="brand-name">{brandName}</span></span>
+            <span data-replay="">Знакомство с {brandName}</span>
           </button>
         </div>
         <span className="sr-only" id="mode-announcement" aria-live="polite"></span>

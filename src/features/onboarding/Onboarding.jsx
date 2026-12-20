@@ -1,12 +1,6 @@
 import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 
-function descriptionCopy(text) {
-  const [before, after] = interfaceCopy(text).split(brandName);
-  if (after === undefined) return before;
-  return <>{before}<span className="brand-name">{brandName}</span>{after}</>;
-}
-
 export function Onboarding() {
   return (
     <section
@@ -49,7 +43,7 @@ export function Onboarding() {
                 aria-hidden="true"
               >
                 <h1>{interfaceCopy(title)}</h1>
-                <p>{descriptionCopy(description)}</p>
+                <p>{interfaceCopy(description)}</p>
               </article>
             ))}
           </div>

@@ -128,7 +128,6 @@
   letter-spacing: .075em;
   text-transform: uppercase;
 }
-.talk-author--brand { text-transform: none; }
 .talk-line {
   max-width: 35ch;
   margin-inline: auto;

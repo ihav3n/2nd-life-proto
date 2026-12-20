@@ -25,11 +25,15 @@
 }
 .profile-screen:focus, .space-conversation-header h1:focus { outline: none; }
 .profile-login { width: 72px; margin-left: auto; }
+.profile-heading .nav-button { border-width: .5px; }
+@media (resolution < 2dppx) {
+  .profile-heading .nav-button { border-color: rgb(255 255 255 / 25%); }
+}
 .profile-settings { padding-inline: 17px; }
 /* In a detail view, reserve the leading 48px for the map's back button. */
 .profile-screen:has(#profile-chart.detail) .profile-settings:not(:only-child) { translate: 56px 0; }
 @media (max-width: 332px) {
-  .profile-settings { padding-inline: 11px; gap: 6px; }
+  .profile-settings { padding-inline: 11px; }
   .profile-login { width: 58px; }
 }
 .profile-chart {

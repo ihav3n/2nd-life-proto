@@ -11,9 +11,7 @@ const examples = [
 const practiceExample = ['Хочу понять, почему мне было трудно сказать прямо.', 'В какой момент разговора вы это почувствовали?'];
 
 function guideMessage(text) {
-  const message = makeTalkMessage(brandName, interfaceCopy(text));
-  message.querySelector('.talk-author').classList.add('talk-author--brand');
-  return message;
+  return makeTalkMessage(brandName, interfaceCopy(text));
 }
 
 export function mountReflectionChat({ onDive, onConversationChange }) {

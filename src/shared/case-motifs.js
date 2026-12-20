@@ -38,8 +38,8 @@ export function makeCaseMotif(kind) {
       break;
     case 'overlap':
       ellipse(62, 50, 30, 29); ellipse(98, 50, 30, 29);
-      rings(6, (i) => curve(`M${72 + i * 3} ${31 + i * 2}l${13 - i} ${38 - i * 4}`));
-      node(32, 50); node(128, 50);
+      ellipse(80, 50, 7, 15);
+      node(32, 50); node(80, 50); node(128, 50);
       break;
     case 'mesh':
     case 'globe':

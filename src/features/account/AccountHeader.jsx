@@ -6,7 +6,7 @@ export function AccountHeader({ navigate }) {
   const account = useSyncExternalStore(subscribeIdentity, getIdentity);
   return (
     <header className="profile-heading">
-      <NavButton icon="settings" className="profile-settings" id="profile-edit-button"
+      <NavButton className="profile-settings" id="profile-edit-button"
         aria-haspopup="dialog" aria-controls="profile-editor">
         Настройки
       </NavButton>
