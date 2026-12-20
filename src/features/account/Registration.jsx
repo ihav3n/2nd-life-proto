@@ -1,5 +1,5 @@
 import { previewScene } from '../../preview/preview-environment.js';
-import { interfaceCopy } from '../../shared/interface-copy.js';
+import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { codeLength, getIdentity, saveIdentity, validateAnswer } from './identity.js';
@@ -110,7 +110,7 @@ export function Registration({ navigate }) {
       <div className="signup-stage">
         <div className="signup-copy">
           <h1 key={step} id="signup-title" ref={title} tabIndex="-1">
-            {prompt?.title ?? (done ? 'Приятно познакомиться, ' + draft.name + '!' : 'э́мси')}
+            {prompt?.title ?? (done ? 'Приятно познакомиться, ' + draft.name + '!' : brandName)}
           </h1>
           {step === 'welcome' && <p>{interfaceCopy('Пространство для внутреннего роста')}</p>}
           {done && <p>{interfaceCopy('Давай начнём с практики')}</p>}

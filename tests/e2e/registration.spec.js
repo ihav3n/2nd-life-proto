@@ -258,7 +258,7 @@ test('one settings sheet keeps edits above the keyboard and discards a cancelled
   await settings.click();
   await expect(pronounPicker(sheet)).toHaveAccessibleName('Местоимения Она / её');
   await expect(sheet.getByText('Пройти тест заново')).toBeVisible();
-  await sheet.getByText('Знакомство с э́мси').click();
+  await sheet.getByText('Знакомство с Э́мси').click();
   await expect(sheet).toBeHidden();
   await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '1');
 });

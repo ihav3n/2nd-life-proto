@@ -53,6 +53,7 @@
   letter-spacing: -.036em;
   text-wrap: balance;
 }
+.quiz-offer-card h1 { max-width: 15ch; }
 .quiz-offer-card p { max-width: 32ch; }
 .profile-empty .quiz-offer-card { padding-inline: 0; }
 @media (max-height: 680px) {

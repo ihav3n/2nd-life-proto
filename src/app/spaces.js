@@ -565,7 +565,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     layoutArtwork: () => stage.sync(true),
     setIntroProgress(status) {
       resumeIntro.hidden = !status;
-      resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с э́мси';
+      resumeIntro.querySelector('[data-resume]').hidden = status !== 'skipped';
+      resumeIntro.querySelector('[data-replay]').hidden = status === 'skipped';
       practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(saved) {

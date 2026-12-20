@@ -1,9 +1,8 @@
-import { interfaceCopy } from '../../shared/interface-copy.js';
+import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { mountDemoReply } from '../../shared/conversation/demo-reply.js';
 import { makeTalkMessage, mountTalkStage } from '../../shared/conversation/talk-stage.js';
 import { playTypedLine } from '../../shared/conversation/typing.js';
 
-const guideName = 'э́мси';
 const examples = [
   ['Мне трудно отказывать, даже когда у меня нет сил.', 'Кому вам было трудно отказать в последний раз?'],
   ['На работе. Коллега попросил взять ещё одну срочную задачу.', 'Что вам тогда хотелось ему ответить?'],
@@ -12,7 +11,7 @@ const examples = [
 const practiceExample = ['Хочу понять, почему мне было трудно сказать прямо.', 'В какой момент разговора вы это почувствовали?'];
 
 function guideMessage(text) {
-  const message = makeTalkMessage(guideName, interfaceCopy(text));
+  const message = makeTalkMessage(brandName, interfaceCopy(text));
   message.querySelector('.talk-author').classList.add('talk-author--brand');
   return message;
 }

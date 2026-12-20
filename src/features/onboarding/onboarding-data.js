@@ -1,9 +1,10 @@
+import { brandName } from '../../shared/interface-copy.js';
 import { getProgressItem, setProgressItem } from '../../preview/preview-environment.js';
 
 export const ONBOARDING_CARDS = [
   {
     title: 'Пространство для себя',
-    description: 'В э́мси можно отрепетировать трудный разговор и разобраться в своих чувствах.',
+    description: `В ${brandName} можно отрепетировать трудный разговор и разобраться в своих чувствах.`,
   },
   {
     title: 'В основе — психология',

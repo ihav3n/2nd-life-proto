@@ -1,3 +1,4 @@
+import { brandName } from '../shared/interface-copy.js';
 import { activeDropScene, dropScenes, introScenes } from './drop-scenes.js';
 import { clearTestProgress } from './preview-environment.js';
 import { mountStandTuning } from './desktop-tuning.js';
@@ -94,7 +95,7 @@ export function mountDesktopPreview() {
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
 
-  document.title = 'э́мси · Стенд';
+  document.title = `${brandName} · Стенд`;
   document.body.classList.add('preview-page');
   const desk = document.createElement('main');
   desk.className = 'preview-desk';
@@ -135,7 +136,7 @@ export function mountDesktopPreview() {
       <div class="preview-mat">
         <div class="preview-device">
           <div class="preview-frame">
-            <iframe class="preview-app" title="Интерактивный прототип э́мси"></iframe>
+            <iframe class="preview-app" title="Интерактивный прототип ${brandName}"></iframe>
             <div class="preview-phone-status" aria-hidden="true">
               <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
               <div class="preview-levels">

@@ -1,3 +1,4 @@
+import { brandName } from '../../shared/interface-copy.js';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 import { PreviewKeyboard } from '../account/PreviewKeyboard.jsx';
@@ -52,7 +53,7 @@ export function ProfileEditor({ navigate }) {
         </button>
         <button className="settings-row" type="button" onClick={() => closeSheet(sheet.current, () => navigate('intro'))}>
           <NavIcon name="cards" />
-          Знакомство с э́мси
+          Знакомство с {brandName}
           <NavIcon name="next" size={17} />
         </button>
       </form>
