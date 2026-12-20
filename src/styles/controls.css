@@ -6,7 +6,7 @@
 
 .space-shell :is(.icon-button, .profile-login, .profile-settings, .primary-button, .talk-send,
   .signup-providers > button, .quiz-option):not([hidden]) {
-  transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease;
+  transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .space-shell .icon-button:active { transform: none; }
 .signup-providers > button:not(:first-child):enabled:active { background-color: rgb(255 255 255 / 18%); }
@@ -15,7 +15,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .space-shell button.profile-settings:not([hidden]) {
-    transition: translate 240ms var(--dialogue-ease), scale 150ms var(--dialogue-ease), background-color 140ms ease;
+    transition: translate 240ms var(--dialogue-ease), scale 150ms var(--dialogue-ease), border-color 140ms ease;
   }
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button, .quiz-option):enabled:active {
     scale: .985;
@@ -33,7 +33,10 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .space-shell :is(.profile-login, .profile-settings, .signup-providers > button):enabled:hover:not(:active) {
+  .space-shell :is(.profile-login, .profile-settings):enabled:hover:not(:active) {
+    border-color: rgb(255 255 255 / 65%);
+  }
+  .space-shell .signup-providers > button:enabled:hover:not(:active) {
     background-color: rgb(255 255 255 / 15%);
   }
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:hover:not(:active) {
