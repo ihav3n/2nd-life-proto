@@ -130,6 +130,7 @@
   scrollbar-width: none;
   overflow-anchor: none;
 }
+.reflection-stream[data-long-history] { scroll-snap-type: none; }
 /* With no archive, a swipe on the empty chat must not pan the page. */
 .reflection-screen[data-talk-keyboard] .reflection-stream:has(.reflection-archive[hidden]) {
   overflow: clip;

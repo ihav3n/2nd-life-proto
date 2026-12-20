@@ -97,7 +97,10 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   function syncHistory() {
     const height = stream.clientHeight;
     if (!height || archive.hidden) return;
-    const distance = stream.scrollHeight - height - stream.scrollTop;
+    const scrollHeight = stream.scrollHeight;
+    const distance = scrollHeight - height - stream.scrollTop;
+    // WebKit can trap scrolling inside an archive taller than a snap page.
+    stream.toggleAttribute('data-long-history', scrollHeight > height * 2 + 1);
     const progress = Math.max(0, Math.min(1, distance / height));
     stream.style.setProperty('--history-progress', progress);
     // The switches fade at opposite ends of the same scroll transition.
@@ -109,6 +112,9 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     }
   }
   stream.addEventListener('scroll', syncHistory);
+  const historyLayout = new ResizeObserver(syncHistory);
+  historyLayout.observe(stream);
+  historyLayout.observe(archive);
 
   function scrollToTurn(behavior = 'instant') {
     stream.scrollTo({ top: stream.scrollHeight, behavior });
