@@ -110,14 +110,14 @@ test('onboarding draws both sides of the conversation without WebGL', async ({ p
   await expect.poll(() => entity.evaluate(canvas => {
     const { width, height } = canvas;
     const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
-    const voices = [[.19, .29, .45, .48], [.55, .50, .81, .73]];
+    const voices = [[.11, .26, .33, .68], [.67, .26, .89, .68]];
     return voices.every(([left, top, right, bottom], side) => {
       let lit = 0;
       for (let y = Math.round(top * height); y < bottom * height; y++) {
         for (let x = Math.round(left * width); x < right * width; x++) {
           const i = (y * width + x) * 4;
-          const red = data[i], green = data[i + 1], blue = data[i + 2];
-          if (blue > 120 && (side === 0 ? red > green : blue > red + 30)) lit++;
+          const red = data[i], blue = data[i + 2];
+          if (side === 0 ? red > blue + 40 : blue > red + 40) lit++;
         }
       }
       return lit / (width * height) > .005;

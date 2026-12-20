@@ -1,3 +1,4 @@
+import { createVoices } from './voices.js';
 import { duet } from './duet.js';
 import { webglRenderer } from './material.js';
 import { makeFields, size } from './shapes.js';
@@ -17,6 +18,7 @@ export function createIntroRenderer(canvas) {
   let gpu;
   let render;
   let lastFrame;
+  let voices;
 
   function resize() {
     const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
@@ -69,13 +71,17 @@ export function createIntroRenderer(canvas) {
     resize,
     draw(position, elapsed, time, fullScale) {
       const state = duet(position, elapsed, time, fullScale);
+      if (state.visibility > 0) {
+        voices ??= createVoices(maxCanvasSize);
+        state.art = voices(state, time);
+      }
       lastFrame = [position, time, state];
       render(...lastFrame);
       return { depth: state.depth, scale: state.scale };
     },
     destroy() {
       releaseWebgl();
-      render = lastFrame = fields = null;
+      render = lastFrame = fields = voices = null;
     },
   };
 }

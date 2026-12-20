@@ -15,32 +15,6 @@ function sample(field, u, v) {
   );
 }
 
-const palettes = [
-  [[64, 56, 84], [176, 153, 186], [255, 235, 224]],
-  [[36, 64, 107], [130, 166, 209], [224, 245, 255]],
-];
-
-function sampleVoice(x, y, voice, t, out) {
-  const { body, c, s, sign, side, accent, palette } = voice;
-  const dx = x - body[0], dy = y - body[1];
-  const u = (c * dx - s * dy) / body[2];
-  const v = ((s * dx + c * dy) / body[3] - sign * (.20 * u * u - .10)) * (1 + sign * .24 * u);
-  const a = Math.atan2(v, u);
-  out.distance = .14 * (1 - Math.sqrt(u * u + v * v) + .039 * Math.cos(3 * a));
-  if (out.distance < -.15) {
-    out.rgb.fill(0);
-    return;
-  }
-  const wave = .5 + .5 * Math.sin(2.9 * u - 2.1 * v + Math.sin(v * 3.6 + t * .72) + t * .48 + side);
-  const fold = v + .21 * Math.sin(2.85 * u + t * .59 + side * 2) + .19;
-  const glint = Math.exp(-12 * fold * fold - 1.5 * (u + .13) ** 2);
-  const glow = Math.exp(-3 * ((u + .35 - .7 * accent) ** 2 + (v - .27) ** 2));
-  const strength = (.36 + .38 * accent) * glint + (.30 + .16 * accent) * glow;
-  for (let channel = 0; channel < 3; channel++) {
-    out.rgb[channel] = mix(mix(palette[0][channel], palette[1][channel], .25 + .69 * wave), palette[2][channel], strength);
-  }
-}
-
 export function softRenderer(canvas, fields, maxResolution) {
   const c = canvas.getContext('2d');
   const s = Math.min(256, maxResolution);
@@ -50,23 +24,18 @@ export function softRenderer(canvas, fields, maxResolution) {
   const frame = ctx.createImageData(s, s),
     data = frame.data;
   const { sin, cos, min, max, exp } = Math;
-  const leftSample = { distance: 0, rgb: [0, 0, 0] };
-  const rightSample = { distance: 0, rgb: [0, 0, 0] };
   return (pos, t, state) => {
+    if (state.visibility === 1) {
+      c.drawImage(state.art, 0, 0, canvas.width, canvas.height);
+      return;
+    }
     const u = pos - Math.floor(pos);
     const start = max(0, 1 - pos);
-    const dialog = ease(1, 2, pos);
-    const rehearsal = ease(2, 3, pos);
     const sunrise = ease(4, 5, pos);
-    const voices = dialog * (1 - sunrise);
-    const shift = sin(u * Math.PI);
-    const { left, right, light, depth, scale } = state;
+    const shift = sin(u * Math.PI) * (1 - ease(1, 2, pos));
+    const { depth, scale } = state;
     const inside = ease(.17, .9, depth);
-    const [leftVoice, rightVoice] = [left, right].map((body, side) => {
-      const tilt = side === 0 ? mix(-.38, -.17, rehearsal) : mix(.33, .10, rehearsal);
-      const angle = tilt + .11 * sin(t * .62 + 2 * side);
-      return { body, c: cos(angle), s: sin(angle), sign: 1 - 2 * side, side, accent: light[side], palette: palettes[side] };
-    });
+    const radius = mix(.035, .59, ease(3, 3.85, pos));
     const layers = Array.from({ length: 4 }, (_, i) => {
       const angle = i * 1.93 + 0.32 * sin(t * 0.25 + i);
       return [cos(angle), sin(angle), 0.27 + 0.092 * i + 0.067 * sin(t * 0.41 + i)];
@@ -80,16 +49,10 @@ export function softRenderer(canvas, fields, maxResolution) {
           cx = h + dx,
           py = cy + 0.01 * cos(h * 10 + t);
         let d = pos < 1 ? mix(sample(fields[0], cx, py), sample(fields[1], cx, py), u) : sample(fields[1], cx, py);
-        let side = 0;
-        if (voices) {
-          sampleVoice(cx, py, leftVoice, t, leftSample);
-          sampleVoice(cx, py, rightVoice, t, rightSample);
-          d = mix(d, max(leftSample.distance, rightSample.distance), dialog);
-          side = ease(-.044, .044, rightSample.distance - leftSample.distance);
-        }
+        if (pos > 3) d = radius - Math.sqrt((h - .5) ** 2 + (v - .5) ** 2);
         if (sunrise) d = mix(d, sample(fields[0], cx, py), sunrise);
-        d += .021 * shift * (1 - voices);
-        const soft = mix(.013 + .010 * start + .015 * shift, .011 + .012 * depth, voices);
+        d += .021 * shift;
+        const soft = .013 + .010 * start + .015 * shift + .012 * depth;
         const skin = ease(-soft, soft, d);
         const fade = skin + (1 - skin) * exp(-max(0, -d) * 25) * .17;
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
@@ -97,9 +60,9 @@ export function softRenderer(canvas, fields, maxResolution) {
         const red = 100 + 93 * folds + 53 * temp;
         const green = 139 + 67 * folds + 24 * temp;
         const blue = 230 + 25 * temp;
-        data[j] = fade * mix(red, mix(leftSample.rgb[0], rightSample.rgb[0], side), voices);
-        data[j + 1] = fade * mix(green, mix(leftSample.rgb[1], rightSample.rgb[1], side), voices);
-        data[j + 2] = fade * mix(blue, mix(leftSample.rgb[2], rightSample.rgb[2], side), voices);
+        data[j] = fade * red;
+        data[j + 1] = fade * green;
+        data[j + 2] = fade * blue;
         if (inside) {
           const lens = scale * (1.92 - 0.92 * depth);
           const X = (h - 0.5) * lens,
@@ -135,5 +98,10 @@ export function softRenderer(canvas, fields, maxResolution) {
     }
     ctx.putImageData(frame, 0, 0);
     c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+    if (state.art) {
+      c.globalAlpha = state.visibility;
+      c.drawImage(state.art, 0, 0, canvas.width, canvas.height);
+      c.globalAlpha = 1;
+    }
   };
 }

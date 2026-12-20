@@ -59,38 +59,11 @@ const shape =
   `
 uniform highp sampler2DArray atlas;
 uniform highp sampler2D cloud;
-uniform vec4 leftDrop,rightDrop;
-uniform vec2 voiceLight,camera;
+uniform highp sampler2D voices;
+uniform float visibility;
+uniform vec2 camera;
 float dist(vec2 p,float k){
  return texture(atlas,vec3(p,k)).r;
-}
-
-vec2 voiceLocal(vec2 p, vec4 body, float side) {
- float tilt = mix(mix(-.38,.33,side),mix(-.17,.10,side),smoothstep(2.,3.,pos));
- float angle = tilt + .11 * sin(time * .62 + 2. * side);
- vec2 d = p - body.xy;
- vec2 v = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * d / body.zw;
- v.y += mix(-1., 1., side) * (.20 * v.x * v.x - .10);
- v.y *= 1. + .24 * v.x * mix(1., -1., side);
- return v;
-}
-
-float voiceContour(vec2 p) {
- float angle = atan(p.y, p.x + .00001);
- return .14 * (1. - length(p) + .039 * cos(3. * angle));
-}
-
-vec3 voiceBody(vec2 v, float side, float accent) {
- float wave = .5 + .5 * sin(2.9 * v.x - 2.1 * v.y + sin(v.y * 3.6 + time * .72) + time * .48 + side);
- vec3 shadow = mix(vec3(.25,.22,.33), vec3(.14,.25,.42), side);
- vec3 color = mix(vec3(.69,.60,.73), vec3(.51,.65,.82), side);
- vec3 light = mix(vec3(1.,.92,.88), vec3(.88,.96,1.), side);
- vec3 volume = texture(cloud, .5 + .34 * v * vec2(.80,.93) + vec2(.14 * accent,0.)).rgb;
- vec3 body = mix(shadow, color, .17 + .64 * wave) * .68 + volume * .33;
- float reflection = v.y + .21 * sin(2.85 * v.x + time * .59 + side * 2.) + .19;
- float highlight = exp(-12. * reflection * reflection - 1.5 * (v.x + .13) * (v.x + .13));
- float glow = exp(-3. * dot(v + vec2(.35 - .7 * accent,-.27), v + vec2(.35 - .7 * accent,-.27)));
- return mix(body, light, min(.94, (.36 + .38 * accent) * highlight + (.30 + .16 * accent) * glow));
 }
 
 ${opalLightGLSL}
@@ -114,27 +87,24 @@ void main(){
  float reflection=smoothstep(3.,4.,pos)*(1.-smoothstep(4.,5.,pos));
  float intro=1.-smoothstep(.0,1.,pos);
  float sunrise=smoothstep(4.,5.,pos);
- float voices=dialog*(1.-sunrise);
  vec2 p=pt;
  vec2 d=p-.5;
 
  float a=atan(d.y,d.x+.00001);
  vec2 flow=vec2(sin(8.*p.y+t*.91)+cos(12.*p.x-t*.51),cos(10.*p.x+t*.7)+sin(7.*p.y-t*.61));
- p+=flow*(.002+.006*intro+.001*reflection+.010*morph*(1.-voices));
+ p+=flow*(.002+.006*intro+.001*reflection+.010*morph*(1.-dialog));
  p.y+=.009*sin(t*1.28+pos)*(.24+.76*(1.-dialog));
  p+=d*intro*(.048*sin(3.*a-t*.62)+.039*cos(2.*a+.61*t)+.025*cos(5.*a+t*.83)+.038*sin(1.39*t));
- vec2 l=voiceLocal(p,leftDrop,0.);
- vec2 r=voiceLocal(p,rightDrop,1.);
- vec2 turn=vec2(voiceContour(l),voiceContour(r));
- float field;
- if(pos<1.)field=mix(dist(p,0.),dist(p,1.),pos);
- else field=mix(dist(p,1.),max(turn.x,turn.y),dialog);
- field=mix(field,dist(p,0.),sunrise);
- field+=.021*morph*(1.-voices);
+ float field=mix(dist(p,0.),dist(p,1.),min(pos,1.));
+ if(pos>3.){
+   float radius=mix(.035,.59,smoothstep(3.,3.85,pos));
+   field=mix(radius-length(d),dist(p,0.),sunrise);
+ }
+ field+=.021*morph*(1.-dialog);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
  // The dense body resolves separately from the soft ambient light.
- float feather=max(.8*fwidth(field),mix(.013+.010*intro+.012*morph,.011+.012*reflection,voices));
+ float feather=max(.8*fwidth(field),mix(.013+.010*intro+.012*morph,.011+.012*reflection,dialog));
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
  float edge=smoothstep(0.,.045+.05*camera.x,min(min(pt.x,1.-pt.x),min(pt.y,1.-pt.y)));
@@ -162,15 +132,8 @@ void main(){
  float inner=dist(p+vec2(.086+.014*sin(t*.7),-.026),1.);
  float edgeLight=exp(-sqrt(inner*inner+.000012)*28.);
  body+=face*(.25*edgeLight*pearl+.36*vec3(.75,.41,.18)*smoothstep(-.05,.06,-inner));
- vec3 tint=base;
- if(voices>0.){
-   float side=smoothstep(-.044,.044,turn.y-turn.x);
-   tint=mix(voiceBody(l,0.,voiceLight.x),voiceBody(r,1.,voiceLight.y),side);
-   body=mix(body,tint,voices);
- }
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
- vec3 bloom=mix(base,tint,voices);
- vec3 col=body*skin+shine*mix(.048+.10*fold,.023,voices)*mix(pearl,bloom,.48)+bloom*halo*(1.-skin)*.18;
+ vec3 col=body*skin+shine*(.048+.10*fold)*mix(pearl,base,.48)+base*halo*(1.-skin)*.18;
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
@@ -181,18 +144,20 @@ void main(){
  col=mix(col,col*(.82+.23*fold),face*.82);
  float grain=hash(gl_FragCoord.xy)-.5;
  col+=grain*mix(.026,.009,camera.x)*smoothstep(.02,.2,length(col));
- frag=vec4(col*edge,1.);
+ frag=vec4(mix(col*edge,texture(voices,pt).rgb,visibility),1.);
 }`;
 
 export function webglRenderer(gl, fields, maxResolution) {
   const programs = [];
-  let atlas, cloud, fbo;
+  let atlas, cloud, fbo, voices, voiceBuffer;
 
   function destroy() {
     gl.useProgram(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (fbo) gl.deleteFramebuffer(fbo);
+    if (voiceBuffer) gl.deleteFramebuffer(voiceBuffer);
     if (cloud) gl.deleteTexture(cloud);
+    if (voices) gl.deleteTexture(voices);
     if (atlas) gl.deleteTexture(atlas);
     for (const id of programs) gl.deleteProgram(id);
   }
@@ -245,6 +210,15 @@ export function webglRenderer(gl, fields, maxResolution) {
       gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
+    voices = gl.createTexture();
+    voiceBuffer = gl.createFramebuffer();
+    if (!voices || !voiceBuffer) throw new Error('Cannot allocate voice texture');
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, voices);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, voiceBuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, voices, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cloud, 0);
     if (
@@ -257,18 +231,18 @@ export function webglRenderer(gl, fields, maxResolution) {
     gl.uniformMatrix3fv(source.u('uCloudView'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
     gl.useProgram(display.id);
     gl.uniform1i(display.u('cloud'), 1);
+    gl.uniform1i(display.u('voices'), 2);
     gl.uniform1i(display.u('atlas'), 0);
-    return { draw: createDraw(gl, source, display, fbo, resolution), destroy };
+    return { draw: createDraw(gl, source, display, fbo, voiceBuffer, resolution), destroy };
   } catch (error) {
     destroy();
     throw error;
   }
 }
 
-function createDraw(gl, source, display, fbo, resolution) {
-  const left = display.u('leftDrop'),
-    right = display.u('rightDrop');
-  const voiceLight = display.u('voiceLight');
+function createDraw(gl, source, display, fbo, voiceBuffer, resolution) {
+  const visibility = display.u('visibility');
+  let voiceSize = 1;
   const camera = display.u('camera');
   const rotate = source.u('uCloudRotation');
   function use(pass, buffer, w, h, t, p) {
@@ -281,6 +255,23 @@ function createDraw(gl, source, display, fbo, resolution) {
   let last = -1,
     step = -1;
   return (p, t, state) => {
+    if (state.art) {
+      gl.activeTexture(gl.TEXTURE2);
+      if (voiceSize !== state.art.width) {
+        voiceSize = state.art.width;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, state.art);
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, state.art);
+      }
+    }
+    // The full conversation frame needs no volume or compositing pass.
+    if (state.visibility === 1) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, voiceBuffer);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, voiceSize, voiceSize, 0, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight,
+        gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      return;
+    }
     if (Math.abs(t - last) > 0.031 || Math.abs(step - p) > 0.08) {
       use(source, fbo, resolution, resolution, t, p);
       gl.uniform3f(rotate, 0.26 * Math.cos(t * 0.64), t * 0.3 + p * 0.55, 0.21 * Math.sin(t * 0.46));
@@ -289,9 +280,7 @@ function createDraw(gl, source, display, fbo, resolution) {
       step = p;
     }
     use(display, null, gl.drawingBufferWidth, gl.drawingBufferHeight, t, p);
-    gl.uniform4fv(left, state.left);
-    gl.uniform4fv(right, state.right);
-    gl.uniform2fv(voiceLight, state.light);
+    gl.uniform1f(visibility, state.visibility);
     gl.uniform2f(camera, state.depth, state.scale);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };

@@ -56,12 +56,15 @@ export function mountOnboarding({ onComplete }) {
     frame = 0;
     if (!renderer || screen.hidden || document.hidden) return;
     const reduced = reduceMotion.matches;
-    const dt = previous && !reduced ? Math.min(80, now - previous) / 1000 : 0;
+    const elapsed = previous && !reduced ? (now - previous) / 1000 : 0;
+    const dt = Math.min(.08, elapsed);
     previous = now;
     clock += dt;
-    // Start the exchange only after the swipe has settled.
+    // Let the voice change tone once the close-up has settled.
     if (position <= 2) duetTime = 0;
-    if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
+    if (position === 3 && !track.classList.contains('is-dragging')) {
+      duetTime += lastPosition === 3 ? elapsed : 0;
+    }
 
     // Keep swipes responsive while limiting the background shader to 30 fps.
     if (!reduced && position === lastPosition && now - lastDraw < ambientFrameMs - dt * 500) {
@@ -161,7 +164,7 @@ export function mountOnboarding({ onComplete }) {
     onChange: select,
     onMovingChange: moving => track.classList.toggle('is-dragging', moving),
     onTap() {
-      if (position === 3) duetTime = 0;
+      if (position === 3 && duetTime >= 3.8) duetTime = 0;
     },
     commitDistance,
     lockAxis: true,
@@ -195,7 +198,10 @@ export function mountOnboarding({ onComplete }) {
     previous = 0;
     requestDraw();
   });
-  reduceMotion.addEventListener('change', requestDraw);
+  reduceMotion.addEventListener('change', () => {
+    previous = 0;
+    requestDraw();
+  });
 
   function revealOffer(travel) {
     const reveal = (element, delay, distance, scale = 1) => element.animate([
