@@ -85,7 +85,7 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     await expect(detail.locator('h2')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.meaning')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.score')).toHaveText(scores.at(-1));
-    await chart.locator('.switch button').last().click();
+    await chart.getByRole('button', { name: 'Предыдущее качество' }).click();
     await expect(detail.locator('.score')).toHaveText(scores[0]);
     await chart.locator('.back').click();
     await expect(detail).toHaveCount(0);
@@ -126,4 +126,34 @@ test('the portrait remains interactive after the shared canvas loses its context
   await expect(chart.locator('.readout[aria-hidden="false"] .score')).toHaveText(score);
   await chart.locator('.back').click();
   await expect(axis).toBeFocused();
+});
+
+test('portrait detail follows the visible neighbors with arrows and swipe', async ({ page }) => {
+  await page.goto('/?desk=1&scene=portrait&device=16pro');
+  const chart = page.frameLocator('iframe').locator('#profile-chart');
+  const detail = chart.locator('.readout[aria-hidden="false"]');
+  const surface = chart.locator('.volume-scene');
+  const left = chart.getByRole('button', { name: 'Предыдущее качество' });
+  const right = chart.getByRole('button', { name: 'Следующее качество' });
+
+  await chart.getByRole('button', { name: /^Гибкость, .*подробнее/ }).first().click();
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+  await expect(detail.locator('.meaning')).toHaveText('Менять планы, сохраняя то, что для вас важно в разговоре');
+  await right.click();
+  await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
+  await left.click();
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+  await left.press('ArrowLeft');
+  await expect(detail.locator('h2')).toHaveText('Креативность');
+  await left.press('ArrowRight');
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+
+  const box = await surface.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 64, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
 });

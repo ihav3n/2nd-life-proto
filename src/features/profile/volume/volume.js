@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { drawRelief } from './relief.js';
 import { profileAxes as axesData } from '../profile-chart.js';
 import { prepareWave, sweepDuration } from '../portrait-wave.js';
@@ -85,7 +86,7 @@ export function mountPortrait(portrait, metrics, transition) {
     panel.innerHTML = '<div class="score"></div><h2></h2><p class="meaning"></p>';
     panel.querySelector('.score').textContent = score + '%';
     panel.querySelector('h2').textContent = name === 'EQ' ? 'Эмоциональный интеллект' : name;
-    panel.querySelector('p').textContent = descriptions[i];
+    panel.querySelector('p').textContent = interfaceCopy(descriptions[i]);
     $('.readouts').append(panel);
     return panel;
   });
@@ -330,15 +331,23 @@ export function mountPortrait(portrait, metrics, transition) {
     schedule();
   }
   listen(back, 'click', overview);
-  listen($('.switch button:first-child'), 'click', () => open(active-1));
-  listen($('.switch button:last-child'), 'click', () => open(active+1));
+  function browse(direction) {
+    // At the front vertex, clockwise order runs from right to left.
+    if (active !== null) open(active - direction);
+  }
+  listen($('.switch button:first-child'), 'click', () => browse(-1));
+  listen($('.switch button:last-child'), 'click', () => browse(1));
   listen(portrait, 'keydown', e=>{
     if (arriving) return;
     if(e.key==='Escape') return overview();
     const dir = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
     if (!dir) return;
     e.preventDefault();
-    if (active!==null) return open(active+dir);
+    if (active !== null) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') browse(dir);
+      else open(active + dir);
+      return;
+    }
     const i = buttons.findIndex(({button})=>button===document.activeElement);
     buttons[mod(i===-1 ? 0 : i+dir)].button.focus({preventScroll:true});
   });
@@ -373,7 +382,7 @@ export function mountPortrait(portrait, metrics, transition) {
     if(active!==null) {
       if (!lowMotion.matches) {
         angle.velocity=0;
-        angle.value=angle.goal=drag.start + clamp(dx/radius,-1,1)*.55;
+        angle.value=angle.goal=drag.start - clamp(dx/radius,-1,1)*.55;
       }
       return;
     }
@@ -401,7 +410,7 @@ export function mountPortrait(portrait, metrics, transition) {
     }
     if (active!==null) {
       if (!cancelled && d.moved && Math.abs(e.clientX-d.x)>36) {
-        open(active+Math.sign(d.x-e.clientX));
+        browse(Math.sign(d.x-e.clientX));
       } else {
         angle.goal=d.destination;
         schedule();

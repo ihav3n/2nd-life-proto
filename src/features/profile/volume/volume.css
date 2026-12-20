@@ -68,7 +68,7 @@
   .axes[data-moving] button { pointer-events: none; }
   .axis span, .readout h2 { font-family: var(--speaker-font); }
   .axis span { color: var(--secondary); }
-  .axis strong { font-size: clamp(18px, 5.1vw, 23px); font-weight: 400; letter-spacing: -.02em; }
+  .axis strong { font-size: clamp(14px, 4.1vw, 17px); font-weight: 400; letter-spacing: -.02em; }
   .axis small { font-size: .76em; margin-left: 1px; }
   & .pin { display: grid; place-items: center; width: 48px; height: 48px; }
   .pin i {
@@ -146,7 +146,7 @@
   }
   &.detail .volume-scene::after { opacity: 1; }
   .volume-detail {
-    --number: clamp(40px, 6.6dvh, 60px);
+    --number: clamp(30px, 4.7dvh, 42px);
     position: absolute;
     inset: auto 0 calc(var(--bottom) + 53px + clamp(30px, 7dvh, 70px));
     padding: 0 var(--gutter);
@@ -166,10 +166,10 @@
   }
   .score { font-size: var(--number); letter-spacing: -.045em; line-height: 1.1; }
   & h2 {
-    font-size: clamp(18px, 5.1vw, 23px);
+    font-size: clamp(14px, 4.1vw, 17px);
     line-height: 1.18;
     letter-spacing: -.025em;
-    margin-top: clamp(10px, 2dvh, 20px);
+    margin-top: clamp(8px, 1.5dvh, 14px);
   }
   .meaning {
     max-width: 34ch;
@@ -183,7 +183,7 @@
     display: flex;
     position: absolute;
     inset: 0 var(--gutter) auto;
-    height: calc(var(--number) * 1.1);
+    height: max(44px, calc(var(--number) * 1.1));
     justify-content: space-between;
     opacity: 0;
     transition: opacity .2s ease;

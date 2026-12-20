@@ -123,7 +123,7 @@ test('a pin zooms to its score and the back button restores the overview on a sm
   const detail = chart.locator('.readout[aria-hidden="false"]');
   await expect(detail.locator('.score')).toHaveText('14%');
   await expect(chart.locator('.axes')).toHaveCSS('opacity', '0');
-  await chart.locator('.switch button').last().click();
+  await chart.getByRole('button', { name: 'Предыдущее качество' }).click();
   await expect(detail.locator('.score')).toHaveText('29%');
   await chart.locator('.back').click();
   await expect(detail).toHaveCount(0);
