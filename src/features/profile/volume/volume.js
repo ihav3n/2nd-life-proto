@@ -154,8 +154,10 @@ export function mountPortrait(portrait, metrics, transition) {
     }
     terrain ??= createTerrain(profileAxes);
     const titleBottom = title ? title.offsetTop + title.offsetHeight : 0;
+    // Lift the map with the hint, keeping its radius and pin positions in sync.
     const actionTop = footer.offsetTop;
-    midY = title ? (titleBottom + actionTop) / 2 : h / 2;
+    const lift = actionTop - (hint.offsetTop + hint.offsetHeight);
+    midY = title ? (titleBottom + actionTop) / 2 - lift : h / 2;
     // Reserve the hint below the labels without shifting the model when it fades.
     const room = hint.offsetTop - midY;
     radius = Math.max(60, Math.min(w * .391, (room - 36) / 1.32));

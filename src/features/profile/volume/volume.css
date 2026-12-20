@@ -206,6 +206,9 @@
 #profile-quiz[data-panel="result"] .quiz-questions { z-index: 2; }
 #profile-quiz[inert] .volume-portrait :is(header, .volume-hint, footer, .axes) { transition: none; }
 #quiz-result:has(.volume-portrait) { padding: 0; }
+#quiz-result-chart .volume-hint {
+  margin-bottom: clamp(12px, 12dvh - 52px, 48px);
+}
 .profile-screen:not([data-no-portrait]) {
   padding: 0 0 calc(var(--space-tab-bottom) + 62px);
   gap: 0;
