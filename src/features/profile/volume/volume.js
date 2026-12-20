@@ -243,23 +243,18 @@ export function mountPortrait(portrait, metrics, transition) {
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
 
       // Continue the projected vertical rib from the pin or the lower rim.
-      // Keep the curve monotone so it never hooks back towards the map.
       const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
       const start = dy > 0 ? edgeY : edgeY - markerRadius;
       const end = py - Math.sign(dy) * offset;
-      const span = end - start;
-      const length = span * Math.sign(dy);
+      const length = (end - start) * Math.sign(dy);
       if (alpha > 0 && length > 4) {
-        const drift = side ? px - edgeX : Math.sign(dy) * 4;
-        const shift = clamp(drift, -length * .26, length * .26);
         const opacity = alpha * clamp((length - 4) / 10, 0, 1);
         const stroke = ctx.createLinearGradient(0, start, 0, end);
         stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');
         stroke.addColorStop(1, 'rgba(212,224,248,' + .08 * opacity + ')');
         ctx.beginPath();
         ctx.moveTo(edgeX, start);
-        ctx.bezierCurveTo(edgeX, start + span * .46,
-          edgeX + shift * .76, start + span * .72, edgeX + shift, end);
+        ctx.lineTo(edgeX, end);
         ctx.strokeStyle = stroke;
         ctx.lineWidth = .85;
         ctx.setLineDash([]);
