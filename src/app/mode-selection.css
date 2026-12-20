@@ -227,7 +227,8 @@
 .practice-scroll {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
+  /* Scroll positions are driven by the pager, including on touch. */
+  overflow: hidden;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
   touch-action: pinch-zoom;

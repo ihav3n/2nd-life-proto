@@ -47,9 +47,9 @@
   -webkit-user-select: none;
 }
 .case-carousel:focus-visible { outline: 1px solid #777; outline-offset: -2px; }
-/* Keep the tab gradient without sampling the moving cards twice per frame. */
-.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::before,
-.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::after {
+/* Avoid two backdrop samples while the catalogue is moving. */
+.mode-selection:is([data-paging], :has(#case-carousel[data-swiping])) ~ .space-tabs::before,
+.mode-selection:is([data-paging], :has(#case-carousel[data-swiping])) ~ .space-tabs::after {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -94,11 +94,12 @@
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pinch-zoom;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   text-align: center;
 }
+.case-copy[data-scrollable] { touch-action: pan-y pinch-zoom; }
 .case-copy h2 {
   font: 400 clamp(18px, 5.25vw, 22px)/1.15 var(--font);
   letter-spacing: -.019em;

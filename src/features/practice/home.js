@@ -30,7 +30,7 @@ function makeCard(item, start, introLimited) {
   content.className = 'case-card-content';
   content.append(copy, button);
   card.append(motif, content);
-  return { card, motif, content, button };
+  return { card, motif, content, copy, button };
 }
 
 export function mountHome({ onStartCase }) {
@@ -78,6 +78,9 @@ export function mountHome({ onStartCase }) {
     stageWidth = stage.clientWidth;
     cardWidth = cards[0]?.card.offsetWidth ?? 0;
     spacing = cardWidth + 8;
+    if (stageWidth) {
+      for (const { copy } of cards) copy.toggleAttribute('data-scrollable', copy.scrollHeight > copy.clientHeight);
+    }
     visibleRange = ((stageWidth + cardWidth) / 2 + 1) / spacing;
     carousel.repaint();
   }
@@ -183,6 +186,7 @@ export function mountHome({ onStartCase }) {
     if (next !== category) renderCategory(next, 0, Math.sign(CASE_CATEGORIES.indexOf(next) - CASE_CATEGORIES.indexOf(category)));
   }));
   new ResizeObserver(resizeCards).observe(stage);
+  document.fonts.ready.then(resizeCards);
   renderCategory(category);
 
   return {
