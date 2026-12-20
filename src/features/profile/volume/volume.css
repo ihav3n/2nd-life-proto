@@ -7,6 +7,9 @@
   display: flex;
   flex-direction: column;
   text-align: center;
+  font: 400 var(--interface-copy)/1.45 var(--speaker-font);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 
   & header, .volume-hint, & footer { position: relative; z-index: 1; }
@@ -17,7 +20,10 @@
     padding-inline: var(--gutter);
     translate: 0 calc((var(--safe-top) + var(--label-top) - 100%) / 2 - var(--map-inset));
   }
-  & h1 { font-size: clamp(22px, 6vw, 27px); letter-spacing: -.025em; line-height: 1.16; }
+  & h1, & h2, .score {
+    font: 400 13px/1.4 var(--speaker-font);
+    letter-spacing: .05em;
+  }
   & button:not(.primary-button, .icon-button) {
     background: none;
     border: none;
@@ -55,14 +61,14 @@
     justify-content: center;
     white-space: nowrap;
     gap: 3px;
-    font-size: clamp(13px, 3.55vw, 15px);
-    line-height: 1.15;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    line-height: 1.3;
   }
   .axes[data-moving] button { pointer-events: none; }
-  .axis span, .readout h2 { font-family: var(--speaker-font); }
   .axis span { color: var(--secondary); }
-  .axis strong { font-size: clamp(14px, 4.1vw, 17px); font-weight: 400; letter-spacing: -.02em; }
-  .axis small { font-size: .76em; margin-left: 1px; }
+  .axis strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .axis small { font-size: inherit; }
   & .pin { display: grid; place-items: center; width: 48px; height: 48px; }
   .pin i {
     width: 24px;
@@ -108,8 +114,6 @@
     color: var(--quiet);
     margin-top: auto;
     padding-bottom: clamp(18px, 3.5dvh, 34px);
-    font: 400 var(--interface-copy)/1.45 var(--speaker-font);
-    text-transform: uppercase;
   }
   & header, .volume-hint {
     pointer-events: none;
@@ -139,7 +143,7 @@
   }
   &.detail .volume-scene::after { opacity: 1; }
   .volume-detail {
-    --number: clamp(30px, 4.7dvh, 42px);
+    --score-height: 48px;
     position: absolute;
     inset: auto 0 calc(var(--bottom) + 53px + clamp(30px, 7dvh, 70px));
     padding: 0 var(--gutter);
@@ -157,17 +161,15 @@
     opacity: 1;
     transition: opacity .4s ease .16s;
   }
-  .score { font-size: var(--number); letter-spacing: -.045em; line-height: 1.1; }
-  & h2 {
-    font-size: clamp(14px, 4.1vw, 17px);
-    line-height: 1.18;
-    letter-spacing: -.025em;
-    margin-top: clamp(8px, 1.5dvh, 14px);
+  .score {
+    line-height: var(--score-height);
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
   }
+  & h2 { margin-top: 8px; }
   .meaning {
     max-width: 34ch;
-    font: 400 var(--interface-copy)/1.55 var(--speaker-font);
-    text-transform: uppercase;
+    line-height: 1.55;
     color: var(--secondary);
     text-wrap: balance;
     margin: 10px auto 0;
@@ -176,7 +178,7 @@
     display: flex;
     position: absolute;
     inset: 0 var(--gutter) auto;
-    height: calc(var(--number) * 1.1);
+    height: var(--score-height);
     align-items: center;
     justify-content: space-between;
     opacity: 0;
