@@ -1,3 +1,4 @@
+import { paletteFor, rgbChannels } from '../../../entity/drop-palettes.js';
 import { duet } from './duet.js';
 import { webglRenderer } from './material.js';
 import { makeFields, size } from './shapes.js';
@@ -12,7 +13,15 @@ const maxCanvasSize = 448;
 
 // The controller owns the canvas inside an empty React host. A canvas with a
 // WebGL context cannot switch to 2D in place, so read renderer.canvas after loss.
-export function createIntroRenderer(canvas) {
+export function createIntroRenderer(canvas, overrides) {
+  let palettes;
+  function setPalettes(values) {
+    const keys = ['intro', 'mind', 'question', 'answer', 'firstDrop', 'secondDrop', 'introSky'];
+    palettes = Object.fromEntries(keys.map(key => [key, paletteFor(key, values).map(rgbChannels)]));
+    palettes.introEdited = Boolean(values?.intro);
+    palettes.mindEdited = Boolean(values?.mind);
+  }
+  setPalettes(overrides);
   let fields = makeFields();
   let gpu;
   let render;
@@ -67,8 +76,10 @@ export function createIntroRenderer(canvas) {
       return canvas;
     },
     resize,
+    setPalettes,
     draw(position, elapsed, time, questionTime, fullScale) {
       const state = duet(position, elapsed, time, fullScale);
+      state.palettes = palettes;
       lastFrame = [position, time === 0 ? 0 : state.local, state, questionTime];
       render(...lastFrame);
       return { depth: state.depth, scale: state.scale };

@@ -1,6 +1,6 @@
 import { cubicBezier } from '../../shared/cubic-bezier.js';
 import { createCardCarousel } from '../../shared/card-carousel.js';
-import { motionTime } from '../../preview/preview-tuning.js';
+import { inspectDrop, motionTime } from '../../preview/preview-tuning.js';
 import { clamp, ease, mix } from './motion/math.js';
 import { createIntroRenderer } from './motion/renderer.js';
 
@@ -26,6 +26,12 @@ export function mountOnboarding({ onComplete }) {
   const quizCard = document.getElementById('quiz-offer-card');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let renderer;
+  let palettes;
+  inspectDrop(settings => {
+    palettes = settings.palettes;
+    renderer?.setPalettes(palettes);
+    if (renderer) requestDraw();
+  });
   let position = 0;
   let fullScale = 1;
   let frame = 0;
@@ -109,7 +115,7 @@ export function mountOnboarding({ onComplete }) {
       const canvas = document.createElement('canvas');
       canvas.id = 'onboarding-entity';
       visual.append(canvas);
-      renderer = createIntroRenderer(canvas);
+      renderer = createIntroRenderer(canvas, palettes);
       observer.observe(stage);
       observer.observe(visual);
     }

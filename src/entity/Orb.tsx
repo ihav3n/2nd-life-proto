@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createColorTransition, defaultTransition, transitionGLSL } from './color-transition.js';
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
+import { dropPalettes, shaderPalette } from './drop-palettes.js';
 import { reflectionInteriorGLSL } from './reflection-interior.js';
 import { opalLightGLSL } from './opal-light.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
@@ -50,10 +51,10 @@ export interface OrbProps {
   /** Four OkLab stops controlled by a live carousel pose. */
   paletteLab?: Float32Array;
   portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
-  camera?: { depth: number };
+  camera?: { depth: number; sky?: Float32Array };
   appearance?: { current?: {
     settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus' | 'opal'>>
-      & { paletteTint?: number; haloDensity?: number; haloBlur?: number; highlightBrightness?: number };
+      & { customPalette?: number; paletteTint?: number; haloDensity?: number; haloBlur?: number; highlightBrightness?: number };
     lighting: typeof defaultLighting;
     rotation: typeof defaultRotation;
   } };
@@ -187,6 +188,7 @@ uniform float uGrain;
 uniform float uSoft;
 uniform float uOpal;
 uniform float uPaletteTint;
+uniform float uCustomPalette;
 uniform float uOpalTime;
 uniform float uHighlightBrightness;
 uniform float uWobble;
@@ -448,6 +450,12 @@ void main() {
       pearl = mix(pearl, linearToSrgb(tone), weight * .94);
     }
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
+    if (uCustomPalette > 0.) {
+      vec3 baseTint = mix(uLab[0], uLab[1], waves.y * .72);
+      vec3 dyed = mix(uLab[3], baseTint, smoothstep(.18, .72, luminance));
+      dyed = mix(dyed, uLab[2], smoothstep(.69, 1.18, luminance));
+      pearl = mix(pearl, linearToSrgb(max(vec3(0.), oklabToLinear(dyed))), uCustomPalette * .85);
+    }
     pearl = opalCompress(pearl);
     float skin = mix(1. - smoothstep(.67, 1.21, r), 1., uSurfaceFocus);
     outCol = mix(outCol, pearl * skin, uOpal);
@@ -641,6 +649,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       soft: at("uSoft"),
       surfaceFocus: at("uSurfaceFocus"),
       opal: at("uOpal"),
+      customPalette: at("uCustomPalette"),
+      sky: at("uSky[0]"),
       paletteTint: at("uPaletteTint"),
       opalTime: at("uOpalTime"),
       highlightBrightness: at("uHighlightBrightness"),
@@ -659,6 +669,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     const noColorMotion = new Float32Array(4);
     let uploadedAppearance: NonNullable<OrbProps['appearance']>['current'];
 
+    const defaultSky = shaderPalette(dropPalettes.interior);
     const pushConfig = () => {
       uploadedAppearance = appearanceRef.current?.current;
       const c = uploadedAppearance ? { ...config.current, ...uploadedAppearance.settings } : config.current;
@@ -699,6 +710,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.soft, c.softness);
       gl.uniform1f(u.surfaceFocus, c.surfaceFocus);
       gl.uniform1f(u.opal, c.opal);
+      gl.uniform3fv(u.sky, cameraRef.current?.sky ?? defaultSky);
+      gl.uniform1f(u.customPalette, uploadedAppearance?.settings.customPalette ?? 0);
       gl.uniform1f(u.paletteTint, uploadedAppearance?.settings.paletteTint ?? 0);
       gl.uniform1f(u.highlightBrightness, (uploadedAppearance?.settings.highlightBrightness ?? 100) / 100);
       gl.uniform1f(u.wobble, c.wobble);
@@ -836,9 +849,10 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     };
 
     syncConfig.current = () => {
+      const changed = uploadedAppearance !== appearanceRef.current?.current;
       pushConfig();
       applyMotionPreference();
-      if (!running && !config.current.paused) {
+      if (!running && (!config.current.paused || changed)) {
         draw();
       }
     };

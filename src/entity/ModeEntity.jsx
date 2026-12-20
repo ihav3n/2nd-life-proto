@@ -6,7 +6,8 @@ import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
-import { modePalettes, modeAppearance } from './mode-appearance.js';
+import { modeAppearance, modePalettes } from './mode-appearance.js';
+import { dropPalettes, paletteFor, rgbChannels, shaderPalette } from './drop-palettes.js';
 
 // Approximate the opening card's light when WebGL is unavailable.
 const opalFallback = [[135, 164, 222], [199, 183, 251], [255, 242, 240], [142, 175, 229]];
@@ -41,7 +42,11 @@ function interpolate(from, to, progress) {
   };
 }
 
-export const dialogueArtwork = { id: 'practice', colors: modePalettes.dialogue };
+const catalog = { id: 'practice', paletteKey: 'cases', colors: modePalettes.practice };
+export const dialogueArtwork = { id: 'practice', paletteKey: 'dialogue', colors: modePalettes.dialogue };
+export const reviewArtwork = { id: 'practice', paletteKey: 'review', colors: modePalettes.dialogue };
+export const signupArtwork = { id: 'reflection', paletteKey: 'signup', colors: dropPalettes.signup };
+export const signupSuccess = { id: 'reflection', paletteKey: 'success', colors: dropPalettes.success };
 
 function SceneOrb({ model, dialogue, palette, portrait, camera, appearance }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
@@ -102,24 +107,30 @@ export function createModeArtwork(layer, model) {
   let target;
   let frame = 0;
   let poseRequest;
+  let catalogProgress = 0;
+  let separateCatalog = false;
   function pose(mode) {
+    const start = basePose(mode);
+    if (!separateCatalog || mode.id !== 'practice' || mode.paletteKey || !catalogProgress) return start;
+    return interpolate(start, basePose(catalog), catalogProgress);
+  }
+
+  function basePose(mode) {
     if (!poses.has(mode)) {
-      const key = mode === dialogueArtwork ? 'dialogue' : mode.id;
+      const key = mode.paletteKey ?? mode.id;
       const original = key === 'practice' && tuning?.originalPractice;
-      const palette = original ? mode.colors : tuning?.palettes[key] ?? mode.colors;
-      const defaults = modeAppearance(key, original);
+      const custom = original ? undefined : tuning?.palettes[key];
+      const palette = custom ?? mode.colors;
+      const defaults = modeAppearance(mode.id, original);
       const edited = original ? undefined : tuning?.appearances[key];
       const settings = {
-        surfaceFocus: 0, opal: 0, paletteTint: 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
+        surfaceFocus: 0, opal: 0, paletteTint: 0, customPalette: custom ? 1 : 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
         ...preset.settings, ...defaults?.settings, ...edited?.settings,
       };
-      const colors = palette.map((hex) => {
-        const value = Number.parseInt(hex.slice(1), 16);
-        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-      });
+      const colors = palette.map(rgbChannels);
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: key === 'practice' || key === 'dialogue' ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
+        colors: mode.id === 'practice' && !custom ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
         fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
         appearance: {
@@ -189,21 +200,35 @@ export function createModeArtwork(layer, model) {
     }
   }
 
+  function refreshPose() {
+    if (!poseRequest) return;
+    stop();
+    const { mode, blend } = poseRequest;
+    paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
+  }
+
   inspectDrop(settings => {
     tuning = settings;
+    separateCatalog = settings.originalPractice || ['practice', 'cases'].some(key =>
+      settings.palettes[key] || Object.values(settings.appearances[key]).some(group => Object.keys(group).length));
+    const sky = paletteFor('interior', settings.palettes);
+    camera.sky = shaderPalette(sky);
+    sky.forEach((value, i) => layer.parentElement.style.setProperty('--sky-' + i, value));
     model.setPreviewEmotion(settings.emotion);
     if (dialogue) publishPresence();
     poses = new WeakMap();
-    if (poseRequest) {
-      stop();
-      const { mode, blend } = poseRequest;
-      paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
-    }
+    refreshPose();
+    if (dialogue && model.getSnapshot().paused) paintOrb();
   });
 
   return {
     material,
     setMode,
+    setCatalogProgress(progress) {
+      if (!tuning || progress === catalogProgress) return;
+      catalogProgress = progress;
+      if (separateCatalog) refreshPose();
+    },
     setDive(depth) {
       camera.depth = depth;
       if (current) paintShape(current.silhouette);

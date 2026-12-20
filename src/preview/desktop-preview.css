@@ -259,21 +259,39 @@
   color: #f0f0f0;
   font: inherit;
 }
-.stand-swatches {
+.stand-palettes, .stand-colors {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 18px;
 }
-.stand-swatches input {
+.stand-colors { gap: 6px; }
+.stand-color {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 82px;
+  align-items: center;
+  gap: 10px;
+  color: #c1c1c1;
+}
+.stand-color input {
   width: 100%;
   min-width: 0;
-  height: 39px;
-  padding: 2px;
+  height: 34px;
   border: 0;
   border-radius: 5px;
-  background: none;
+}
+.stand-color input[type="color"] {
+  padding: 0;
+  background: transparent;
   cursor: pointer;
 }
+.stand-color input::-webkit-color-swatch-wrapper { padding: 2px 0; }
+.stand-color input::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.stand-color input[type="text"] {
+  background: #2b2b2b;
+  color: #efefef;
+  text-align: center;
+  font: 12px var(--speaker-font);
+}
+.stand-color input:disabled { opacity: .6; cursor: default; }
 .stand-inspection {
   min-height: 1em;
   color: #b6b6b6;

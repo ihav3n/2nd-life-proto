@@ -9,11 +9,10 @@ import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
 import { mountPortrait } from '../features/profile/volume/volume.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
-import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
+import { createModeArtwork, dialogueArtwork, reviewArtwork, signupArtwork, signupSuccess } from '../entity/ModeEntity.jsx';
 import { createScene } from './scene.js';
 import { cameraProgressCurve, motionTime, profileDepth, profileEasing } from '../preview/preview-tuning.js';
 
-const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
 const tabYaw = offset => offset * .72;
 const tabDepth = angle => Math.cos(angle) - 1;
@@ -234,6 +233,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (scene.current !== 'chooser' || travel) return;
     // The first ResizeObserver delivery is a measurement, not a swipe.
     if (stage.isFlying() && chooser.scrollFraction() === 0) return;
+    artwork.setCatalogProgress(chooser.scrollFraction());
     const pose = chooser.artworkPose(boxBetween);
     stage.follow(pose.rect, pose.opacity);
   }
@@ -302,8 +302,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     const anchor = artworkAnchor(destination);
     const modeId = destination === 'chooser' ? selectedMode : destination;
-    if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
-    else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
+    if (destination === 'case') artwork.setMode(dialogueArtwork);
+    else if (destination === 'review') artwork.setMode(reviewArtwork);
+    else if (destination === 'signup') artwork.setMode(signup.dataset.step === 'done' ? signupSuccess : signupArtwork);
     else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
     stage.show(anchor, {
       from: origin,
@@ -354,7 +355,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       ];
       return;
     }
-    artwork.setMode(modes[modeIndex('reflection')]);
+    artwork.setMode(signupArtwork);
     if (anchor || stage.isOrbVisible()) stage.show(anchor, { duration: motionTime('modes', 520) });
   }).observe(signup, { attributeFilter: ['data-step'] });
   new ResizeObserver(() => {

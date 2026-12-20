@@ -1,3 +1,4 @@
+import { activeDropScene, dropScenes, introScenes } from './drop-scenes.js';
 import { clearTestProgress } from './preview-environment.js';
 import { mountStandTuning } from './desktop-tuning.js';
 import { standReplays } from './preview-tuning.js';
@@ -17,13 +18,17 @@ const deviceAliases = new Map([['compact', 'se'], ['standard', '12'], ['large', 
 const scenes = [
   ['flow', 'Обычный запуск'],
   ['intro', 'Знакомство'],
+  ...dropScenes.filter(item => item.scene !== 'intro' && introScenes.includes(item.scene)).map(item => [item.scene, item.label]),
   ['quiz', 'Входной тест'],
   ['home', 'Выбор режима'],
   ['cases', 'Каталог кейсов'],
   ['dialogue', 'Диалог в практике'],
+  ['review', 'Разбор практики'],
   ['reflection', 'Рефлексия'],
+  ['reflection-chat', 'Рефлексия · чат'],
   ['profile', 'Профиль'],
   ['signup', 'Регистрация'],
+  ['signup-done', 'Регистрация · финал'],
   ['portrait', 'Пример портрета'],
 ];
 const stagePadding = 14;
@@ -83,7 +88,7 @@ export function mountDesktopPreview() {
   let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
   let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
-  if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) scene = 'home';
+  if (tool === 'drop' && !dropScenes.some(item => item.scene === scene)) scene = 'home';
   const initialReplay = standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
@@ -207,7 +212,15 @@ export function mountDesktopPreview() {
   function syncFrameStatus() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
-    tuning.syncScene(shell?.dataset.view);
+    if (tool === 'drop') {
+      const activeScene = activeDropScene(shell);
+      tuning.syncScene(activeScene);
+      if (activeScene && activeScene !== scene && frame.contentDocument.readyState === 'complete') {
+        scene = activeScene;
+        scenePicker.value = scene;
+        updateUrl();
+      }
+    }
   }
 
   // The frame can finish loading before React commits the screen tree.
@@ -219,6 +232,10 @@ export function mountDesktopPreview() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     if (shell) {
       statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+      for (const [selector, attribute] of [['#onboarding', 'data-step'], ['#signup', 'data-step'],
+        ['#reflection-screen', 'data-state'], ['#practice-categories', 'inert']]) {
+        statusAppearance.observe(shell.querySelector(selector), { attributeFilter: [attribute] });
+      }
     } else {
       const root = frame.contentDocument?.getElementById('root');
       if (root) screenReady.observe(root, { childList: true });
@@ -282,7 +299,7 @@ export function mountDesktopPreview() {
   toolPicker.addEventListener('change', () => {
     tool = toolPicker.value;
     desk.dataset.tool = tool;
-    if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) navigate('home');
+    if (tool === 'drop' && !activeDropScene(frame.contentDocument?.getElementById('space-shell'))) navigate('home');
     else {
       tuning.show(tool, scene);
       syncFrameStatus();

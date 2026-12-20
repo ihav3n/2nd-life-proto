@@ -1,5 +1,4 @@
 import { practiceMenuAppearance } from '../../../entity/mode-appearance.js';
-import { reflectionSky } from '../../../entity/reflection-interior.js';
 import { size, conversation } from './shapes.js';
 import { clamp, ease, mix } from './math.js';
 
@@ -48,13 +47,20 @@ export function softRenderer(canvas, fields, maxResolution) {
   const frame = ctx.createImageData(s, s),
     data = frame.data;
   const { sin, cos, abs, min, max, exp } = Math;
-  const { base, shadow, highlight, calm } = reflectionSky;
   return (pos, t, state, questionTime) => {
     const k = Math.floor(pos),
       u = pos - k;
     const start = max(0, 1 - pos);
     const dialog = ease(1, 2, pos),
       reply = ease(2, 3, pos);
+    const { intro, mind, question, answer, firstDrop, secondDrop, introSky } = state.palettes;
+    const [base, calm, highlight, shadow] = introSky;
+    const blendPalette = (from, to, amount) => from.flatMap((color, i) =>
+      color.map((channel, j) => mix(channel, to[i][j], amount)));
+    const first = blendPalette(question, firstDrop, reply);
+    const second = blendPalette(answer, secondDrop, reply);
+    const opening = blendPalette(intro, mind, min(1, pos));
+    const edit = mix(Number(state.palettes.introEdited), Number(state.palettes.mindEdited), min(1, pos));
     const shift = sin(u * Math.PI);
     const [ax, ay, bx, by] = conversation(questionTime);
     const blend = 0.085 + 0.21 * shift;
@@ -87,10 +93,10 @@ export function softRenderer(canvas, fields, maxResolution) {
         let d, side = 0, dropX = 0, dropY = 0, glowCenter = 0;
         if (pos < 1) d = mix(sample(fields[0], cx, py), sample(fields[1], cx, py), u);
         if (pos >= 1 && pos <= 2) {
-          const first = sample(fields[2], cx - ax, py - ay);
-          const second = sample(fields[3], cx - bx, py - by);
-          side = ease(-blend, blend, second - first);
-          d = max(first, second);
+          const leftField = sample(fields[2], cx - ax, py - ay);
+          const rightField = sample(fields[3], cx - bx, py - by);
+          side = ease(-blend, blend, rightField - leftField);
+          d = max(leftField, rightField);
           if (pos < 2) d = mix(sample(fields[1], cx, py), d, u);
         }
         if (pos > 2) {
@@ -128,31 +134,39 @@ export function softRenderer(canvas, fields, maxResolution) {
         const fade = skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
         const temp = .5 + .5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * .95 + cx * 5));
-        let red = 100 + 93 * folds + 53 * temp;
-        let green = 139 + 67 * folds + 24 * temp;
-        let blue = 230 + 25 * temp;
+        let tone = 0, tint = folds, glint = temp, shimmer = 0;
         if (dialog > 0 && d > -.2 && inside < 1) {
           const radius = mix(.218, .191, side);
           const lx = (cx - mix(.344 + ax, .678 + bx, side)) / mix(.241, .212, side);
           const ly = (py - mix(.332 + ay, .678 + by, side)) / radius;
           const X = mix(lx, dropX, reply), Y = mix(ly, dropY, reply);
           const dye = ease(.04, .96, swap * 1.66 - .32 + .23 * sin(3 * Y + X + .33 * t) - .28 * abs(X));
-          const tone = mix(side, 1 - side, dye * reply);
+          tone = mix(side, 1 - side, dye * reply);
           const thickness = clamp(d / mix(radius, .171, reply));
           const lum = bubbleLight(X * (1 - 2 * side), -Y, thickness, t + 2.1 * side);
-          const tint = ease(.18, .74, lum);
-          const glint = ease(.73, 1.26, lum);
-          const r = mix(mix(52, 11, tone), mix(154, 31, tone), tint);
-          const g = mix(mix(27, 56, tone), mix(87, 175, tone), tint);
-          const b = mix(mix(145, 150, tone), 255, tint);
-          red = mix(red, mix(r, 245 - 59 * tone, glint), dialog);
-          green = mix(green, mix(g, 207 + 42 * tone, glint), dialog);
-          blue = mix(blue, mix(b, 255, glint), dialog);
+          tint = ease(.18, .74, lum);
+          glint = ease(.73, 1.26, lum);
+          shimmer = .55 * temp * (1 - folds);
         }
         const gap = glowCenter * (1 - .74 * fade);
-        data[j] = gap * 202 + fade * red;
-        data[j + 1] = gap * 183 + fade * green;
-        data[j + 2] = gap * 255 + fade * blue;
+        for (let channel = 0; channel < 3; channel++) {
+          let color = channel === 0 ? 100 + 93 * folds + 53 * temp
+            : channel === 1 ? 139 + 67 * folds + 24 * temp : 230 + 25 * temp;
+          if (edit && dialog < 1) {
+            const pigment = mix(opening[channel], opening[channel + 3], temp * .55);
+            const body = mix(opening[channel + 9], pigment, .65 + .35 * folds);
+            color = mix(color, mix(body, opening[channel + 6], .45 * folds + .15 * temp), edit);
+          }
+          if (dialog > 0) {
+            const main = mix(first[channel], second[channel], tone);
+            const sheen = mix(first[channel + 3], second[channel + 3], tone);
+            const light = mix(first[channel + 6], second[channel + 6], tone);
+            const dark = mix(first[channel + 9], second[channel + 9], tone);
+            const bubble = mix(dark, mix(main, sheen, shimmer), tint);
+            color = mix(color, mix(bubble, light, glint), dialog);
+          }
+          data[j + channel] = gap * [202, 183, 255][channel] + fade * color;
+        }
         if (inside) {
           const lens = scale * (1.92 - 0.92 * depth);
           const X = (h - 0.5) * lens,

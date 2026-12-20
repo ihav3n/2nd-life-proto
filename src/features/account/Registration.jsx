@@ -1,3 +1,4 @@
+import { previewScene } from '../../preview/preview-environment.js';
 import { interfaceCopy } from '../../shared/interface-copy.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { NavButton } from '../../shared/NavButton.jsx';
@@ -13,8 +14,9 @@ const prompts = {
 };
 
 export function Registration({ navigate }) {
-  const [step, setStep] = useState('welcome');
-  const [draft, setDraft] = useState({});
+  const previewDone = previewScene() === 'signup-done';
+  const [step, setStep] = useState(previewDone ? 'done' : 'welcome');
+  const [draft, setDraft] = useState(previewDone ? { name: 'Саша' } : {});
   const [error, setError] = useState('');
   const panel = useRef(null);
   const title = useRef(null);

@@ -16,6 +16,7 @@ in vec2 uv;
 out vec4 frag;
 uniform float time;
 uniform float pos;
+uniform vec3 uIntro[4],uMind[4];
 
 `;
 
@@ -38,10 +39,11 @@ float emotionalVolumeContour(vec3 p){return 0.;}
 void main(){
  float face=1.-smoothstep(.0,1.,abs(pos-1.));
  float mirror=smoothstep(3.,4.,pos);
+ float opening=1.-smoothstep(.0,1.,pos);
  float gold=smoothstep(2.,3.,pos)*(1.-mirror);
- vec3 pigment=mix(vec3(.27,.38,.67),vec3(.26,.15,.61),face);
- vec3 light=mix(vec3(1.,.89,.73),vec3(.98,.64,.46),face);
- vec3 depth=mix(vec3(.068,.11,.26),vec3(.04,.31,.64),face);
+ vec3 pigment=mix(mix(vec3(.27,.38,.67),uIntro[0],opening),uMind[0],face);
+ vec3 light=mix(mix(vec3(1.,.89,.73),uIntro[2],opening),uMind[2],face);
+ vec3 depth=mix(mix(vec3(.068,.11,.26),uIntro[3],opening),uMind[3],face);
  pigment=mix(pigment,vec3(.32,.19,.62),gold);
  light=mix(light,vec3(1.,.82,.76),gold);
  pigment=mix(pigment,vec3(.039,.38,.83),mirror);
@@ -73,8 +75,11 @@ vec2 conversationFields(vec2 p){
 
 ${opalLightGLSL}
 
-vec3 bubbleTint(float lower){
- return mix(vec3(.605,.34,1.),vec3(.12,.686,1.),lower);
+uniform vec3 uQuestion[4],uAnswer[4],uFirstDrop[4],uSecondDrop[4];
+vec3 bubbleColor(int stop, float tone){
+ vec3 start=mix(uQuestion[stop],uAnswer[stop],tone);
+ vec3 end=mix(uFirstDrop[stop],uSecondDrop[stop],tone);
+ return mix(start,end,smoothstep(2.,3.,pos));
 }
 
 // Follow the same light through the speech silhouettes and the two drops.
@@ -88,14 +93,14 @@ vec3 bubble(vec2 local, float depth, float side, float tone){
  vec2 volume=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(point-.5)*2.28;
  vec3 ink=texture(cloud,.5+.5*volume).rgb;
  vec2 waves=opalWaves(point,t);
- vec3 tint=bubbleTint(tone);
+ vec3 tint=bubbleColor(0,tone);
  vec3 pearl=opalLight(point,t,ink,tint,waves.x,waves.y,1.);
  vec3 surface=opalSurface(pearl,local,volume,.68*t,thickness,parallax,
    ${practiceMenuAppearance.settings.highlightBrightness / 100});
  float lum=dot(surface,vec3(.2126,.7152,.0722));
- vec3 shade=mix(vec3(.205,.106,.57),vec3(.045,.22,.59),tone);
- vec3 light=mix(vec3(.96,.81,1.),vec3(.73,.975,1.),tone);
- vec3 iridescence=mix(vec3(.33,.51,1.),vec3(.27,.40,1.),tone);
+ vec3 shade=bubbleColor(3,tone);
+ vec3 light=bubbleColor(2,tone);
+ vec3 iridescence=bubbleColor(1,tone);
  vec3 dye=mix(tint,iridescence,.65*waves.y*(1.-waves.x));
  vec3 body=mix(shade,dye,smoothstep(.18,.74,lum));
  body=mix(body,light,smoothstep(.73,1.26,lum));
@@ -175,7 +180,7 @@ void main(){
  float shine=exp(-sqrt(field*field+.000037)*32.);
  vec3 pearl=vec3(.86,.92,1.);
  vec3 blue=vec3(.19,.55,1.);
- vec3 violet=vec3(.48,.33,.92);
+ vec3 violet=mix(vec3(.48,.33,.92),uIntro[1],intro);
  vec3 peach=vec3(1.,.55,.36);
  vec3 base=mix(blue,violet,mist);
  base=mix(base,peach,fold*fold*.76);
@@ -186,7 +191,7 @@ void main(){
  // A second contour of light travels through the temple.
  float inner=dist(p+vec2(.086+.014*sin(t*.7),-.026),1.);
  float edgeLight=exp(-sqrt(inner*inner+.000012)*28.);
- body+=face*(.25*edgeLight*pearl+.36*vec3(.75,.41,.18)*smoothstep(-.05,.06,-inner));
+ body+=face*(.25*edgeLight*pearl+.36*uMind[1]*smoothstep(-.05,.06,-inner));
  vec3 bloom=base;
  if(dialog>0.){
    float width=mix(.085+.21*morph,.026+.108*fx.z,reply);
@@ -202,7 +207,7 @@ void main(){
    float contact=exp(-dot((p-.5)*vec2(9.,5.),(p-.5)*vec2(9.,5.)));
    silk=mix(silk,pearl,.69*contact*fx.z*reply);
    body=mix(body,silk,dialog);
-   bloom=mix(base,bubbleTint(tone),dialog);
+   bloom=mix(base,bubbleColor(0,tone),dialog);
  }
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
  vec3 rim=shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48);
@@ -214,7 +219,7 @@ void main(){
      vec2 x=(radii-vec2(.17,.158))*44.;
      trail+=exp(-x*x)*(.21-.036*float(i));
    }
-   col+=fx.y*reply*(1.-skin)*(trail.x*vec3(.69,.46,1.)+trail.y*vec3(.41,.69,1.));
+   col+=fx.y*reply*(1.-skin)*(trail.x*uFirstDrop[0]+trail.y*uSecondDrop[0]);
  }
  if(fx.x>0.){
    vec2 flash=(p-vec2(.55,.53))*vec2(13.,5.);
@@ -329,9 +334,24 @@ function createDraw(gl, source, display, fbo, resolution) {
     gl.uniform1f(pass.time, t);
     gl.uniform1f(pass.pos, p);
   }
+  const sourceColors = [source.u('uIntro[0]'), source.u('uMind[0]')];
+  const displayColors = ['uIntro', 'uMind', 'uQuestion', 'uAnswer', 'uFirstDrop', 'uSecondDrop', 'uSky']
+    .map(name => display.u(name + '[0]'));
+  let uploaded;
   let last = -1,
     step = -1;
   return (p, t, state, questionTime) => {
+    if (uploaded !== state.palettes) {
+      uploaded = state.palettes;
+      const { intro, mind, question, answer, firstDrop, secondDrop, introSky } = uploaded;
+      const colors = [intro, mind, question, answer, firstDrop, secondDrop, introSky]
+        .map(palette => palette.flat().map(channel => channel / 255));
+      gl.useProgram(source.id);
+      sourceColors.forEach((location, i) => gl.uniform3fv(location, colors[i]));
+      gl.useProgram(display.id);
+      displayColors.forEach((location, i) => gl.uniform3fv(location, colors[i]));
+      last = -1;
+    }
     if (Math.abs(t - last) > 0.031 || Math.abs(step - p) > 0.08) {
       use(source, fbo, resolution, resolution, t, p);
       gl.uniform3f(rotate, 0.26 * Math.cos(t * 0.64), t * 0.3 + p * 0.55, 0.21 * Math.sin(t * 0.46));

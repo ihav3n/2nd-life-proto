@@ -1,3 +1,4 @@
+import { introScenes } from '../preview/drop-scenes.js';
 import { interfaceCopy } from '../shared/interface-copy.js';
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '../features/practice/scenario.js';
 import { createTypingCadence, prepareTypedLine } from '../shared/conversation/typing.js';
@@ -476,7 +477,7 @@ export function mountApp(model) {
   $('pause-home-button').addEventListener('click', showHome);
   $('reflect-review-button').addEventListener('click', () => spaces.reviewInReflection(dialogue.label));
 
-  elements.reviewButton.addEventListener('click', () => {
+  function showReview(focus = true) {
     const { title, paragraphs, takeaway } = dialogue.review;
     const heading = $('review-title');
     heading.textContent = interfaceCopy(title);
@@ -489,8 +490,9 @@ export function mountApp(model) {
     phase = 'review';
     spaces.show('review');
     publishState();
-    heading.focus({ preventScroll: true });
-  });
+    if (focus) heading.focus({ preventScroll: true });
+  }
+  elements.reviewButton.addEventListener('click', () => showReview());
 
   function showIntro(step = 0) {
     spaces.show('intro');
@@ -546,9 +548,17 @@ export function mountApp(model) {
   } else if (preview === 'dialogue') {
     const item = CASE_CATEGORIES[0].cases.find(({ id }) => id === INTRO_CASE_ID);
     spaces.show('case', { item, focus: false });
-  } else if (preview === 'intro' || query.get('scene') === 'intro') {
+  } else if (preview === 'review') {
+    paused = false;
+    showReview(false);
+  } else if (preview === 'reflection-chat') {
+    spaces.show('reflection', { focus: false });
+    spaces.prepareReflection();
+  } else if (preview === 'signup-done') {
+    spaces.show('signup', { focus: false });
+  } else if (introScenes.includes(preview) || query.get('scene') === 'intro') {
     spaces.show('intro');
-    onboardingController.show();
+    onboardingController.show(Math.max(0, introScenes.indexOf(preview)));
   } else if (preview === 'quiz') {
     startQuiz();
   } else if (preview === 'first-practice') {
@@ -560,7 +570,8 @@ export function mountApp(model) {
     spaces.show('intro');
     onboardingController.show();
   }
-  publishState();
+  // The direct chat preview has already published the guide’s active turn.
+  if (preview !== 'reflection-chat') publishState();
   if (standReplay) void playStandReplay(standReplay, spaces);
   document.fonts.ready.then(layoutConversation);
 

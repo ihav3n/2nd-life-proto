@@ -86,6 +86,40 @@ test('the preview follows the active palette without touching phone progress', a
   await expect(page.locator('#onboarding')).toBeVisible();
 });
 
+test('bubble palettes update independently and follow the exchange until overridden', async ({ page }) => {
+  await page.goto('/?desk=1&tool=drop&scene=bubbles');
+  const phone = page.frameLocator('iframe');
+  const palette = page.getByLabel('Палитра', { exact: true });
+  const upper = page.getByLabel('HEX · Верхнее облачко · Основной');
+  const lower = page.getByLabel('HEX · Нижнее облачко · Основной');
+  const first = page.getByLabel('HEX · Первая капля · Основной');
+  await expect(phone.locator('#onboarding')).toHaveAttribute('data-step', '2');
+  const original = await upper.inputValue();
+  const other = await lower.inputValue();
+  await upper.fill('#EF9812');
+  await expect(lower).toHaveValue(other);
+  await page.getByLabel('Нижнее облачко · Основной', { exact: true }).fill('#42d985');
+  await expect(lower).toHaveValue('#42D985');
+  await phone.locator('#onboarding-next').click();
+  await expect(palette).toHaveValue('exchange');
+  await expect(first).toHaveValue('#EF9812');
+  await first.fill('#CA16E0');
+  await palette.selectOption('bubbles');
+  await expect(phone.locator('#onboarding')).toHaveAttribute('data-step', '2');
+  await expect(upper).toHaveValue('#EF9812');
+  await page.reload();
+  await expect(upper).toHaveValue('#EF9812');
+  await page.getByRole('button', { name: 'Сбросить палитру · Верхнее облачко' }).click();
+  await expect(upper).toHaveValue(original);
+  await expect(lower).toHaveValue('#42D985');
+  await palette.selectOption('exchange');
+  await expect(first).toHaveValue('#CA16E0');
+  await page.getByRole('button', { name: 'Сбросить палитру · Первая капля' }).click();
+  await expect(first).toHaveValue(original);
+  await page.getByRole('button', { name: 'Сбросить настройки Color Drop' }).click();
+  await expect(page.getByLabel('HEX · Вторая капля · Основной')).toHaveValue(other);
+});
+
 test('the quiz produces a six-axis portrait', async ({ page }) => {
   await page.goto('/?desk=1&scene=quiz');
   const phone = page.frameLocator('iframe');

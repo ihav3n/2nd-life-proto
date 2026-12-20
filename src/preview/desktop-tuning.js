@@ -1,17 +1,14 @@
 import { createMotionCurve } from './motion-curve.js';
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
-import { modePalettes, modeAppearance } from '../entity/mode-appearance.js';
+import { paletteFor } from '../entity/drop-palettes.js';
+import { dropScenes, introScenes } from './drop-scenes.js';
+import { modeAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
   catalogDuration, defaultCatalogCurve, defaultProfileCurve, profilePerspective,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
 
-const paletteTargets = [
-  { id: 'practice', label: 'Практика', scene: 'home' },
-  { id: 'reflection', label: 'Рефлексия', scene: 'reflection' },
-  { id: 'dialogue', label: 'Диалог в практике', scene: 'dialogue' },
-];
 const numberFormat = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 });
 
 function element(tag, label, className) {
@@ -36,7 +33,7 @@ function labeledSelect(label, options) {
 
 export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   let settings = readStandSettings();
-  let paletteTarget = 'practice';
+  let target = dropScenes[0];
   let activeMode;
   let polling;
   const refreshers = [];
@@ -45,12 +42,13 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   panel.append(drop, motion);
 
   const save = () => writeStandSettings(settings, frame);
-  const comparing = () => paletteTarget === 'practice' && settings.drop.originalPractice;
-  const dropAppearance = () => comparing() ? { settings: {}, lighting: {}, rotation: {} } : settings.drop.appearances[paletteTarget];
+  const comparing = () => target.id === 'practice' && settings.drop.originalPractice;
+  const noOverrides = { settings: {}, lighting: {}, rotation: {} };
+  const dropAppearance = () => comparing() || !target.material ? noOverrides : settings.drop.appearances[target.id];
   const dropDefault = (group, key, fallback) =>
-    modeAppearance(paletteTarget, comparing())?.[group]?.[key] ?? fallback;
-  function showPalette(target) {
-    paletteTarget = target;
+    modeAppearance(target.material, comparing())?.[group]?.[key] ?? fallback;
+  function showPalette(next) {
+    target = next;
     refreshers.forEach(refresh => refresh());
   }
   function header(section, title, group) {
@@ -109,28 +107,82 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   }
 
   header(drop, 'Color Drop', 'drop');
-  const [paletteField, paletteSelect] = labeledSelect('Палитра', paletteTargets);
-  const swatches = element('div', undefined, 'stand-swatches');
-  const colors = modePalettes.practice.map((_, index) => {
-    const input = element('input');
-    input.type = 'color';
-    input.setAttribute('aria-label', 'Цвет ' + (index + 1));
-    swatches.append(input);
-    input.addEventListener('input', () => {
-      settings.drop.palettes[paletteTarget] = colors.map(control => control.value);
+  const [paletteField, paletteSelect] = labeledSelect('Палитра', dropScenes);
+  const swatches = element('div', undefined, 'stand-palettes');
+  function colorGroup(key, title) {
+    const group = element('section', undefined, 'stand-colors');
+    const heading = element('div', undefined, 'curve-heading');
+    const reset = element('button', 'Сбросить');
+    reset.type = 'button';
+    reset.setAttribute('aria-label', 'Сбросить палитру · ' + title);
+    reset.disabled = !settings.drop.palettes[key] || comparing();
+    reset.addEventListener('click', () => {
+      delete settings.drop.palettes[key];
       save();
+      refreshPalette();
     });
-    return input;
-  });
-  const refreshPalette = () => {
-    const palette = comparing() ? modePalettes.practice : settings.drop.palettes[paletteTarget] ?? modePalettes[paletteTarget];
-    colors.forEach((input, index) => { input.value = palette[index]; });
-    paletteSelect.value = paletteTarget;
-  };
+    heading.append(element('span', title), reset);
+    group.append(heading);
+    const colors = paletteFor(key, comparing() ? {} : settings.drop.palettes);
+    const names = key === 'introSky' || key === 'interior'
+      ? ['Фон', 'Под текстом', 'Свет', 'Тень']
+      : ['Основной', 'Перелив', 'Блик', 'Тень'];
+    colors.forEach((value, index) => {
+      const row = element('div', undefined, 'stand-color');
+      const picker = element('input');
+      picker.type = 'color';
+      picker.value = value;
+      const label = title + ' · ' + names[index];
+      picker.setAttribute('aria-label', label);
+      const hex = element('input');
+      hex.type = 'text';
+      hex.setAttribute('aria-label', 'HEX · ' + label);
+      hex.value = value.toUpperCase();
+      hex.spellcheck = false;
+      picker.disabled = hex.disabled = comparing();
+      function apply(color) {
+        const updated = [...paletteFor(key, settings.drop.palettes)];
+        updated[index] = color;
+        const overrides = settings.drop.palettes;
+        delete overrides[key];
+        const initial = paletteFor(key, overrides);
+        if (updated.some((hex, i) => hex.toLowerCase() !== initial[i].toLowerCase())) overrides[key] = updated;
+        reset.disabled = !overrides[key];
+        save();
+      }
+      picker.addEventListener('input', () => {
+        hex.value = picker.value.toUpperCase();
+        apply(picker.value);
+      });
+      hex.addEventListener('input', () => {
+        const digits = hex.value.trim().replace(/^#/, '');
+        if (!/^[a-f0-9]{6}$/i.test(digits)) return;
+        picker.value = '#' + digits;
+        apply(picker.value);
+      });
+      hex.addEventListener('focus', () => hex.select());
+      hex.addEventListener('blur', () => { hex.value = picker.value.toUpperCase(); });
+      hex.addEventListener('keydown', event => { if (event.key === 'Enter') hex.blur(); });
+      row.append(picker, element('span', names[index]), hex);
+      group.append(row);
+    });
+    return group;
+  }
+  function refreshPalette() {
+    paletteSelect.value = target.id;
+    if (target.pair) {
+      const titles = target.id === 'bubbles'
+        ? ['Верхнее облачко', 'Нижнее облачко']
+        : ['Первая капля', 'Вторая капля'];
+      swatches.replaceChildren(...target.pair.map((key, index) => colorGroup(key, titles[index])));
+    } else {
+      swatches.replaceChildren(colorGroup(target.id, 'Цвета'));
+    }
+  }
   refreshers.push(refreshPalette);
   paletteSelect.addEventListener('change', () => {
-    showPalette(paletteSelect.value);
-    onScene(paletteTargets.find(target => target.id === paletteTarget).scene);
+    const next = dropScenes.find(item => item.id === paletteSelect.value);
+    onScene(next.scene);
   });
   const inspection = element('p', undefined, 'stand-inspection');
   drop.append(paletteField, swatches, inspection);
@@ -167,7 +219,6 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     settings.drop.emotion = emotionSelect.value;
     save();
     if (emotionSelect.value) {
-      showPalette('dialogue');
       onScene('dialogue');
     }
   });
@@ -178,17 +229,19 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     { id: 'original', label: 'Исходная' },
   ]);
   drop.insertBefore(versionField, swatches);
-  const editable = drop.querySelectorAll('.stand-group input, .stand-group select, .stand-swatches input');
+  const editable = drop.querySelectorAll('.stand-group input, .stand-group select');
   refreshers.push(() => {
-    versionField.hidden = paletteTarget !== 'practice';
-    highlights.parentElement.hidden = comparing();
+    versionField.hidden = target.id !== 'practice';
+    highlights.parentElement.hidden = comparing() || !target.material;
+    material.parentElement.hidden = light.parentElement.hidden = !target.material;
+    emotionField.hidden = !target.material;
     version.value = comparing() ? 'original' : 'current';
     editable.forEach(control => { control.disabled = comparing(); });
   });
   version.addEventListener('change', () => {
     settings.drop.originalPractice = version.value === 'original';
     save();
-    showPalette(paletteTarget);
+    showPalette(target);
   });
 
   header(motion, 'Анимации', 'motion');
@@ -243,7 +296,10 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     if (activeMode === 'drop') {
       const orb = shell?.querySelector('.mode-material');
       let text = 'Капля вне кадра';
-      if (orb && !orb.hidden) {
+      const intro = shell?.querySelector('#onboarding-entity');
+      if (intro && introScenes.includes(target.scene)) {
+        text = intro.dataset.renderer === 'webgl' ? 'WebGL' : 'Резервная отрисовка';
+      } else if (orb && !orb.hidden) {
         const renderer = orb.querySelector('canvas') ? 'WebGL' : 'Резервная отрисовка';
         const reaction = !orb.classList.contains('dialogue-entity') ? '' :
           emotionCatalog.find(entry => entry.id === orb.dataset.emotion)?.label;
@@ -271,17 +327,17 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
       drop.hidden = mode !== 'drop';
       motion.hidden = mode !== 'motion';
       clearInterval(polling);
-      if (mode === 'drop') showPalette(paletteTargets.find(target => target.scene === scene)?.id ?? 'practice');
+      if (mode === 'drop') showPalette(dropScenes.find(item => item.scene === scene) ?? dropScenes[0]);
       if (mode !== 'view') {
         inspect();
         polling = setInterval(inspect, 300);
       }
     },
     inspect,
-    syncScene(view) {
+    syncScene(scene) {
       if (activeMode !== 'drop') return;
-      const target = { chooser: 'practice', reflection: 'reflection', case: 'dialogue', review: 'dialogue' }[view];
-      if (target && target !== paletteTarget) showPalette(target);
+      const next = dropScenes.find(item => item.scene === scene);
+      if (next && next !== target) showPalette(next);
     },
   };
 }

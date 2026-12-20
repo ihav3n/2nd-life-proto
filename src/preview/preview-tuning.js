@@ -1,3 +1,5 @@
+import { dropPalettes } from '../entity/drop-palettes.js';
+import { dropScenes } from './drop-scenes.js';
 import { cubicBezier } from '../shared/cubic-bezier.js';
 import { isTestFrame } from './preview-environment.js';
 import preset from '../entity/presets/color-drop-2.json';
@@ -63,7 +65,7 @@ export const standReplays = [
   { id: 'intro', label: 'Следующая карточка онбординга', scene: 'intro' },
 ];
 
-const dropTargets = ['practice', 'reflection', 'dialogue'];
+const dropTargets = dropScenes.filter(scene => scene.material).map(scene => scene.id);
 const hexColor = /^#[0-9a-f]{6}$/i;
 const speeds = [.25, .5, .75, 1, 1.5, 2];
 const curves = {
@@ -95,11 +97,13 @@ function normalizeCurve(points) {
 export function normalizeStandSettings(input) {
   const palettes = {};
   const appearances = {};
-  for (const key of dropTargets) {
+  for (const key of Object.keys(dropPalettes)) {
     const colors = input?.drop?.palettes?.[key];
     if (Array.isArray(colors) && colors.length === 4 && colors.every(color => typeof color === 'string' && hexColor.test(color))) {
       palettes[key] = colors;
     }
+  }
+  for (const key of dropTargets) {
     // Keep legacy shared adjustments on the original Practice preview.
     const source = input?.drop?.appearances?.[key] ?? (key === 'practice' ? input?.drop : undefined);
     appearances[key] = normalizeDropAppearance(source);
