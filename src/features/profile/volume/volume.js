@@ -242,20 +242,25 @@ export function mountPortrait(portrait, metrics, transition) {
       button.style.transform='translate3d('+px+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
 
-      // The bottom of the frame already connects to the lower markers.
-      // Continue each leader outside the frame, leaving room around the pin.
+      // Continue the projected vertical rib from the pin or the lower rim.
+      // Keep the curve monotone so it never hooks back towards the map.
       const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
-      const start = dy > 0 ? edgeY + 2 : edgeY - markerRadius - 2;
+      const start = dy > 0 ? edgeY : edgeY - markerRadius;
       const end = py - Math.sign(dy) * offset;
-      const length = (end - start) * Math.sign(dy);
+      const span = end - start;
+      const length = span * Math.sign(dy);
       if (alpha > 0 && length > 4) {
-        const direction = side ? Math.sign(dx) : Math.sign(dy);
-        const bend = direction * Math.min(6, length * .21);
+        const drift = side ? px - edgeX : Math.sign(dy) * 4;
+        const shift = clamp(drift, -length * .26, length * .26);
+        const opacity = alpha * clamp((length - 4) / 10, 0, 1);
+        const stroke = ctx.createLinearGradient(0, start, 0, end);
+        stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');
+        stroke.addColorStop(1, 'rgba(212,224,248,' + .08 * opacity + ')');
         ctx.beginPath();
         ctx.moveTo(edgeX, start);
-        ctx.bezierCurveTo(edgeX + bend, start + (end - start) * .35,
-          px + bend, end - (end - start) * .2, px, end);
-        ctx.strokeStyle = 'rgba(212,224,248,' + .4 * alpha * clamp((length - 4) / 10, 0, 1) + ')';
+        ctx.bezierCurveTo(edgeX, start + span * .46,
+          edgeX + shift * .76, start + span * .72, edgeX + shift, end);
+        ctx.strokeStyle = stroke;
         ctx.lineWidth = .85;
         ctx.setLineDash([]);
         ctx.stroke();
