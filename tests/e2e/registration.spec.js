@@ -51,6 +51,36 @@ test('guest settings use a custom picker and keep uncommitted choices local', as
   await expect(picker).toHaveAccessibleName('Местоимения Не указывать');
 });
 
+test('settings focus is visible for keyboard navigation and suppressed after touch', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openPractice(page);
+    await page.locator('[data-space="profile"]').tap();
+    const settings = page.locator('#profile-edit-button');
+    const sheet = page.locator('#profile-editor');
+    await settings.tap();
+    await sheet.getByRole('button', { name: 'Закрыть настройки' }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(settings).toHaveCSS('outline-style', 'none');
+
+    await page.locator('#profile-screen').focus();
+    await page.keyboard.press('Tab');
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+    // Simulate a browser that keeps :focus-visible after switching to touch.
+    await settings.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+    expect(await settings.evaluate(button => button.matches(':focus-visible'))).toBe(true);
+    await expect(settings).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+  } finally {
+    await page.close();
+  }
+});
+
 test('email, retry, profile details, practice, saved settings and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openPractice(page);

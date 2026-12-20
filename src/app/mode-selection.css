@@ -145,7 +145,10 @@
 }
 .mode-open { top: 18%; width: 82%; height: 62%; border-radius: 20px; }
 .mode-open:focus-visible { outline-offset: -4px; }
-.space-shell[data-pointer-navigation] :is(.mode-open, .case-carousel):focus-visible { outline: none; }
+/* Mobile browsers can keep keyboard-style focus after closing a sheet by touch. */
+.space-shell[data-pointer-navigation] :is(.mode-open, .case-carousel, #profile-edit-button):focus-visible {
+  outline: none;
+}
 
 .space-tabs {
   position: absolute;
