@@ -346,11 +346,12 @@ void main() {
   // Keep one volume and one animation clock across the entire swipe.
   vec2 chartPoint = (chartUV - .5) / max(.01, uPortraitRadius);
   uv = mix(uv, chartPoint * vec2(1.22, -1.22), morph);
+  float r = length(uv);
+  float pixelWidth = fwidth(r);
   if (coverage == 0. && uDive <= .57 && outsidePlasma(uv)) {
     fragColor = vec4(0.0);
     return;
   }
-  float r = length(uv);
   vec2 pd = uv / max(r, 1.0);
   float z = sqrt(max(1.0 - dot(pd, pd), 0.0));
   vec3 n = vec3(pd, z);
@@ -391,17 +392,25 @@ void main() {
   float alpha=max(volume.a,max(outCol.r,max(outCol.g,outCol.b)));
   outCol/=max(alpha,.0001);
   if (uSurfaceFocus > 0.) {
-    // Tighten the illuminated body while leaving the faint outer volume.
-    float body = smoothstep(.34, .58, alpha);
-    alpha = mix(alpha, body, uSurfaceFocus * .76);
-
-    // One curved glint follows the same deformation as the drop.
-    vec2 arc = (uv - vec2(-.18, .08)) * vec2(.86, 1.18);
-    float ridge = length(arc) - .56;
-    float arcLight = exp(-ridge * ridge / .0035)
-      * smoothstep(.16, .50, arc.y - .28 * arc.x)
-      * smoothstep(-.30, .32, -arc.x) * body;
-    outCol = mix(outCol, vec3(.96, .98, 1.), arcLight * uSurfaceFocus * .32);
+    // Use the warped surface for coverage, independent of the light inside.
+    float radius = .94;
+    float feather = max(.005 + uSoft * .025, .55 * pixelWidth);
+    float body = 1. - smoothstep(radius - feather, radius + feather, r);
+    vec2 surface = uv / radius;
+    float height = sqrt(max(0., 1. - dot(surface, surface)));
+    vec3 normal = normalize(vec3(surface, height));
+    vec3 key = normalize(vec3(.18, .86, .55));
+    float diffuse = max(0., dot(normal, key));
+    float glint = pow(max(0., dot(normal, normalize(vec3(.23, .62, .75)))), 68.);
+    vec3 silver = vec3(.55, .60, .69) * (.19 + .51 * diffuse);
+    vec3 lit = silver + outCol * alpha * (.35 + .26 * height);
+    lit += vec3(.18, .19, .21) * glint;
+    // Keep a low-energy halo outside without amplifying thin, bright layers.
+    float surfaceAlpha = mix(alpha * .08, 1., body);
+    vec3 surfaceColor = mix(outCol * alpha * .08, lit, body);
+    vec3 color = mix(outCol * alpha, surfaceColor, uSurfaceFocus);
+    alpha = mix(alpha, surfaceAlpha, uSurfaceFocus);
+    outCol = color / max(alpha, .0001);
   }
 
   // Grain plus an always-on deband dither, stepped to 24 frames per loop so it

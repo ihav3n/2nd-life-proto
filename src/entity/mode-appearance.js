@@ -20,6 +20,6 @@ export const practiceMenuAppearance = {
     refraction: .85,
     glow: .52,
   },
-  lighting: { intensity: .65, size: .35 },
+  lighting: { intensity: .24, size: .44, dispersion: .2 },
   rotation: { speed: 18 },
 };
