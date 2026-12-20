@@ -416,14 +416,21 @@ void main() {
     dye = mix(dye, vec3(1.,.55,.36), waves.x * waves.x * .76);
     vec3 pearl = opalLight(point, uOpalTime, outCol, dye, waves.x, waves.y, 1.);
     // Longer paths through the center carry more light than the thin edges.
-    float shade = .48 + .55 * thickness + .18 * dot(uv, vec2(.37, .93));
+    float shade = .58 + .42 * thickness + .18 * dot(uv, vec2(.37, .93));
     vec2 fold = uv - .18 * parallax;
     float ridge = fold.y - .36 + .64 * fold.x * fold.x + .21 * fold.x;
     float span = exp(-3. * fold.x * fold.x);
     float shadow = exp(-11. * ridge * ridge) * span;
     float scatter = exp(-55. * (ridge - .19) * (ridge - .19)) * span;
     vec3 surface = pearl * shade * (1. - vec3(.39,.32,.17) * shadow);
-    surface += vec3(.19,.21,.25) * scatter * thickness;
+    // Light catches the overlapping folds at different depths.
+    vec2 warm = cloud + vec2(.38 * cos(phase), .39 * sin(phase + .8));
+    warm.y += .14 * sin(4. * warm.x + phase);
+    float flare = exp(-dot(warm * vec2(23., 58.), warm));
+    vec2 cool = cloud - vec2(.39 * sin(phase + .4), .42 * cos(phase + .2));
+    float glint = exp(-dot(cool, cool) * 84.);
+    surface += thickness * (vec3(.23,.25,.32) * scatter
+      + vec3(1.12,.84,.68) * flare + vec3(.54,.46,.58) * glint);
     pearl = mix(pearl, surface, uSurfaceFocus);
     float luminance = dot(pearl, vec3(.2126, .7152, .0722));
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
@@ -444,7 +451,7 @@ void main() {
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
   if (uSurfaceFocus > 0.) {
     // Limit coverage to the moving contour. Keep the original volume inside.
-    float feather = max(.00825, 1.05 * pixelWidth);
+    float feather = max(.028, 1.05 * pixelWidth);
     float body = 1. - smoothstep(.94 - feather, .94 + feather, r);
     fragColor *= mix(1., body, uSurfaceFocus);
   }
