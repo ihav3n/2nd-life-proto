@@ -8,10 +8,8 @@ const question =
   'M134 46 C191 43 233 77 234 130 C235 185 192 220 137 220 C109 220 103 212 88 223 C79 229 64 234 51 233 Q43 232 49 226 C66 207 69 195 59 181 C48 166 42 150 42 130 C42 83 82 49 134 46 Z';
 const response =
   'M271 195 C318 195 355 228 355 272 C355 289 350 303 341 316 C332 330 337 343 349 355 Q356 362 346 362 C329 361 318 355 307 348 C296 341 288 348 268 347 C221 346 187 311 187 270 C187 226 222 195 271 195 Z';
-const hexagon =
-  'M196 81 L338 140 Q347 144 347 156 L341 260 Q340 270 330 274 L208 323 Q197 328 186 323 L68 272 Q58 268 57 255 L54 145 Q54 134 64 130 L179 80 Q188 77 196 81Z';
 export const size = 400;
-const paths = [drop, mind, question, response, hexagon];
+const paths = [drop, mind, question, response];
 
 // Seed subpixel contour points from the path's coverage. Propagate the nearest
 // point in two sweeps, always comparing straight-line squared distances.

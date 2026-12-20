@@ -22,7 +22,7 @@ function makeLightField(sample) {
 
 // Project the six heat sources into a relief of fine luminous grains. The same
 // orthographic camera projects the base grid, the particles and the hit targets.
-export function createTerrain(axes) {
+export function createTerrain(axes, { transparent = false } = {}) {
   const { peak, sample, summit, radius } = createHeatField(axes);
   const lighting = makeLightField(sample);
   let seed = 2137;
@@ -52,9 +52,9 @@ export function createTerrain(axes) {
   }
   const grains = Float32Array.from(points);
   const soft = document.createElement('canvas');
-  const blur = soft.getContext('2d',{alpha:false});
+  const blur = soft.getContext('2d',{alpha:transparent});
   const layer = document.createElement('canvas');
-  const ink = layer.getContext('2d',{alpha:false});
+  const ink = layer.getContext('2d',{alpha:transparent});
   let image, pixels, glow, density, scratch;
   // Separable box filters give each point a continuous falloff on both renderers.
   function smooth(input, output, width, height, stride, row, r) {
@@ -128,7 +128,13 @@ export function createTerrain(axes) {
       glow.data[j]=density[j]*norm;
       glow.data[j+1]=density[j+1]*norm;
       glow.data[j+2]=density[j+2]*norm;
-      glow.data[j+3]=255;
+      // Keep the same additive light over black without painting a black
+      // rectangle over the moving artwork behind a transparent preview.
+      const alpha = transparent ? Math.max(glow.data[j],glow.data[j+1],glow.data[j+2]) : 255;
+      glow.data[j+3]=alpha;
+      if (alpha && alpha < 255) {
+        for (let k=0; k<3; k++) glow.data[j+k] *= 255/alpha;
+      }
     }
     // Inside the cloud the grains are far apart. Scatter the same light
     // between them, then let the projected density take over as we leave.

@@ -161,7 +161,11 @@ test('desktop reflection keeps the preview status and hovered send action readab
   expect((await flatActionStyle(send)).color).toBe('rgb(255, 255, 255)');
   await page.mouse.move(0, 0);
   await page.mouse.up();
-  await phone.locator('#reflection-composer .talk-cancel').click();
+  await expect(phone.locator('#reflection-composer .talk-cancel')).toHaveCount(0);
+  await send.press('Escape');
+  await phone.locator('#reflection-composer .talk-reply').click();
+  await phone.locator('#reflection-transcript').click({ position: { x: 10, y: 20 } });
+  await expect(send).toBeHidden();
   await phone.locator('[data-space="reflection"]').click();
   await expect(page.locator('.preview-device')).not.toHaveAttribute('data-light-status');
 });

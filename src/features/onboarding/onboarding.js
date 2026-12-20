@@ -179,7 +179,7 @@ export function mountOnboarding({ onComplete }) {
     const reveal = (element, delay, distance, scale = 1) => element.animate([
       { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
       { opacity: 1, transform: 'none' },
-    ], { delay, duration: motionTime('intro', 740), easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
+    ], { delay, duration: motionTime('intro', 820), easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
     return [
       reveal(quizCard.querySelector('.quiz-chart'), travel * .32, 0, .81),
       reveal(quizCard.querySelector('h1'), travel * .48, 14),
@@ -194,7 +194,7 @@ export function mountOnboarding({ onComplete }) {
     carousel.cancel();
     if (!reduceMotion.matches) {
       const start = performance.now();
-      const duration = motionTime('intro', 1240) * Math.abs(to - from);
+      const duration = motionTime('intro', 1340) * Math.abs(to - from);
       const reveal = to ? revealOffer(duration) : [];
       await new Promise(resolve => {
         function tick(now) {

@@ -51,6 +51,8 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(start).toHaveAttribute('data-focused-on-tap', 'true');
   await expect(input).toBeFocused();
   await expect(page.locator('#reflection-screen')).toHaveAttribute('data-state', 'chat');
+  const emptyInput = page.locator('#reflection-composer textarea:placeholder-shown');
+  await expect(emptyInput).toHaveAttribute('placeholder', 'Ваш ответ');
   const send = page.locator('#reflection-composer .talk-send');
   // Mobile WebKit emulation doesn't display the OS keyboard. Model its visible area.
   await page.evaluate(() => {
@@ -65,6 +67,7 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(input).toBeFocused();
   await expect(page.locator('#reflection-transcript')).toContainText('С чего хочется начать');
   await input.fill('Непросто');
+  await expect(emptyInput).toHaveCount(0);
   await input.press('Enter');
   await input.pressSequentially('сказать нет');
   await expect(input).toHaveValue('Непросто\nсказать нет');
@@ -75,6 +78,7 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(transcript).not.toContainText('С чего хочется начать');
   await expect(transcript).toContainText('Кому вам было трудно отказать');
   await expect(input).toHaveValue('');
+  await expect(emptyInput).toBeVisible();
   await expect(page.locator('#reflection-archive-open')).toBeVisible();
   await input.fill('Коллеге');
   await expectBalancedTurn(page.locator('#reflection-screen'));
@@ -173,7 +177,8 @@ for (const mode of ['reflection', 'practice']) {
       expect(rect.height + rect.y).toBeGreaterThan(568);
     }
     await expectConversationArt();
-    await expect(input).not.toHaveAttribute('placeholder');
+    if (mode === 'reflection') await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
+    else await expect(input).not.toHaveAttribute('placeholder');
     await expect(send).toBeEnabled();
     await send.tap();
     await expect(input).toBeFocused();

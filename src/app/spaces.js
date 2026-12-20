@@ -256,7 +256,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function show(destination = 'chooser', options = {}) {
     if (destination === 'profile-edit') {
       profileNameInput.value = getIdentity().name ?? '';
-      profileForm.elements.pronouns.value = profilePronouns ?? getIdentity().pronouns ?? '';
+      const pronouns = profilePronouns ?? getIdentity().pronouns ?? '';
+      // A RadioNodeList may ignore setting its value to the empty choice.
+      for (const choice of profileForm.elements.pronouns) choice.checked = choice.value === pronouns;
       openSheet(editor);
       return;
     }

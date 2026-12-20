@@ -162,6 +162,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   const keyboard = composer.querySelector('.talk-keyboard');
   const send = composer.querySelector('.talk-send');
   const line = draft.querySelector('.talk-line');
+  if (panel.dataset.placeholder) line.dataset.placeholder = panel.dataset.placeholder;
   const tabs = screen.closest('.space-shell').querySelector('.space-tabs');
   let answer = '';
   let cancelTyping;
@@ -203,7 +204,10 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   }
 
   opener.addEventListener('click', open);
-  composer.querySelector('.talk-cancel').addEventListener('click', () => close(true));
+  // The stand hides its tabs while the mock keyboard is open.
+  screen.querySelector('.talk-scroll').addEventListener('click', event => {
+    if (!answer && !draft.contains(event.target)) close(true);
+  });
   screen.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || panel.hidden) return;
     event.preventDefault();

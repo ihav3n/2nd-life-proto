@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test';
-import { openPractice } from './onboarding.js';
+import { openPractice, openQuizOffer } from './onboarding.js';
+
+test('the quiz title is centered between the safe area and the first portrait label', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?plain=1');
+  const safeTop = 59;
+  await page.addStyleTag({ content: `:root { --safe-top: ${safeTop}px; }` });
+  await openQuizOffer(page);
+  await page.locator('#quiz-start').click();
+  for (let i = 0; i < 6; i++) await page.locator('#quiz-answers button').first().click();
+  const chart = page.locator('#quiz-result-chart');
+  await expect(chart.locator('h1')).toBeFocused();
+  const { above, below } = await chart.evaluate(async (node, inset) => {
+    await document.fonts.ready;
+    const title = node.querySelector('h1').getBoundingClientRect();
+    const labels = [...node.querySelectorAll('.axis')].map(axis => axis.getBoundingClientRect().top);
+    return { above: title.top - inset, below: Math.min(...labels) - title.bottom };
+  }, safeTop);
+  expect(above).toBeGreaterThan(0);
+  expect(Math.abs(above - below)).toBeLessThan(1);
+});
 
 test('quiz and profile show the same six interactive scores without overlap at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -20,11 +40,15 @@ test('quiz and profile show the same six interactive scores without overlap at 3
   for (const prefix of ['quiz-result', 'profile']) {
     const chart = page.locator('#' + prefix + '-chart.volume-portrait');
     await expect(chart.locator('.volume-scene canvas')).toBeVisible();
+    await expect(chart.locator('.volume-hint')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(chart.locator('button.pin')).toHaveCount(6);
     await expect(chart.locator('svg [data-portrait-ring]')).toHaveCount(0);
     await expect(page.locator('#' + prefix + '-metrics')).toHaveCount(0);
     const axes = chart.locator('.axes button.axis');
     await expect(axes.locator('span')).toHaveText(names);
+    for (const label of await axes.locator('span').all()) {
+      await expect(label).toHaveCSS('font-family', /JetBrains Mono/);
+    }
     await expect(axes.locator('strong')).toHaveText(scores);
     const labels = await axes.evaluateAll(async nodes => {
       await document.fonts.ready;
@@ -58,6 +82,8 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     }
     const detail = chart.locator('.readout[aria-hidden="false"]');
     await expect(detail).toBeVisible();
+    await expect(detail.locator('h2')).toHaveCSS('font-family', /JetBrains Mono/);
+    await expect(detail.locator('.meaning')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.score')).toHaveText(scores.at(-1));
     await chart.locator('.switch button').last().click();
     await expect(detail.locator('.score')).toHaveText(scores[0]);

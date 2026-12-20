@@ -149,7 +149,13 @@ test('preview keyboard and history are reachable after a reflection reply', asyn
   const phone = page.frameLocator('iframe');
   await phone.locator('#reflection-start').click();
   const keyboard = phone.locator('#reflection-composer .talk-keyboard');
+  const draft = phone.locator('#reflection-draft .talk-line');
+  const placeholder = () => draft.evaluate(line => getComputedStyle(line, '::after').content);
+  await expect(keyboard).toBeFocused();
+  await expect(phone.getByRole('button', { name: 'Отмена', exact: true })).toHaveCount(0);
+  await expect.poll(placeholder).toBe('"Ваш ответ"');
   await keyboard.click();
+  await expect.poll(placeholder).toBe('none');
   await phone.locator('#reflection-composer .talk-send').click();
   await phone.locator('#reflection-archive-open').click();
   const pair = phone.locator('#reflection-archive li');
@@ -157,6 +163,7 @@ test('preview keyboard and history are reachable after a reflection reply', asyn
   await expect(pair).toContainText('Мне трудно отказывать');
   await phone.locator('#reflection-archive-back').click();
   await expect(keyboard).toBeInViewport();
+  await expect.poll(placeholder).toBe('"Ваш ответ"');
   await keyboard.click();
   await phone.locator('#reflection-archive-open').click();
   await expect(phone.locator('#reflection-archive-back')).toBeFocused();
