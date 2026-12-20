@@ -27,7 +27,13 @@ const originalPractice = {
 
 export const practiceMenuAppearance = {
   ...originalPractice,
-  settings: { ...originalPractice.settings, surfaceFocus: 1 },
+  settings: {
+    ...originalPractice.settings,
+    surfaceFocus: 1,
+    haloDensity: 55,
+    haloBlur: 141,
+    highlightBrightness: 144,
+  },
 };
 
 export function practiceAppearance(original) {
