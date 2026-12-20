@@ -169,3 +169,25 @@ test('desktop reflection keeps the preview status and hovered send action readab
   await phone.locator('[data-space="reflection"]').click();
   await expect(page.locator('.preview-device')).not.toHaveAttribute('data-light-status');
 });
+
+test('touch focus stays quiet on the practice scroll, hint and pause controls', async ({ page }) => {
+  await page.goto('/?desk=1&scene=cases');
+  const app = page.frameLocator('iframe');
+  const scroll = app.locator('#practice-scroll');
+  const exit = app.locator('#exit-practice');
+  await scroll.focus();
+  await expect(scroll).toHaveCSS('outline-style', 'none');
+  await app.locator('.case-card:not([inert]) .case-hints').click();
+  await app.locator('.case-card:not([inert]) .case-start').click();
+  await expect(exit).toBeFocused();
+  await expect(exit).toHaveCSS('outline-style', 'none');
+  await app.locator('#hint-button').click();
+  await expect(app.locator('#close-hint-button')).toHaveCSS('outline-style', 'none');
+  await app.locator('#close-hint-button').click();
+  await exit.click();
+  await expect(app.locator('#resume-button')).toBeFocused();
+  await expect(app.locator('#resume-button')).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await expect(app.locator('#reset-button')).toBeFocused();
+  await expect(app.locator('#reset-button')).toHaveCSS('outline-style', 'solid');
+});

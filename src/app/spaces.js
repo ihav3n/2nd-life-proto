@@ -329,8 +329,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия');
     },
   });
-  shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
-  shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
   // Keep the shared canvas out of the form while the keyboard is resizing.
   new MutationObserver(() => {

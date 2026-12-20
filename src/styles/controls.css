@@ -53,7 +53,7 @@
 
 /* Фокус следует за текущей карточкой, не меняя геометрию карусели. */
 .space-shell :is(.onboarding-track, .case-carousel):focus-visible { outline: none; }
-.onboarding-track:focus-visible .onboarding-card.is-current,
+.space-shell:not([data-pointer-navigation]) .onboarding-track:focus-visible .onboarding-card.is-current,
 .space-shell:not([data-pointer-navigation]) .case-carousel:focus-visible .case-card:not([inert]) {
   outline: 2px solid var(--text);
   outline-offset: -3px;
@@ -64,6 +64,11 @@
 }
 .space-shell .quiz-option:focus-visible { outline-color: currentColor; }
 .space-shell .signup-consent > button:focus-visible { outline-offset: 1px; }
+
+/* iOS can mark a dialog's initial focus as keyboard-visible after a tap. */
+.space-shell[data-pointer-navigation] :is(button, summary, dialog, [tabindex]):focus {
+  outline: none;
+}
 
 .progress-track {
   display: flex;

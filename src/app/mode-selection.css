@@ -145,10 +145,6 @@
 }
 .mode-open { top: 18%; width: 82%; height: 62%; border-radius: 20px; }
 .mode-open:focus-visible { outline-offset: -4px; }
-/* Mobile browsers can keep keyboard-style focus after closing a sheet by touch. */
-.space-shell[data-pointer-navigation] :is(.mode-open, .case-carousel, #profile-edit-button):focus-visible {
-  outline: none;
-}
 
 .space-tabs {
   position: absolute;
@@ -233,7 +229,12 @@
   scrollbar-width: none;
   touch-action: pinch-zoom;
 }
-.practice-scroll:focus-visible { outline-offset: -2px; }
+.practice-scroll:focus { outline: none; }
+.space-shell:not([data-pointer-navigation]) .practice-scroll:focus-visible + .mode-copy h1 {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
+}
 .practice-scroll > :is(.mode-stage, .home-screen) {
   position: relative;
   min-height: 100%;

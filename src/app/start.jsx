@@ -14,8 +14,23 @@ export function start(container) {
   function connect(shell) {
     if (!shell) return;
     window.addEventListener('dialogue:state', receiveDialogue);
+    // Tab can enter from outside the shell. Virtual keyboard input should
+    // not bring back focus outlines when a touch opens a dialog.
+    const pointer = () => shell.setAttribute('data-pointer-navigation', '');
+    const keyboard = event => {
+      if (event.key === 'Tab' || event.key.startsWith('Arrow') || event.key.startsWith('Page')) {
+        shell.removeAttribute('data-pointer-navigation');
+      }
+    };
+    if (matchMedia('(pointer: coarse)').matches) pointer();
+    shell.addEventListener('pointerdown', pointer, true);
+    document.addEventListener('keydown', keyboard, true);
     route = mountApp(model);
-    return () => window.removeEventListener('dialogue:state', receiveDialogue);
+    return () => {
+      window.removeEventListener('dialogue:state', receiveDialogue);
+      shell.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', keyboard, true);
+    };
   }
 
   createRoot(container).render(<App onMount={connect} navigate={navigate} />);
