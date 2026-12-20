@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
 function GoogleMark() {
@@ -34,9 +35,7 @@ function Disclosure({ label, title, children }) {
         <div className="settings-sheet">
           <header>
             <h2 id={titleId}>{title}</h2>
-            <button type="button" className="icon-button" aria-label="Закрыть" onClick={() => dialog.current.close()}>
-              <NavIcon name="close" />
-            </button>
+            <NavButton icon="close" aria-label="Закрыть" onClick={() => dialog.current.close()} />
           </header>
           {children}
         </div>

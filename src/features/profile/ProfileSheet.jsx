@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { NavButton } from '../../shared/NavButton.jsx';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const offscreen = 'translateY(calc(100% + var(--sheet-inset) + var(--sheet-lift)))';
@@ -128,10 +128,8 @@ export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action
         <header className="sheet-header" onPointerDown={begin} onPointerMove={move}
           onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
           <h2 tabIndex="-1" id={id + '-title'}>{title}</h2>
-          <button className="icon-button" aria-label={closeLabel} type="button"
-            onClick={event => closeSheet(event.currentTarget.closest('dialog'))}>
-            <NavIcon name="close" />
-          </button>
+          <NavButton icon="close" aria-label={closeLabel}
+            onClick={event => closeSheet(event.currentTarget.closest('dialog'))} />
         </header>
         <div className="sheet-body">{children}</div>
         {action && <footer>{action}</footer>}

@@ -1,4 +1,4 @@
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { VolumePortrait } from './volume/VolumePortrait.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
 
@@ -13,23 +13,8 @@ export function ProfileQuiz() {
     >
       <section className="quiz-offer" id="quiz-offer" aria-labelledby="quiz-offer-title">
         <header className="quiz-offer-nav">
-          <button
-            className="icon-button"
-            id="quiz-offer-back"
-            type="button"
-            aria-label="Назад к знакомству"
-            hidden
-          >
-            <NavIcon name="back" />
-          </button>
-          <button
-            className="icon-button quiz-close"
-            type="button"
-            data-quiz-skip=""
-            aria-label="Пропустить тест"
-          >
-            <NavIcon name="close" />
-          </button>
+          <NavButton icon="back" id="quiz-offer-back" aria-label="Назад к знакомству" hidden />
+          <NavButton icon="close" className="quiz-close" data-quiz-skip="" aria-label="Пропустить тест" />
         </header>
         <div className="quiz-offer-stage">
           <ProfileInvitation id="quiz-offer" />
@@ -42,20 +27,11 @@ export function ProfileQuiz() {
       </section>
       <section className="quiz-questions" id="quiz-questions" aria-labelledby="quiz-title" hidden>
         <header className="quiz-header">
-          <button className="icon-button" id="quiz-back" type="button" aria-label="Назад">
-            <NavIcon name="back" />
-          </button>
+          <NavButton icon="back" id="quiz-back" aria-label="Назад" />
           <div className="quiz-progress" id="quiz-progress" role="progressbar" aria-label="Прогресс теста">
             <span className="progress-track" id="quiz-progress-track" aria-hidden="true"></span>
           </div>
-          <button
-            className="icon-button quiz-skip"
-            type="button"
-            data-quiz-skip=""
-            aria-label="Закрыть тест"
-          >
-            <NavIcon name="close" />
-          </button>
+          <NavButton icon="close" className="quiz-skip" data-quiz-skip="" aria-label="Закрыть тест" />
         </header>
         <div className="quiz-question-body">
           <div className="quiz-prompt">

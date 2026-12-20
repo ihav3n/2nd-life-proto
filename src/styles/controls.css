@@ -1,14 +1,13 @@
 /* Позиционирование экрана (absolute, sticky) остаётся приоритетным. */
-:where(.space-shell :is(.icon-button, .profile-login, .profile-settings, .quiz-option, .signup-providers > button,
+:where(.space-shell :is(.nav-button, .quiz-option, .signup-providers > button,
   .primary-button, .talk-send)) {
   position: relative;
 }
 
-.space-shell :is(.icon-button, .profile-login, .profile-settings, .primary-button, .talk-send,
+.space-shell :is(.nav-button, .primary-button, .talk-send,
   .signup-providers > button, .quiz-option):not([hidden]) {
   transition: scale 150ms var(--dialogue-ease), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
-.space-shell .icon-button:active { transform: none; }
 .signup-providers > button:not(:first-child):enabled:active { background-color: rgb(255 255 255 / 18%); }
 .space-shell :is(.primary-button, .talk-send, .signup-providers > button:where(:first-child)):enabled:active {
   background-color: var(--action-pressed, #d6d4d1);
@@ -20,7 +19,7 @@
   .space-shell :is(.primary-button, .talk-send, .signup-providers > button, .quiz-option):enabled:active {
     scale: .985;
   }
-  .space-shell :is(.icon-button, .profile-login, .profile-settings):enabled:active { scale: .95; }
+  .space-shell .nav-button:enabled:active { scale: .95; }
   .space-shell :is(.text-button, .home-category, .settings-row, .signup-consent > button,
     .preview-keyboard button),
   .space-tabs button span, .mode-material canvas {
@@ -33,7 +32,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .space-shell :is(.profile-login, .profile-settings):enabled:hover:not(:active) {
+  .space-shell .nav-button:enabled:hover:not(:active) {
     border-color: rgb(255 255 255 / 65%);
   }
   .space-shell .signup-providers > button:enabled:hover:not(:active) {

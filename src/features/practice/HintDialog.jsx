@@ -1,4 +1,4 @@
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { NavButton } from '../../shared/NavButton.jsx';
 
 export function HintDialog() {
   return (
@@ -10,9 +10,7 @@ export function HintDialog() {
     >
       <div className="dialog-layout">
         <header className="dialog-header">
-          <button className="icon-button" id="close-hint-button" type="button" aria-label="Закрыть подсказку">
-            <NavIcon name="back" />
-          </button>
+          <NavButton icon="back" id="close-hint-button" aria-label="Закрыть подсказку" />
           <div className="helper-identity">
             <p>Помощник</p>
             <span>Вне роли · разговор на паузе</span>

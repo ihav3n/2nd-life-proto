@@ -1,6 +1,6 @@
 import { interfaceCopy } from '../../shared/interface-copy.js';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { codeLength, getIdentity, saveIdentity, validateAnswer } from './identity.js';
 import { PreviewKeyboard } from './PreviewKeyboard.jsx';
 import { Providers } from './Providers.jsx';
@@ -101,13 +101,9 @@ export function Registration({ navigate }) {
         <div id="signup-art" />
       </div>
       <header>
-        {prompt && <button type="button" className="icon-button" aria-label="Назад" onClick={back}
-          onPointerDown={event => event.preventDefault()}>
-          <NavIcon name="back" />
-        </button>}
-        <button type="button" className="icon-button" aria-label="В профиль" onClick={() => exit('profile')}>
-          <NavIcon name="close" />
-        </button>
+        {prompt && <NavButton icon="back" aria-label="Назад" onClick={back}
+          onPointerDown={event => event.preventDefault()} />}
+        <NavButton icon="close" aria-label="В профиль" onClick={() => exit('profile')} />
       </header>
       <div className="signup-stage">
         <div className="signup-copy">

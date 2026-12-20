@@ -24,35 +24,13 @@
   margin: var(--scene-top) -4px 0;
 }
 .profile-screen:focus, .space-conversation-header h1:focus { outline: none; }
-.profile-login, .profile-settings {
-  min-height: 48px;
-  padding: 0;
-  width: 72px;
-  border-radius: 24px;
-  border: 1px solid rgb(255 255 255 / 38%);
-  background: transparent;
-  color: var(--text);
-  font: 400 12px/1.3 var(--speaker-font);
-  letter-spacing: .035em;
-  text-transform: uppercase;
-}
-.profile-settings {
-  display: inline-flex;
-  gap: 8px;
-  justify-content: center;
-  align-items: center;
-  width: auto;
-  padding-inline: 17px;
-}
-.profile-login { margin-left: auto; }
+.profile-login { width: 72px; margin-left: auto; }
+.profile-settings { padding-inline: 17px; }
 /* In a detail view, reserve the leading 48px for the map's back button. */
 .profile-screen:has(#profile-chart.detail) .profile-settings:not(:only-child) { translate: 56px 0; }
 @media (max-width: 332px) {
   .profile-settings { padding-inline: 11px; gap: 6px; }
   .profile-login { width: 58px; }
-}
-.space-shell :is(.profile-login, .profile-settings):enabled:active {
-  border-color: rgb(255 255 255 / 80%);
 }
 .profile-chart {
   align-self: center;

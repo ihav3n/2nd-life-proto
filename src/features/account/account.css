@@ -135,7 +135,6 @@
 .signup-consent > button:is(:hover, :active) { color: var(--text); }
 .signup-consent .settings-sheet { text-align: left; text-wrap: pretty; }
 .signup-consent .settings-sheet h2 { overflow-wrap: anywhere; font-size: 21px; }
-.signup-consent .icon-button { flex: none; }
 .signup-consent p { margin: 16px 4px 0; font-size: 16px; line-height: 1.45; color: var(--secondary); }
 @container (height < 550px) {
   .signup-providers { gap: 8px; }

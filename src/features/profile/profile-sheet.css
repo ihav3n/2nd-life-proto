@@ -69,8 +69,6 @@
 .sheet-header .icon-button {
   grid-area: 1 / 1;
   justify-self: end;
-  background-clip: content-box;
-  padding: 6px;
 }
 .sheet-body {
   overflow: auto;
