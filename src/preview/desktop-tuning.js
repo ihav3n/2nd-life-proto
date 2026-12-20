@@ -41,13 +41,22 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   let target = dropScenes[0];
   let activeMode;
   let polling;
+  let saveFrame = 0;
   const refreshers = [];
   const drop = element('section', undefined, 'stand-controls');
   const motion = element('section', undefined, 'stand-controls');
   const guides = element('section', undefined, 'stand-controls');
   panel.append(drop, motion, guides);
 
-  const save = () => writeStandSettings(settings, frame);
+  function save() {
+    cancelAnimationFrame(saveFrame);
+    saveFrame = 0;
+    writeStandSettings(settings, frame);
+  }
+  const flushSave = () => { if (saveFrame) save(); };
+  const queueSave = () => { if (!saveFrame) saveFrame = requestAnimationFrame(save); };
+  window.addEventListener('pagehide', flushSave);
+  panel.addEventListener('change', flushSave);
   const comparing = () => target.id === 'practice' && settings.drop.originalPractice;
   const noOverrides = { settings: {}, lighting: {}, rotation: {} };
   const dropAppearance = () => comparing() || !target.material ? noOverrides : settings.drop.appearances[target.id];
@@ -97,7 +106,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     refreshers.push(refresh);
     input.addEventListener('input', () => {
       getGroup()[field.key] = input.valueAsNumber;
-      save();
+      queueSave();
       refresh();
     });
   }
@@ -158,7 +167,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
         const initial = paletteFor(key, overrides);
         if (updated.some((hex, i) => hex.toLowerCase() !== initial[i].toLowerCase())) overrides[key] = updated;
         reset.disabled = !overrides[key];
-        save();
+        queueSave();
       }
       picker.addEventListener('input', () => {
         hex.value = picker.value.toUpperCase();
@@ -266,7 +275,10 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const [replayField, replaySelect] = labeledSelect('Повтор перехода', standReplays);
   const play = element('button', 'Воспроизвести', 'stand-play');
   play.type = 'button';
-  play.addEventListener('click', () => onReplay(replaySelect.value));
+  play.addEventListener('click', () => {
+    flushSave();
+    onReplay(replaySelect.value);
+  });
   const playback = element('p', undefined, 'stand-inspection');
   playback.setAttribute('role', 'status');
   motion.append(replayField, play, playback);
@@ -284,7 +296,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     const draw = createMotionCurve(group, defaults, points => {
       settings.motion[key] = points;
       draw(points);
-      save();
+      queueSave();
     });
     refreshers.push(() => draw(settings.motion[key]));
   }
@@ -342,6 +354,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   refreshers.forEach(refresh => refresh());
   return {
     show(mode, scene) {
+      flushSave();
       activeMode = mode;
       panel.hidden = mode === 'view';
       drop.hidden = mode !== 'drop';

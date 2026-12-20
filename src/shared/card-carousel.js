@@ -447,6 +447,16 @@ export function createCardCarousel({
     document.addEventListener('pointerup', cancelOutside);
     document.addEventListener('pointercancel', cancelOutside);
   }
+  reducedMotion.addEventListener('change', () => {
+    if (!reducedMotion.matches) return;
+    if (glideTarget !== null) {
+      const target = glideTarget;
+      stopMotion();
+      finishAt(target);
+    } else if (pointerId !== null) {
+      cancel();
+    }
+  });
   keyboardTarget?.addEventListener('keydown', handleKeyDown);
 
   return {

@@ -124,6 +124,7 @@ export function mountHome({ onStartCase }) {
   let cardWidth = 0;
   let visibleRange = 0;
   let categoryMotion;
+  let outgoingCategory;
   let introLimited = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -250,7 +251,8 @@ export function mountHome({ onStartCase }) {
   });
 
   function renderCategory(next, index = 0, direction = 0) {
-    if (direction) fadeAway(stage, screen, 235);
+    outgoingCategory?.();
+    outgoingCategory = direction ? fadeAway(stage, screen, 235) : undefined;
     categoryMotion?.cancel();
     category = next;
     activeIndex = index;
@@ -299,6 +301,8 @@ export function mountHome({ onStartCase }) {
     hide() {
       if (screen.hidden) return;
       categoryMotion?.cancel();
+      outgoingCategory?.();
+      outgoingCategory = undefined;
       carousel.cancel();
     },
     show(focus) {

@@ -94,7 +94,7 @@ export function mountDesktopPreview() {
   let tool = ['drop', 'motion', 'guides'].includes(params.get('tool')) ? params.get('tool') : 'view';
   if (tool === 'drop' && !dropScenes.some(item => item.scene === scene)) scene = 'home';
   if (tool === 'guides') scene = 'portrait';
-  const initialReplay = tool === 'guides' ? undefined : standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
+  let replay = tool === 'guides' ? undefined : standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
@@ -200,7 +200,8 @@ export function mountDesktopPreview() {
     else url.searchParams.delete('touches');
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
-    if (scene !== initialReplay?.scene) url.searchParams.delete('replay');
+    if (replay?.scene === scene) url.searchParams.set('replay', replay.id);
+    else url.searchParams.delete('replay');
     if (zoom === null) url.searchParams.delete('zoom');
     else url.searchParams.set('zoom', String(zoom));
     if (tool === 'view') url.searchParams.delete('tool');
@@ -210,13 +211,13 @@ export function mountDesktopPreview() {
   }
 
   let replaySequence = 0;
-  function loadScene(replay) {
+  function loadScene() {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('frame', '1');
     setCaseParams(url);
     if (scene !== 'flow') url.searchParams.set('scene', scene);
-    if (typeof replay === 'string') {
-      url.searchParams.set('replay', replay);
+    if (replay?.scene === scene) {
+      url.searchParams.set('replay', replay.id);
       url.searchParams.set('run', String(++replaySequence));
     }
     // Replace the child location so scene changes do not add browser history entries.
@@ -302,13 +303,14 @@ export function mountDesktopPreview() {
     syncFrameInsets();
   }
 
-  function navigate(next, replay, force = false) {
-    if (scene === next && !replay && !force) return;
+  function navigate(next, nextReplay, force = false) {
+    if (scene === next && !nextReplay && !force) return;
     if (next !== 'cases') casePreview = {};
     scene = next;
+    replay = nextReplay;
     scenePicker.value = scene;
     tuning.show(tool, scene);
-    loadScene(replay);
+    loadScene();
     updateUrl();
   }
 
@@ -316,7 +318,7 @@ export function mountDesktopPreview() {
     onScene: (next) => navigate(next, undefined, true),
     onReplay(id) {
       const replay = standReplays.find(item => item.id === id);
-      if (replay) navigate(replay.scene, replay.id);
+      if (replay) navigate(replay.scene, replay);
     },
   });
   desk.dataset.tool = tool;
@@ -327,7 +329,7 @@ export function mountDesktopPreview() {
   zoomPicker.value = zoom === null ? 'fit' : String(zoom);
   frame.addEventListener('load', connectFrameStatus);
   layout();
-  loadScene(initialReplay?.id);
+  loadScene();
   new ResizeObserver(layout).observe(scroll);
 
   devicePicker.addEventListener('change', () => {
@@ -375,6 +377,7 @@ export function mountDesktopPreview() {
   get('.preview-fresh').addEventListener('click', () => {
     const cleared = clearTestProgress();
     casePreview = {};
+    replay = undefined;
     scene = 'intro';
     scenePicker.value = scene;
     tuning.show(tool, scene);

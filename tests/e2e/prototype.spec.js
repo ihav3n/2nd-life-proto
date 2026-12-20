@@ -226,6 +226,38 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(call.locator('#practice-draft')).toHaveText(suggested);
 });
 
+test('pausing after sending freezes the reply flight until resume', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue');
+  const app = page.frameLocator('iframe');
+  const call = app.locator('#call');
+  const send = app.locator('#practice-composer .talk-send');
+  await app.locator('#practice-composer .talk-keyboard').click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await send.evaluate(button => {
+    button.click();
+    document.getElementById('exit-practice').click();
+  });
+  const replyFlight = call.locator('.talk-flight.talk-draft');
+  const flightState = () => replyFlight.evaluate(node => node.getAnimations()[0].playState);
+  await expect.poll(flightState).toBe('paused');
+  await expect(call).toHaveAttribute('data-phase', 'responding');
+  await app.locator('#resume-button').click();
+  await expect(replyFlight).toHaveCount(0);
+  await expect(call).toHaveAttribute('data-phase', 'speaking');
+});
+
+test('restarting an animation on the stand keeps its replay parameters', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&replay=send');
+  const app = page.frameLocator('iframe');
+  await expect(app.locator('#space-shell')).toHaveAttribute('data-stand-replay', 'done');
+  const prior = await app.locator('#space-shell').evaluate(node => node.ownerDocument.location.search);
+  await page.getByLabel('Другие действия').click();
+  await page.getByRole('button', { name: 'Перезапустить сцену' }).click();
+  await expect.poll(() => app.locator('#space-shell').evaluate(node => node.ownerDocument.location.search)).not.toBe(prior);
+  await expect(app.locator('#space-shell')).toHaveAttribute('data-stand-replay', 'done');
+  await expect(page).toHaveURL(/[?&]replay=send/);
+});
+
 test('the helper backdrop fades with the practice scene in both directions', async ({ page }) => {
   await page.goto('/?desk=1&scene=dialogue&device=se');
   const app = page.frameLocator('iframe');
