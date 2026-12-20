@@ -68,7 +68,14 @@ for (const width of [320, 390]) {
         await expect(card).toHaveCSS('border-width', '0px');
         await expect(card.locator('h1')).toHaveCSS('font-family', /Liter/);
         await expect(card.locator('p')).toHaveCSS('font-family', /JetBrains Mono/);
-        await expect(card.locator('p')).toHaveCSS('font-size', width === 320 ? '13px' : '14px');
+        await expect(card.locator('p')).toHaveCSS('text-transform', 'uppercase');
+        const size = await card.locator('p').evaluate(p => parseFloat(getComputedStyle(p).fontSize));
+        expect(size).toBeGreaterThanOrEqual(11);
+        expect(size).toBeLessThanOrEqual(12);
+        const description = await card.locator('p').textContent();
+        expect(description).not.toMatch(/\.$/);
+        expect(description).not.toMatch(/(?<![\p{L}\p{N}])(?:в|к|с|о|на|для|и) +/iu);
+        expect(description).toContain('\u00a0');
         if (step === 4) {
           await expect(card.locator('h1')).toHaveCSS('color', 'rgb(20, 54, 73)');
           await expect(next).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -222,7 +229,7 @@ test('five quiet segments track the cards in both directions without skip or glo
   await expect(reached).toHaveCount(2);
   const card = page.locator('.onboarding-card.is-current');
   await expect(card.locator('h1')).toHaveText('В основе — психология');
-  await expect(card.locator('p')).toHaveText('Мы создаём упражнения вместе с психологами, опираясь на научные исследования.');
+  await expect(card.locator('p')).toHaveText('Мы создаём упражнения вместе с психологами, опираясь на научные исследования');
   await drag(page, -140);
   await expect(reached).toHaveCount(1);
 });

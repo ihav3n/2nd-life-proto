@@ -115,7 +115,8 @@
     color: var(--quiet);
     margin-top: auto;
     padding-bottom: clamp(18px, 3.5dvh, 34px);
-    font: clamp(13px, 3.55vw, 15px)/1.35 var(--speaker-font);
+    font: 400 var(--interface-copy)/1.45 var(--speaker-font);
+    text-transform: uppercase;
   }
   & header, .volume-hint {
     pointer-events: none;
@@ -165,14 +166,15 @@
   }
   .score { font-size: var(--number); letter-spacing: -.045em; line-height: 1.1; }
   & h2 {
-    font-size: clamp(20px, 5.6vw, 26px);
+    font-size: clamp(18px, 5.1vw, 23px);
     line-height: 1.18;
     letter-spacing: -.025em;
     margin-top: clamp(10px, 2dvh, 20px);
   }
   .meaning {
     max-width: 34ch;
-    font: clamp(15px, 4.1vw, 17px)/1.4 var(--speaker-font);
+    font: 400 var(--interface-copy)/1.55 var(--speaker-font);
+    text-transform: uppercase;
     color: var(--secondary);
     text-wrap: balance;
     margin: 10px auto 0;

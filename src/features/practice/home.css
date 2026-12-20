@@ -100,7 +100,7 @@
   text-align: center;
 }
 .case-copy h2 {
-  font: 400 clamp(19px, 5.65vw, 24px)/1.12 var(--font);
+  font: 400 clamp(18px, 5.25vw, 22px)/1.15 var(--font);
   letter-spacing: -.019em;
   text-wrap: balance;
   max-width: 23ch;
@@ -109,7 +109,7 @@
 .case-copy p {
   margin-top: 10px;
   color: var(--secondary);
-  font: 400 12px/1.55 var(--speaker-font);
+  font: 400 var(--interface-copy)/1.55 var(--speaker-font);
   text-transform: uppercase;
   text-wrap: pretty;
   max-width: 34ch;

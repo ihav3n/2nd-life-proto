@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../shared/interface-copy.js';
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '../features/practice/scenario.js';
 import { createTypingCadence, prepareTypedLine } from '../shared/conversation/typing.js';
 import { mountSpaces } from './spaces.js';
@@ -182,15 +183,16 @@ export function mountApp(model) {
   function beginTurn(ready = false) {
     const before = practiceStage.snapshot();
     const { line, reply } = dialogue.turns[index];
+    const display = interfaceCopy(line);
     phase = ready && reply !== null ? 'user' : 'speaking';
     if (!nativeReply || reply === null) practiceReply.close();
     history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
     render();
     if (phase === 'user') {
-      elements.mother.textContent = line;
+      elements.mother.textContent = display;
       elements.mother.dataset.streaming = 'false';
       elements.mother.setAttribute('aria-busy', 'false');
-    } else streamLine(line, reply === null);
+    } else streamLine(display, reply === null);
     practiceStage.present(elements.utterance, null, { before, animate: !ready });
     if (phase === 'user') practiceReply.open?.();
   }
@@ -334,12 +336,12 @@ export function mountApp(model) {
       directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
       note: '',
     };
-    $('direction-heading').textContent = hint.title;
-    $('hint-intro').textContent = hint.intro;
-    $('hint-note').textContent = hint.note;
+    $('direction-heading').textContent = interfaceCopy(hint.title);
+    $('hint-intro').textContent = interfaceCopy(hint.intro);
+    $('hint-note').textContent = interfaceCopy(hint.note);
     $('hint-directions').replaceChildren(...hint.directions.map((text) => {
       const item = document.createElement('li');
-      item.textContent = text;
+      item.textContent = interfaceCopy(text);
       return item;
     }));
     const latestCheckpoint = renderAssistanceHistory(entries);
@@ -477,13 +479,13 @@ export function mountApp(model) {
   elements.reviewButton.addEventListener('click', () => {
     const { title, paragraphs, takeaway } = dialogue.review;
     const heading = $('review-title');
-    heading.textContent = title;
+    heading.textContent = interfaceCopy(title);
     $('review-summary').replaceChildren(...paragraphs.map((text) => {
       const paragraph = document.createElement('p');
-      paragraph.textContent = text;
+      paragraph.textContent = interfaceCopy(text);
       return paragraph;
     }));
-    $('review-takeaway').textContent = takeaway;
+    $('review-takeaway').textContent = interfaceCopy(takeaway);
     phase = 'review';
     spaces.show('review');
     publishState();

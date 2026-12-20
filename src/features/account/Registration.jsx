@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 import { codeLength, getIdentity, saveIdentity, validateAnswer } from './identity.js';
@@ -113,8 +114,8 @@ export function Registration({ navigate }) {
           <h1 key={step} id="signup-title" ref={title} tabIndex="-1">
             {prompt?.title ?? (done ? 'Приятно познакомиться, ' + draft.name + '!' : 'э́мси')}
           </h1>
-          {step === 'welcome' && <p>Пространство для внутреннего роста</p>}
-          {done && <p>Давай начнём с практики.</p>}
+          {step === 'welcome' && <p>{interfaceCopy('Пространство для внутреннего роста')}</p>}
+          {done && <p>{interfaceCopy('Давай начнём с практики')}</p>}
           {step === 'code' && <p id="signup-code-hint">Проверь почту и папку «Спам»</p>}
           {prompt && (
             <form id="signup-form" onSubmit={submit} noValidate>

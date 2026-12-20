@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { NavIcon } from '../../../shared/NavIcon.jsx';
 
 export function VolumePortrait({ id, children, titleId, showTitle = true }) {
@@ -13,7 +14,7 @@ export function VolumePortrait({ id, children, titleId, showTitle = true }) {
         <canvas data-dw-live="" aria-hidden="true" />
         <div className="axes" data-dw-skip="" />
       </section>
-      <p className="volume-hint" id={id + '-hint'} data-dw-skip="">Вращайте карту или нажмите на плюс</p>
+      <p className="volume-hint" id={id + '-hint'} data-dw-skip="">{interfaceCopy('Вращайте карту или нажмите на плюс')}</p>
       <section className="volume-detail" id={id + '-detail'} inert aria-label="Объяснение показателя">
         <div className="readouts" aria-live="polite" aria-atomic="true" />
         <div className="switch">

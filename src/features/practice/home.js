@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
 import { createCardCarousel, wrapCarouselOffset } from '../../shared/card-carousel.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
@@ -15,9 +16,9 @@ function makeCard(item, start, introLimited) {
   const copy = document.createElement('div');
   copy.className = 'case-copy';
   const title = document.createElement('h2');
-  title.textContent = item.title.replace('\n', ' ');
+  title.textContent = interfaceCopy(item.title.replace('\n', ' '));
   const description = document.createElement('p');
-  description.textContent = locked ? 'Завершите первый разговор, чтобы открыть этот кейс.' : item.description;
+  description.textContent = interfaceCopy(locked ? 'Завершите первый разговор, чтобы открыть этот кейс' : item.description);
   copy.append(title, description);
   const button = document.createElement('button');
   button.className = 'primary-button case-start';

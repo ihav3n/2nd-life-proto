@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 
 export function Onboarding() {
@@ -37,12 +38,12 @@ export function Onboarding() {
             {ONBOARDING_CARDS.map(({ title, description }, index) => (
               <article
                 className="onboarding-card onboarding-card-copy"
-                key={title}
+                key={interfaceCopy(title)}
                 aria-label={`${index + 1} из ${ONBOARDING_CARDS.length}`}
                 aria-hidden="true"
               >
-                <h1>{title}</h1>
-                <p>{description}</p>
+                <h1>{interfaceCopy(title)}</h1>
+                <p>{interfaceCopy(description)}</p>
               </article>
             ))}
           </div>

@@ -63,7 +63,7 @@
 }
 .onboarding-card-copy h1 {
   max-width: 15ch;
-  font: 400 clamp(25px, 7.6vw, 31px)/1.07 var(--font);
+  font: 400 var(--intro-display)/1.1 var(--font);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
@@ -71,7 +71,8 @@
 .onboarding-card-copy p {
   max-width: 37ch;
   color: var(--secondary);
-  font: 400 14px/1.48 var(--speaker-font);
+  font: 400 var(--interface-copy)/1.55 var(--speaker-font);
+  text-transform: uppercase;
   text-wrap: balance;
 }
 .onboarding-card:last-child { color: #143649; }
@@ -111,7 +112,6 @@
 @media (max-height: 680px) {
   .intro-footer { padding-top: 8px; }
   .onboarding-story { min-height: 135px; }
-  .onboarding-card-copy p { font-size: 13px; }
   .onboarding-visual { width: min(100%, 44dvh); }
 }
 @media (max-height: 500px) and (orientation: landscape) {

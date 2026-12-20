@@ -1,3 +1,4 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
 import { mountPortrait, presentPortrait } from './volume/volume.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
@@ -75,10 +76,10 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     step = index;
     const scene = QUIZ_SCENES[index];
     motif.replaceChildren(makeCaseMotif(questionMotifs[index + 1]));
-    title.textContent = scene?.title ?? 'Как к вам обращаться?';
-    context.textContent = scene
+    title.textContent = interfaceCopy(scene?.title ?? 'Как к вам обращаться?');
+    context.textContent = interfaceCopy(scene
       ? (typeof scene.context === 'string' ? scene.context : scene.context[pronouns ?? ''])
-      : 'Это поможет подобрать формулировки в ситуациях.';
+      : 'Это поможет подобрать формулировки в ситуациях');
     const current = index + 2;
     progress.setAttribute('aria-valuenow', String(current));
     progress.setAttribute('aria-valuetext', `Шаг ${current} из ${totalSteps}`);
@@ -88,7 +89,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'quiz-option';
-      button.textContent = text;
+      button.textContent = interfaceCopy(text);
       if (scene ? choices[index] === option : pronouns === value) button.dataset.chosen = '';
       button.addEventListener('click', async () => {
         if (busy) return;

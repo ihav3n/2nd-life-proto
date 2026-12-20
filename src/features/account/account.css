@@ -66,13 +66,13 @@
   overflow-wrap: anywhere;
   outline: none;
 }
-.signup[data-step='welcome'] h1 { font-size: clamp(44px, 7cqh, 58px); }
+.signup[data-step='welcome'] h1 { font-size: clamp(35px, 6cqh, 48px); }
 .signup-copy > p {
   margin: 12px auto 0;
   max-width: 248px;
   color: var(--secondary);
-  font-size: 18px;
-  line-height: 1.35;
+  font: 400 var(--interface-copy)/1.55 var(--speaker-font);
+  text-transform: uppercase;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -83,7 +83,8 @@
 }
 #signup-code-hint {
   max-width: 100%;
-  font-size: 15px;
+  font: 400 var(--interface-copy)/1.5 var(--speaker-font);
+  text-transform: uppercase;
   margin-top: 6px;
   color: var(--quiet);
 }
@@ -140,9 +141,9 @@
   .signup-providers { gap: 8px; }
 }
 @container stage (height < 320px) {
-  .signup[data-step='welcome'] h1 { font-size: 38px; }
-  .signup-copy > p { margin-top: 6px; font-size: 16px; }
-  #signup-code-hint, #signup-error { font-size: 13px; }
+  .signup[data-step='welcome'] h1 { font-size: 32px; }
+  .signup-copy > p { margin-top: 6px; }
+  #signup-error { font-size: 13px; }
   .signup-answer { margin-block: clamp(18px, 8cqh, 24px) 4px; }
 }
 @container stage (height < 240px) {

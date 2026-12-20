@@ -7,7 +7,7 @@
 .talk-screen {
   --talk-bottom: var(--action-bottom);
   --talk-focus-y: 47.5%;
-  --talk-focus-size: clamp(15px, 4.2vw, 18px);
+  --talk-focus-size: clamp(14px, 3.9vw, 17px);
   --talk-reply-y: 60%;
   --talk-keyboard-height: min(72.14vw, 318px, 40dvh);
   display: grid;
@@ -245,7 +245,7 @@
 .talk-screen:not([data-phase='user']) .talk-native .talk-send { visibility: hidden; }
 .talk-screen:has(.talk-native) .talk-author { color: var(--text); }
 .talk-screen:has(.talk-native) .talk-message .talk-line {
-  font-size: clamp(11px, min(4vw, 19cqh), 17px);
+  font-size: clamp(11px, min(3.8vw, 19cqh), 16px);
   line-height: 1.32;
 }
 @container (height < 80px) {

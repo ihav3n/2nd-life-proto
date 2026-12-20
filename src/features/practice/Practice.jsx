@@ -1,3 +1,5 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
+
 export function Practice() {
   return (
     <section
@@ -43,7 +45,7 @@ export function Practice() {
       <header className="mode-copy" id="practice-heading">
         <h1>Практика</h1>
         <div className="mode-copy-options">
-          <p id="practice-hint">Свайпните для выбора кейса</p>
+          <p id="practice-hint">{interfaceCopy('Свайпните для выбора кейса')}</p>
           <nav className="home-categories" id="practice-categories" aria-label="Категория практики" inert>
             <button
               className="home-category"

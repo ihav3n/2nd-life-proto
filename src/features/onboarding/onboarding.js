@@ -77,7 +77,10 @@ export function mountOnboarding({ onComplete }) {
     const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
     if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
-    const scale = scene.scale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
+    // Match the opening drop to the scale of the Practice hero. Blend to
+    // full size as the artwork transforms into the next illustration.
+    const heroScale = .78 + .22 * ease(0, 1, position);
+    const scale = scene.scale * heroScale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
     const betweenCards = !reduced && position < 3 ? position % 1 : 0;
     const turn = Math.sin(2 * Math.PI * betweenCards);
     const retreat = Math.sin(Math.PI * betweenCards);
