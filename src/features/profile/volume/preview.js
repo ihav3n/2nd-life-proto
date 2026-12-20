@@ -1,3 +1,5 @@
+import { motionTime } from '../../../preview/preview-tuning.js';
+import { ease } from '../../onboarding/motion/math.js';
 import { profileAxes } from '../profile-chart.js';
 import { drawRelief } from './relief.js';
 import { createTerrain } from './terrain.js';
@@ -14,17 +16,23 @@ export function mountPreview(canvas) {
   let w, h;
   let last = 0;
   let phase = 0;
+  const invitation = canvas.closest('#quiz-offer');
+  let started;
+  let duration;
 
   function draw(now) {
     if (now - last >= 32 || !last) {
       if (last) phase += Math.min(80, now - last) / 1000;
       last = now;
+      const progress = started === undefined || reduced.matches ? 1 : (now - started) / duration;
+      const trace = ease(0, .45, progress);
+      const fill = ease(.51, 1, progress);
       const yaw = -.16 + .18 * Math.sin(phase * .43);
       const pitch = .68 + .055 * Math.sin(phase * .57);
       drawRelief(context, terrain, {
         w, h, cx: w / 2, cy: h * .43, scale: w * .48,
         c: Math.cos(yaw), s: Math.sin(yaw), tilt: Math.sin(pitch), lift: Math.cos(pitch),
-        near: 0, zoom: 0,
+        near: 0, zoom: 0, trace, fill,
       }, phase, 1, false);
     }
     if (!reduced.matches) frame = requestAnimationFrame(draw);
@@ -36,8 +44,17 @@ export function mountPreview(canvas) {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     if (!w || !h || document.hidden) {
+      if (!w || !h) started = undefined;
       terrain = undefined;
       return;
+    }
+    if (invitation && started === undefined) {
+      // The card slides in after the last onboarding swipe. Start the line
+      // when the chart's own entrance begins, including shortened swipes.
+      const entrance = canvas.parentElement.getAnimations()[0];
+      const delay = entrance?.effect.getTiming().delay ?? 0;
+      started = performance.now() + delay;
+      duration = motionTime('intro', 1560);
     }
     terrain ??= createTerrain(previewAxes, { transparent: true });
     const ratio = Math.min(devicePixelRatio, 2);

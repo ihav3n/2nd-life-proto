@@ -158,8 +158,9 @@ export function createTerrain(axes, { transparent = false } = {}) {
       }
     }
     blur.putImageData(glow,0,0);
+    ctx.globalAlpha = camera.fill ?? 1;
     ctx.drawImage(soft,0,0,w,h);
-    ctx.globalAlpha=.32;
+    ctx.globalAlpha *= .32;
     ctx.drawImage(layer,0,0,w,h);
     ctx.restore();
     return soft;

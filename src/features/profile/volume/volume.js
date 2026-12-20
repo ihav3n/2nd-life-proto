@@ -109,7 +109,7 @@ export function mountPortrait(portrait, metrics, transition) {
     return {button,pin};
   });
 
-  let w,h,midY,radius,reach,markerRadius;
+  let w,h,midY,radius,bottomReach,markerRadius;
   let active = null, saved = 0, savedPitch = .73;
   let drag, blockClick = false, raf = 0, last = 0, phase = 0, drawTime = 0;
   function spring(value) {return {value, goal:value, velocity:0};}
@@ -161,7 +161,7 @@ export function mountPortrait(portrait, metrics, transition) {
     // Reserve the hint below the labels without shifting the model when it fades.
     const room = hint.offsetTop - midY;
     radius = Math.max(60, Math.min(w * .391, (room - 36) / 1.32));
-    reach = Math.min(room - 32, radius * 1.34);
+    bottomReach = Math.min(room - 32, radius * 1.34);
     markerRadius = $('.pin i').offsetWidth / 2;
     for(const b of buttons) {
       b.half=b.button.offsetWidth/2;
@@ -170,7 +170,8 @@ export function mountPortrait(portrait, metrics, transition) {
     centerY = Math.max(98,detail.offsetTop*.5);
     if (title) {
       // Every axis occupies the same height when rotated into the top slot.
-      const labelTop = midY - reach - buttons[0].button.offsetHeight / 2;
+      const topReach = Math.min(bottomReach, radius * Math.sin(savedPitch) + 71);
+      const labelTop = midY - topReach - buttons[0].button.offsetHeight / 2;
       title.style.setProperty('--label-top', labelTop + 'px');
     }
     const d = Math.min(2,devicePixelRatio);
@@ -202,7 +203,7 @@ export function mountPortrait(portrait, metrics, transition) {
     const fx=focus[0].value, fy=focus[1].value, fz=focus[2].value;
     const cx = w/2 - z*(fx*c-fy*s)*scale;
     const cy = mix(mix(midY,centerY,z),h/2,near) - z*((fx*s+fy*c)*tilt-fz*lift)*scale;
-    const { project, corner, wire, glow } = drawRelief(ctx, terrain, {
+    const { project, corner, glow } = drawRelief(ctx, terrain, {
       c, s, tilt, lift, cx, cy, scale, w, h, zoom: z, near,
     }, phase, grid);
     function ring(x,y,r,opacity,fill=false) {
@@ -219,6 +220,7 @@ export function mountPortrait(portrait, metrics, transition) {
     axes.toggleAttribute('data-moving', alpha < .25);
     axes.style.opacity = alpha;
     axes.style.transitionDuration = arriving || lowMotion.matches || controls.value < 1 ? '0s' : alpha < .5 ? '75ms' : '180ms';
+    const topReach = Math.min(bottomReach, radius * tilt + 71);
     const markers = alpha > 0 ? new Path2D() : null;
     for (let i=0;i<6;i++) {
       const {button,pin} = buttons[i];
@@ -232,17 +234,32 @@ export function mountPortrait(portrait, metrics, transition) {
       // of a long caption when the chart is turned to a different side.
       const inset = half - (px-anchor)*Math.sign(dx);
       const base = radius*.36*lift + inset*tilt/Math.sqrt(3);
-      // Short captions need less clearance above the glass pin. Keep the
-      // lower caption clear of the projected edge as the chart tilts.
-      const compact = profileAxes[i][0] === 'eq' || profileAxes[i][0] === 'sm';
-      const gap = dy > 0 ? base + buttons[i].offset : clamp(radius*.4, 54, 65);
-      const clearance = compact ? Math.max(47, gap - (dy > 0 ? 8 : 17)) : gap;
-      const sideReach = radius*tilt/2 + clearance;
+      const offset = buttons[i].offset;
+      const clearance = dy > 0 ? Math.max(base, radius * .36 * lift + 25) + offset : 65;
+      const sideReach = radius * tilt / 2 + clearance;
+      const reach = dy < 0 ? topReach : bottomReach;
       const py = midY + Math.sign(dy) * (side ? sideReach : reach);
       button.style.transform='translate3d('+px+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
-      const end = py - Math.sign(dy)*buttons[i].offset;
-      if (Math.sign(end-y)===Math.sign(dy)) wire([[x,y],[px,end]],.36*alpha);
+
+      // The bottom of the frame already connects to the lower markers.
+      // Continue each leader outside the frame, leaving room around the pin.
+      const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
+      const start = dy > 0 ? edgeY + 2 : edgeY - markerRadius - 2;
+      const end = py - Math.sign(dy) * offset;
+      const length = (end - start) * Math.sign(dy);
+      if (alpha > 0 && length > 4) {
+        const direction = side ? Math.sign(dx) : Math.sign(dy);
+        const bend = direction * Math.min(6, length * .21);
+        ctx.beginPath();
+        ctx.moveTo(edgeX, start);
+        ctx.bezierCurveTo(edgeX + bend, start + (end - start) * .35,
+          px + bend, end - (end - start) * .2, px, end);
+        ctx.strokeStyle = 'rgba(212,224,248,' + .4 * alpha * clamp((length - 4) / 10, 0, 1) + ')';
+        ctx.lineWidth = .85;
+        ctx.setLineDash([]);
+        ctx.stroke();
+      }
       if (markers) {
         markers.moveTo(x+markerRadius,y);
         markers.arc(x,y,markerRadius,0,2*Math.PI);
