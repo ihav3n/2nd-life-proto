@@ -34,6 +34,7 @@ export function mountOnboarding({ onComplete }) {
   let lastPosition;
   let clock = 0;
   let duetTime = 0;
+  let bubbleTime = 0;
   let offerProgress = 0;
   let swipeStart;
 
@@ -56,15 +57,13 @@ export function mountOnboarding({ onComplete }) {
     frame = 0;
     if (!renderer || screen.hidden || document.hidden) return;
     const reduced = reduceMotion.matches;
-    const elapsed = previous && !reduced ? (now - previous) / 1000 : 0;
-    const dt = Math.min(.08, elapsed);
+    const dt = previous && !reduced ? Math.min(80, now - previous) / 1000 : 0;
     previous = now;
     clock += dt;
-    // Let the voice change tone once the close-up has settled.
+    bubbleTime = position > 1 && position < 3 ? bubbleTime + dt : 0;
+    // Start the two attempts only after the swipe has settled.
     if (position <= 2) duetTime = 0;
-    if (position === 3 && !track.classList.contains('is-dragging')) {
-      duetTime += lastPosition === 3 ? elapsed : 0;
-    }
+    if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
 
     // Keep swipes responsive while limiting the background shader to 30 fps.
     if (!reduced && position === lastPosition && now - lastDraw < ambientFrameMs - dt * 500) {
@@ -74,7 +73,7 @@ export function mountOnboarding({ onComplete }) {
     lastDraw = now;
     lastPosition = position;
     const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
-      reduced ? 0 : clock, fullScale);
+      reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
     const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
     if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
@@ -164,7 +163,7 @@ export function mountOnboarding({ onComplete }) {
     onChange: select,
     onMovingChange: moving => track.classList.toggle('is-dragging', moving),
     onTap() {
-      if (position === 3 && duetTime >= 3.8) duetTime = 0;
+      if (position === 3) duetTime = 0;
     },
     commitDistance,
     lockAxis: true,
@@ -198,10 +197,7 @@ export function mountOnboarding({ onComplete }) {
     previous = 0;
     requestDraw();
   });
-  reduceMotion.addEventListener('change', () => {
-    previous = 0;
-    requestDraw();
-  });
+  reduceMotion.addEventListener('change', requestDraw);
 
   function revealOffer(travel) {
     const reveal = (element, delay, distance, scale = 1) => element.animate([
@@ -263,7 +259,7 @@ export function mountOnboarding({ onComplete }) {
     },
     show(step = 0) {
       screen.dataset.view = 'focus';
-      offerProgress = clock = duetTime = 0;
+      offerProgress = clock = duetTime = bubbleTime = 0;
       stage.inert = nextButton.inert = false;
       story.style.opacity = reduceMotion.matches ? '1' : '0';
       resume();

@@ -22,7 +22,7 @@
   --reflection-ink: #143649;
 }
 .space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
-  background: linear-gradient(#b8e3fa, #dceffa 78%);
+  background: linear-gradient(#86b7ee, #9ec3ef 78%);
 }
 /* Keep a soft, moving outline when the shared WebGL canvas is unavailable. */
 .space-shell[data-reflection-lit] .mode-material:not(:has(canvas)) {
@@ -33,9 +33,9 @@
   position: absolute;
   inset: 22% 33% 45%;
   border-radius: 42% 58% 64% 36% / 64% 56% 44% 36%;
-  border: 4cqw solid #f2fcff;
-  background: radial-gradient(ellipse, #fafefe, #87cbf8);
-  box-shadow: 0 0 0 4cqw #73bef3, inset 0 0 0 4cqw #91cff8;
+  border: 4cqw solid #c0defc;
+  background: radial-gradient(ellipse, #c0defc, #82b0eb);
+  box-shadow: 0 0 0 4cqw #649ade, inset 0 0 0 4cqw #75a9e8;
   filter: blur(1.65cqw);
   transform: rotate(26deg);
 }
@@ -54,7 +54,7 @@
   color-scheme: light;
   color: var(--reflection-ink);
   --text: var(--reflection-ink);
-  --quiet: #2d5063;
+  --quiet: #183854;
   --secondary: var(--quiet);
   --action-fill: var(--reflection-ink);
   --action-hover: #214d64;
