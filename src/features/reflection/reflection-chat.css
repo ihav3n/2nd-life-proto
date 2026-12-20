@@ -40,7 +40,6 @@
   outline-color: var(--reflection-ink);
 }
 .space-shell[data-reflection-lit] .reflection-screen .talk-send { color: white; }
-.space-shell[data-reflection-lit] .talk-cancel { background: transparent; }
 .space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
 .space-shell[data-reflection-lit] .talk-keyboard img { filter: invert(.9); }
 .reflection-welcome {

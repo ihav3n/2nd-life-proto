@@ -114,7 +114,13 @@
   overflow: hidden;
 }
 .talk-flight { position: absolute; z-index: 4; pointer-events: none; }
-.talk-draft .talk-line:empty::after { content: ''; display: inline-block; height: .9em; border-inline-start: 1px solid currentColor; }
+.talk-draft .talk-line:empty::before { content: ''; display: inline-block; height: .9em; border-inline-start: 1px solid currentColor; }
+.talk-live .talk-draft .talk-line[data-placeholder]:empty::after { content: attr(data-placeholder); }
+.talk-draft .talk-line[data-placeholder]:empty::after,
+.talk-answer textarea::placeholder {
+  color: var(--text);
+  opacity: .6;
+}
 .talk-author {
   margin: 0 0 8px;
   color: var(--quiet);
@@ -163,16 +169,7 @@
 }
 .talk-keyboard-toolbar {
   display: grid;
-  gap: 6px;
   padding: 10px var(--scene-gutter) 14px;
-}
-.talk-cancel {
-  justify-self: center;
-  padding-inline: 12px;
-  font-size: 11px;
-  color: var(--text);
-  background: rgb(0 0 0 / 55%);
-  border-radius: 999px;
 }
 .talk-keyboard {
   display: block;
@@ -201,7 +198,7 @@
 @media (max-height: 680px) {
   .talk-screen { --talk-keyboard-height: min(55vw, 242px, 35dvh); }
   .talk-screen[data-composing] .talk-author { display: none; }
-  .talk-keyboard-toolbar { gap: 0; padding-block: 8px; }
+  .talk-keyboard-toolbar { padding-block: 8px; }
 }
 
 /* Bound both turns independently so long messages scroll on short screens. */
@@ -263,7 +260,7 @@
     animation: reply-ready 240ms 160ms var(--dialogue-ease) backwards;
   }
   @keyframes reply-ready { from { opacity: 0; } }
-  .talk-draft .talk-line:empty::after { animation: blink 1.1s steps(1) infinite; }
+  .talk-draft .talk-line:empty::before { animation: blink 1.1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 }
 .talk-answer {
