@@ -198,7 +198,7 @@ test('touch focus stays quiet on the practice scroll, hint and pause controls', 
   const secondaryBox = await bounds(resume);
   expect(secondaryBox).toMatchObject({ x: primaryBox.x, width: primaryBox.width, height: primaryBox.height });
   expect(secondaryBox.top).toBeGreaterThan(primaryBox.bottom);
-  expect((await bounds(restart)).top).toBeGreaterThan(secondaryBox.bottom);
+  expect((await bounds(restart)).top - secondaryBox.bottom).toBeGreaterThan(secondaryBox.top - primaryBox.bottom);
   await expect(app.locator('#resume-button')).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('Tab');
   await expect(app.locator('#reset-button')).toBeFocused();

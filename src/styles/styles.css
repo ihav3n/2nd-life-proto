@@ -221,7 +221,7 @@ dialog::backdrop { background: #000; }
   background: transparent;
   color: var(--text);
 }
-.pause-content > .text-button { display: block; width: 100%; margin-top: 10px; font-size: 13px; }
+.pause-content > .text-button { display: block; width: 100%; margin-top: 22px; font-size: 13px; }
 .review-actions { display: grid; gap: 6px; }
 .review-actions .text-button { font-size: 13px; }
 
