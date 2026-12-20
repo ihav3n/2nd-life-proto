@@ -2,6 +2,7 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 import { PreviewKeyboard } from '../account/PreviewKeyboard.jsx';
 import { getIdentity, saveIdentity, subscribeIdentity } from '../account/identity.js';
+import { PronounPicker } from './PronounPicker.jsx';
 import { ProfileSheet, closeSheet } from './ProfileSheet.jsx';
 
 export function ProfileEditor({ navigate }) {
@@ -28,7 +29,7 @@ export function ProfileEditor({ navigate }) {
       action={changed ? (
         <button className="primary-button" form="profile-editor-form" type="submit">Сохранить</button>
       ) : (
-        <button type="button" className="text-button settings-account" onClick={accountAction}>
+        <button type="button" className={account.provider ? 'text-button settings-account' : 'primary-button'} onClick={accountAction}>
           {account.provider ? 'Выйти из аккаунта' : 'Войти в аккаунт'}
         </button>
       )}
@@ -40,21 +41,10 @@ export function ProfileEditor({ navigate }) {
             <input type="text" name="name" id="profile-name-input" ref={name}
               onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
               placeholder="Добавить имя" maxLength="48" autoComplete="nickname" enterKeyHint="done" required />
-            <NavIcon name="edit" size={18} />
           </label>
           {account.email && <p>{account.email}</p>}
         </div>
-        <label className="settings-row settings-pronouns">
-          <NavIcon name="pronouns" />
-          Местоимения
-          <select name="pronouns" defaultValue="">
-            <option value="он/его">Он / его</option>
-            <option value="она/её">Она / её</option>
-            <option value="они/их">Они / их</option>
-            <option value="">Не указывать</option>
-          </select>
-          <NavIcon name="down" size={17} />
-        </label>
+        <PronounPicker />
         <button className="settings-row" id="profile-retake" type="button">
           <NavIcon name="portrait" />
           <span id="profile-retake-label" />

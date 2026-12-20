@@ -17,9 +17,11 @@
 /* WebKit can composite a modal above its backdrop without sampling the
    underlying canvas. Defocus the actual scene as it recedes, too. */
 .space-shell:has(.profile-sheet[open]:not([data-closing])) :is(.profile-screen, .space-tabs) {
-  filter: blur(18px) saturate(1.35);
+  filter: blur(calc(18px * var(--sheet-depth, 1))) saturate(calc(1 + .35 * var(--sheet-depth, 1)));
 }
-.space-shell:has(.profile-sheet[open]:not([data-closing])) #profile-start-quiz { opacity: .08; }
+.space-shell:has(.profile-sheet[open]:not([data-closing])) #profile-start-quiz {
+  opacity: calc(1 - .92 * var(--sheet-depth, 1));
+}
 .sheet-panel {
   display: flex;
   flex-direction: column;
@@ -84,12 +86,12 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding-inline: 28px;
+  padding-inline: 4px;
   min-height: 48px;
   cursor: text;
 }
 .settings-name input {
-  field-sizing: content;
+  width: 100%;
   margin: 0;
   min-width: 0;
   max-width: 100%;
@@ -106,17 +108,17 @@
   -webkit-touch-callout: default;
 }
 .settings-name input::placeholder { color: rgb(255 255 255 / 74%); }
-.settings-name svg { flex: none; margin: 3px -28px 0 10px; opacity: .7; }
-.settings-name:focus-within svg { opacity: 1; color: #fff; }
 .settings-identity p {
   font: 400 15px/1.45 var(--font);
   color: rgb(255 255 255 / 74%);
   overflow-wrap: anywhere;
 }
+.profile-editor-form { --row-gap: 13px; }
 .settings-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: var(--row-gap);
   width: 100%;
   min-height: clamp(52px, 7.2dvh, 62px);
   padding: 0 2px;
@@ -127,27 +129,81 @@
   font: 400 clamp(16px, 4.4vw, 18px)/1.2 var(--font);
   cursor: pointer;
 }
-.settings-row + .settings-row { border-top: 1px solid rgb(255 255 255 / 9%); }
+.profile-editor-form > .settings-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 2px auto calc(2px + 20px + var(--row-gap));
+  height: 1px;
+  background: rgb(255 255 255 / 9%);
+}
 .settings-row svg { flex: none; stroke-width: 1.55; }
 .settings-row svg:last-child { margin-left: auto; color: var(--secondary); }
-.settings-pronouns select {
-  min-width: 0;
-  flex: 1;
-  font: 400 15px var(--font);
-  text-align: right;
-  text-align-last: right;
-  appearance: none;
-  color-scheme: dark;
-  background: transparent;
+.settings-pronouns svg:last-child { margin-left: 0; }
+.pronoun-value {
+  display: none;
+  margin-left: auto;
+  font-size: 15px;
   color: #cfccd1;
-  padding: 0 24px 0 0;
-  margin: 0 -30px 0 0;
-  min-height: 48px;
-  border: none;
+}
+.settings-pronouns:has(label:nth-child(1) :checked) .pronoun-value:nth-of-type(1),
+.settings-pronouns:has(label:nth-child(2) :checked) .pronoun-value:nth-of-type(2),
+.settings-pronouns:has(label:nth-child(3) :checked) .pronoun-value:nth-of-type(3),
+.settings-pronouns:has(label:nth-child(4) :checked) .pronoun-value:nth-of-type(4) { display: block; }
+.pronoun-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 184px;
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  border: 0;
+  border-radius: 22px;
+  background: #27272b;
+  box-shadow: 0 12px 36px #0006, inset 0 0 0 1px #ffffff17;
+  color: var(--text);
+  transform-origin: bottom right;
+  font: 400 16px/1.25 var(--font);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .pronoun-menu {
+      background: rgb(38 38 43 / 81%);
+      -webkit-backdrop-filter: blur(32px) saturate(1.5);
+      backdrop-filter: blur(32px) saturate(1.5);
+    }
+  }
+}
+.pronoun-menu label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 16px;
+}
+.pronoun-menu input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
-.settings-pronouns svg:last-child { pointer-events: none; }
-.settings-pronouns option { background: var(--surface); }
+.pronoun-menu input:not(:checked) + svg { visibility: hidden; }
+.pronoun-menu label:has(:checked) { background: #ffffff0f; }
+.pronoun-menu label:has(:focus-visible) { outline: 1px solid #fff9; outline-offset: -1px; }
+@media (hover: hover) {
+  .pronoun-menu label:hover { background: #ffffff17; }
+}
+.pronoun-menu label:active { background: #ffffff20; }
+@media (prefers-reduced-motion: no-preference) {
+  .pronoun-menu:popover-open { animation: pronouns-in 180ms var(--dialogue-ease); }
+  @keyframes pronouns-in {
+    from { opacity: 0; transform: scale(.94); }
+  }
+}
 .sheet-panel footer {
   flex: none;
   display: grid;
@@ -162,14 +218,14 @@
 }
 .sheet-body :is(button, input, select):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .sheet-body .settings-name input:focus-visible { outline: none; }
-.settings-name input:focus-visible + svg { outline: 1px solid var(--secondary); outline-offset: 5px; border-radius: 50%; }
+.settings-name:has(input:focus-visible) { outline: 1px solid var(--secondary); border-radius: 14px; }
 .space-shell[data-profile-keyboard] #profile-editor { --sheet-lift: var(--profile-keyboard-inset); }
 .space-shell[data-profile-keyboard] .mode-device-indicator { display: none; }
 #profile-editor:has(> .preview-keyboard) { --sheet-lift: var(--keyboard-height); }
 #profile-editor > .preview-keyboard { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin: auto; }
 @media (max-width: 350px) {
-  .settings-row { gap: 8px; }
-  .settings-pronouns select { font-size: 14px; margin-right: -25px; padding-right: 20px; }
+  .profile-editor-form { --row-gap: 8px; }
+  .pronoun-value { font-size: 14px; }
 }
 @media (max-height: 360px) {
   .sheet-header { padding-block: 10px 0; }
@@ -177,13 +233,17 @@
 @media (prefers-reduced-motion: no-preference) {
   .space-shell:has(.profile-sheet[open]) .profile-screen {
     transform-origin: 50% 8%;
-    transition: filter 250ms ease, scale 250ms var(--dialogue-ease);
+    transition: filter var(--sheet-motion), scale var(--sheet-motion);
   }
   .space-shell:has(.profile-sheet[open]:not([data-closing])) .profile-screen {
-    scale: 1.14;
-    transition-duration: 360ms, 480ms;
+    scale: calc(1 + .1 * var(--sheet-depth, 1));
   }
-  .profile-sheet::backdrop { transition: opacity 260ms ease-out; }
+  .space-shell:has(.profile-sheet[open]) .space-tabs { transition: filter var(--sheet-motion); }
+  .space-shell:has(.profile-sheet[open]) #profile-start-quiz { transition: opacity var(--sheet-motion); }
+  .profile-sheet[open]::backdrop {
+    opacity: var(--sheet-depth, 1);
+    transition: opacity var(--sheet-motion);
+  }
   @starting-style { .profile-sheet[open]::backdrop { opacity: 0; } }
   .profile-sheet[data-closing]::backdrop { opacity: 0; }
   .profile-sheet[open] .settings-identity { animation: sheet-name-in 440ms 70ms var(--dialogue-ease) backwards; }

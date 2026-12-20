@@ -5,12 +5,51 @@ test.beforeEach(({ page }) => {
   page.on('pageerror', error => { throw error; });
 });
 
+function pronounPicker(app) {
+  return app.getByRole('button', { name: /^Местоимения/ });
+}
+
+async function choosePronouns(app) {
+  await pronounPicker(app).click();
+  await app.getByRole('radio', { name: 'Она / её' }).click();
+  await expect(app.getByRole('radiogroup')).toBeHidden();
+  await expect(pronounPicker(app)).toHaveAccessibleName('Местоимения Она / её');
+}
+
 async function next(app, value) {
   const field = app.locator('#signup input');
   await expect(field).toBeFocused();
   await field.fill(value);
   await app.locator('#signup button[type=submit]').click();
 }
+
+test('guest settings use a custom picker and keep uncommitted choices local', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openPractice(page);
+  await page.locator('[data-space="profile"]').click();
+  const settings = page.locator('#profile-edit-button');
+  await settings.click();
+  const sheet = page.locator('#profile-editor');
+  const picker = pronounPicker(sheet);
+  await expect(sheet.locator('.settings-name svg, select')).toHaveCount(0);
+  await expect(sheet.locator('.primary-button')).toHaveText('Войти в аккаунт');
+  await picker.click();
+  const group = sheet.getByRole('radiogroup');
+  await expect(group).toBeInViewport({ ratio: 1 });
+  await expect(group.getByRole('radio', { name: 'Не указывать' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(group).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await picker.press('Enter');
+  await expect(group.getByRole('radio', { name: 'Не указывать' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveAccessibleName('Местоимения Они / их');
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('Escape');
+  await settings.click();
+  await expect(picker).toHaveAccessibleName('Местоимения Не указывать');
+});
 
 test('email, retry, profile details, practice, saved settings and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -49,11 +88,11 @@ test('email, retry, profile details, practice, saved settings and sign out', asy
   await expect(settings).toBeFocused();
   await settings.click();
   await sheet.getByLabel('Имя', { exact: true }).fill('Аня');
-  await sheet.getByLabel('Местоимения').selectOption('она/её');
+  await choosePronouns(sheet);
   await page.getByRole('button', { name: 'Сохранить' }).click();
   await settings.click();
   await expect(sheet.getByLabel('Имя', { exact: true })).toHaveValue('Аня');
-  await expect(sheet.getByLabel('Местоимения')).toHaveValue('она/её');
+  await expect(pronounPicker(sheet)).toHaveAccessibleName('Местоимения Она / её');
   await expect(sheet).toContainText('anya@example.org');
   await sheet.getByText('Выйти из аккаунта').click();
   await expect(login).toBeVisible();
@@ -131,7 +170,7 @@ test('guest settings survive signing in before the first quiz', async ({ page })
   const settings = page.getByRole('button', { name: 'Настройки', exact: true });
   await settings.click();
   await page.getByLabel('Имя', { exact: true }).fill('Ира');
-  await page.getByLabel('Местоимения').selectOption('она/её');
+  await choosePronouns(page);
   await page.getByRole('button', { name: 'Сохранить' }).click();
   await page.locator('.profile-login').click();
   await page.getByText('Войти через Apple').click();
@@ -140,7 +179,7 @@ test('guest settings survive signing in before the first quiz', async ({ page })
   await next(page, '27');
   await page.getByRole('button', { name: 'В профиль' }).click();
   await settings.click();
-  await expect(page.getByLabel('Местоимения')).toHaveValue('она/её');
+  await expect(pronounPicker(page)).toHaveAccessibleName('Местоимения Она / её');
 });
 
 test('one settings sheet keeps edits above the keyboard and discards a cancelled draft', async ({ page }) => {
@@ -158,7 +197,6 @@ test('one settings sheet keeps edits above the keyboard and discards a cancelled
   const settings = page.getByRole('button', { name: 'Настройки', exact: true });
   const sheet = page.getByRole('dialog', { name: 'Настройки' });
   const name = sheet.getByLabel('Имя', { exact: true });
-  const pronouns = sheet.getByLabel('Местоимения');
   await profile.click();
   await settings.click();
   await name.fill('Черновик');
@@ -183,12 +221,12 @@ test('one settings sheet keeps edits above the keyboard and discards a cancelled
   });
   await settings.click();
   await expect(name).toHaveValue('Ира');
-  await pronouns.selectOption('она/её');
+  await choosePronouns(sheet);
   await save.click();
   await page.reload();
   await profile.click();
   await settings.click();
-  await expect(pronouns).toHaveValue('она/её');
+  await expect(pronounPicker(sheet)).toHaveAccessibleName('Местоимения Она / её');
   await expect(sheet.getByText('Пройти тест заново')).toBeVisible();
   await sheet.getByText('Знакомство с э́мси').click();
   await expect(sheet).toBeHidden();
