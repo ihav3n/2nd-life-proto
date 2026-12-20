@@ -3,24 +3,24 @@
   --hint-scale: .4;
   --hint-offset: max(24px, calc(var(--safe-top) * .8));
 }
-/* A still of the reflection interior, shaded for the pause screen. */
-.space-shell[data-view="case"]::before,
+/* Keep the reflection frame on its own layer during the dialog's top-layer change. */
+.hint-atmosphere,
 .space-shell[data-view="case"] .scene-art::before {
-  content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--assistance-duration) ease-out;
+  transition: opacity var(--assistance-duration) var(--dialogue-ease);
 }
-.space-shell[data-view="case"]::before {
+.hint-atmosphere {
   background: #182337 url('/assets/reflection-pause.webp') center / cover no-repeat;
 }
 .space-shell[data-view="case"] .scene-art::before {
+  content: '';
   background: #000;
   border-radius: 22px;
 }
-.space-shell[data-view="case"]:has(#call[data-assistance="true"])::before,
+.space-shell[data-view="case"]:has(#call[data-assistance="true"]) .hint-atmosphere,
 .space-shell[data-view="case"]:has(#call[data-assistance="true"]) .scene-art::before {
   opacity: 1;
 }

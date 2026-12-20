@@ -226,6 +226,48 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(call.locator('#practice-draft')).toHaveText(suggested);
 });
 
+test('the helper backdrop fades with the practice scene in both directions', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&device=se');
+  const app = page.frameLocator('iframe');
+  const call = app.locator('#call');
+  const backdrop = app.locator('.hint-atmosphere');
+  await expect(call).toBeVisible();
+  await expect(backdrop).toHaveCSS('opacity', '0');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  const midpoint = button => button.evaluate(node => {
+    const scene = document.getElementById('call');
+    const backdrop = document.querySelector('.hint-atmosphere');
+    node.click();
+    // Resolve the new styles and sample both transitions at the same time.
+    void scene.getBoundingClientRect();
+    const transform = scene.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    const fade = backdrop.getAnimations().find(animation => animation.transitionProperty === 'opacity');
+    const duration = transform.effect.getTiming().duration;
+    const fadeDuration = fade.effect.getTiming().duration;
+    transform.currentTime = duration / 2;
+    fade.currentTime = fadeDuration / 2;
+    const matrix = new DOMMatrix(getComputedStyle(scene).transform);
+    const targetScale = Number(getComputedStyle(scene).getPropertyValue('--hint-scale'));
+    const sceneProgress = (1 - matrix.a) / (1 - targetScale);
+    const opacity = Number(getComputedStyle(backdrop).opacity);
+    transform.currentTime = 0;
+    fade.currentTime = 0;
+    return { duration, fadeDuration, sceneProgress, opacity };
+  });
+  const dialog = app.locator('#hint-dialog');
+  for (const [button, opening] of [[call.locator('#hint-button'), true], [dialog.locator('#close-hint-button'), false]]) {
+    const { duration, fadeDuration, sceneProgress, opacity } = await midpoint(button);
+    expect(fadeDuration).toBe(duration);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+    expect(opacity).toBeCloseTo(sceneProgress, 2);
+    if (opening) await expect(dialog.locator('.dialog-layout')).toHaveCSS('opacity', '1');
+  }
+  await expect(dialog).toBeHidden();
+  await expect(backdrop).toHaveCSS('opacity', '0');
+});
+
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {
   await page.goto('/?desk=1&scene=profile&device=se');
   const phone = page.frameLocator('iframe');

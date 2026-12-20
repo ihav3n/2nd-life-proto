@@ -16,6 +16,7 @@ export function App({ onMount, navigate }) {
   return (
     <main ref={onMount} className="space-shell" id="space-shell" aria-label={brandName} hidden>
       <IconTemplates />
+      <div className="hint-atmosphere" aria-hidden="true" />
       <div className="scene-art" id="scene-art" aria-hidden="true"></div>
       <Onboarding />
       <ProfileQuiz />
