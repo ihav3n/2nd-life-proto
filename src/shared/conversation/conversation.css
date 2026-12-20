@@ -79,15 +79,17 @@
 }
 .talk-screen:not([data-composing]) .talk-live .talk-message { margin-bottom: 18px; }
 .talk-live .talk-author { margin-bottom: 4px; }
-/* A trailing space must not shift the visible letters by half a character. */
 .stream-measure { display: none; }
 .talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] {
   display: grid;
-  white-space: pre-wrap;
 }
 .talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] > span {
   grid-area: 1 / 1;
   align-self: start;
+}
+/* A trailing space must not shift the visible letters by half a character. */
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] > span:not(.stream-measure) {
+  white-space: pre-line;
 }
 .talk-live .talk-message:not(.talk-draft) .stream-measure {
   display: block;
