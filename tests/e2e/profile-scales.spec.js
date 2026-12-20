@@ -95,6 +95,24 @@ test('quiz and profile show the same six interactive scores without overlap at 3
   }
 });
 
+test('an incomplete render target leaves usable fallback artwork', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.checkFramebufferStatus;
+    WebGL2RenderingContext.prototype.checkFramebufferStatus = function (target) {
+      if (this.canvas.closest('.mode-material')) return this.FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
+      return original.call(this, target);
+    };
+  });
+  await page.goto('/?desk=1&scene=home');
+  const orb = page.frameLocator('iframe').locator('.mode-material');
+  await expect(orb).toBeVisible();
+  await expect(orb.locator('canvas')).toHaveCount(0);
+  await expect.poll(() => orb.evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toContain('linear-gradient');
+  expect(pageErrors).toEqual([]);
+});
+
 test('the portrait remains interactive after the shared canvas loses its context', async ({ page }) => {
   await page.goto('/?desk=1&scene=portrait');
   const phone = page.frameLocator('iframe');

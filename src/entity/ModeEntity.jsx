@@ -48,10 +48,10 @@ export const reviewArtwork = { id: 'practice', paletteKey: 'review', colors: mod
 export const signupArtwork = { id: 'reflection', paletteKey: 'signup', colors: dropPalettes.signup };
 export const signupSuccess = { id: 'reflection', paletteKey: 'success', colors: dropPalettes.success };
 
-function SceneOrb({ model, dialogue, palette, portrait, camera, appearance }) {
+function SceneOrb({ model, dialogue, palette, portrait, camera, appearance, invalidate }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} appearance={appearance}
-    lighting={preset.lighting} rotation={preset.rotation}
+    lighting={preset.lighting} rotation={preset.rotation} invalidate={invalidate}
     reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
@@ -62,6 +62,7 @@ export function createModeArtwork(layer, model) {
   const portrait = { amount: 0, field: null };
   const camera = { depth: 0 };
   const appearance = { current: undefined };
+  const invalidate = { current: null };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const material = document.createElement('span');
   material.className = 'mode-material';
@@ -71,7 +72,7 @@ export function createModeArtwork(layer, model) {
   let tuning;
   function paintOrb() {
     root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait}
-      camera={camera} appearance={appearance} />);
+      camera={camera} appearance={appearance} invalidate={invalidate} />);
   }
   paintOrb();
   function paintFallbackEmotion(id) {
@@ -164,6 +165,7 @@ export function createModeArtwork(layer, model) {
       const color = value.colors.slice(index * 3, index * 3 + 3).map(Math.round);
       material.style.setProperty(`--orb-color-${index + 1}`, `rgb(${color.join(' ')})`);
     }
+    invalidate.current?.();
   }
 
   function stop() {
@@ -233,9 +235,11 @@ export function createModeArtwork(layer, model) {
       camera.depth = depth;
       if (current) paintShape(current.silhouette);
       material.style.setProperty('--reflection-depth', String(depth));
+      invalidate.current?.();
     },
     setPortraitField(points, ramp) {
       portrait.field = { ...createPortraitField(points), ramp };
+      invalidate.current?.();
     },
     morphPortrait(amount) {
       if (portrait.amount === amount) return;

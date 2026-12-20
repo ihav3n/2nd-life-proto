@@ -23,7 +23,7 @@ export function createEntityReactions() {
     if(Object.hasOwn(next,'audioSensitivity'))options.sensitivity=next.audioSensitivity;
     if(!options.taps){held=false;stimulation=0;arousal=0;}
   };
-  const sample=(now)=>{
+  const sample=(now,settleEmotion=false)=>{
     const elapsed=last===null ? .016 : Math.max(0,(now-last)/1000);
     const dt=Math.min(.05,elapsed);last=now;
     const profile=temperamentProfiles[options.temperament]??temperamentProfiles.playful;
@@ -66,7 +66,7 @@ export function createEntityReactions() {
     }
     const emotion=expression.sample({affinity,arousal,guard,hold,
       attention:options.taps?attention:0,audio:levels[0],strength:responseGain,
-      temperament:options.temperament,stimulation,audioKind:options.audioKind,preview:options.emotionPreview,audioEmotion:rememberedEmotion,audioPresence:rememberedLevel,heldFor:held?(now-heldSince)/1000:0,audioActive:Boolean(options.audioEmotion&&audioPresence>.03),responseSpeed:options.emotionResponseSpeed},dt);
+      temperament:options.temperament,stimulation,audioKind:options.audioKind,preview:options.emotionPreview,audioEmotion:rememberedEmotion,audioPresence:rememberedLevel,heldFor:held?(now-heldSince)/1000:0,audioActive:Boolean(options.audioEmotion&&audioPresence>.03),responseSpeed:options.emotionResponseSpeed},dt,settleEmotion);
     const emotionExtra=expression.getExtended(),nuance=expression.getNuance();
     const material=matter.sample({guard:Math.max(guard*responseGain,emotionExtra[3]*.45+emotionExtra[4]*.5),hold:Math.max(hold*responseGain,emotionExtra[7]),gain:emotionShapeGain},dt);
     state=responseGain<.01 ? 'Idle' : guard>.8&&stimulation>2 ? 'Overwhelmed' : guard>.25 ? 'Wary' : hold>.25 ? 'Relaxed' : age<.35&&options.taps ? (options.temperament==='calm'?'Noticing':'Startled') : age<2.8&&options.taps ? (affinity>.35?'Excited':'Curious') : levels[0]>.12||audioPresence>.1 ? 'Listening' : 'Idle';
@@ -107,7 +107,8 @@ export function createEntityReactions() {
 export function createReactionUniforms(gl,program,reactions){
   const locations=['uTouch','uSound','uPhrase','uLife','uBehavior','uCharacter','uEmotion','uEmotionMotion','uEmotionColor','uMatter','uEmotionA','uEmotionB','uFeelingLow','uFeelingHigh','uFeelingShape','uFeelingForm','uFeelingEdge'].map(name=>gl.getUniformLocation(program,name));
   return(now,reduce=false,activeReactions=reactions)=>{
-    const frame=activeReactions?.sample(now)??{touch:[0,0,100,0],audio:[0,0,0,0,0,0],life:[0,0,0,0],behavior:[now/1000,0,0,0]};
+    const still = reduce ? activeReactions?.sampleReduced?.(now) : undefined;
+    const frame = still ?? activeReactions?.sample(now) ?? {touch:[0,0,100,0],audio:[0,0,0,0,0,0],life:[0,0,0,0],behavior:[now/1000,0,0,0]};
     gl.uniform4fv(locations[0],reduce?[0,0,100,0]:frame.touch);
     gl.uniform4fv(locations[1],reduce?[0,0,0,0]:frame.audio.slice(0,4));
     gl.uniform2fv(locations[2],reduce?[0,0]:frame.audio.slice(4,6));

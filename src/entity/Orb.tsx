@@ -50,6 +50,8 @@ export interface OrbProps {
   colors?: string[];
   /** Four OkLab stops controlled by a live carousel pose. */
   paletteLab?: Float32Array;
+  /** Lets the owning scene request a frame after changing a live value. */
+  invalidate?: { current: (() => void) | null };
   portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
   camera?: { depth: number; sky?: Float32Array };
   appearance?: { current?: {
@@ -105,8 +107,13 @@ export interface OrbProps {
   lighting?: typeof defaultLighting;
   rotation?: typeof defaultRotation;
   view?: ReturnType<typeof createCloudView>;
-  reactions?: { sample: (now: number) => { touch: number[]; audio: number[]; life: number[]; behavior: number[]; character?: number[]; emotion?: number[]; emotionExtra?: number[]; nuance?: number[]; expressionStrength?: number[]; matter?: number[] } };
+  reactions?: { sample: ReactionSample; sampleReduced?: ReactionSample };
 }
+
+type ReactionSample = (now: number) => {
+  touch: number[]; audio: number[]; life: number[]; behavior: number[];
+  character?: number[]; emotion?: number[]; emotionExtra?: number[]; nuance?: number[]; expressionStrength?: number[]; matter?: number[];
+};
 
 /** The editor's own defaults, which are a good orb rather than a neutral one. */
 const DEFAULTS = {
@@ -548,7 +555,7 @@ const compileShader = (
   return shader;
 };
 
-export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, appearance, ...rest }: OrbProps) {
+export default function Orb({ className, size = 240, transition = defaultTransition, lighting = defaultLighting, rotation = defaultRotation, view, reactions, clock, paletteLab, portrait, camera, appearance, invalidate, ...rest }: OrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The fallback lives here rather than in the caller: a stand-in drawn by
   // whoever embeds the orb ends up painted over the canvas, which hides the
@@ -612,12 +619,20 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     gl.deleteShader(vs);
     gl.deleteShader(fs);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
       setSupported(false);
       return;
     }
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL2RenderingContext.useProgram is not a React hook.
     gl.useProgram(program);
-    const lens = createLensPass(gl, program);
+    let lens: ReturnType<typeof createLensPass>;
+    try {
+      lens = createLensPass(gl, program);
+    } catch {
+      gl.deleteProgram(program);
+      setSupported(false);
+      return;
+    }
     const pushReactions = createReactionUniforms(gl, program);
     const pushRotation = createCloudRotationUniforms(gl, program);
     // Recoverable: a failed first attempt must not disable the orb forever.
@@ -733,8 +748,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     let reflectionTime = 0;
     let opalTime = 0;
 
-    const draw = () => {
-      if (!hasSize) return;
+    const renderFrame = () => {
       const time = clockRef.current?.() ?? performance.now();
       const live = appearanceRef.current?.current;
       const map = portraitRef.current;
@@ -770,15 +784,38 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         (live?.settings.haloDensity ?? 100) / 100, (live?.settings.haloBlur ?? 100) / 100);
     };
 
+    let failed = false;
+    const draw = () => {
+      if (!hasSize || failed) return;
+      try {
+        renderFrame();
+      } catch {
+        // A driver can reject a render target even after the initial link succeeds.
+        // Leave the last layout in place and let the scene's CSS artwork take over.
+        failed = true;
+        stop();
+        setSupported(false);
+      }
+    };
+
     let phase = 0;
     let pending = 0;
     let last = 0;
     let previousVsync = 0;
     let slowFrames = 0;
     let raf = 0;
+    let redraw = 0;
     let running = false;
     let onScreen = true;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const drawOnDemand = () => Boolean(invalidate && reduce.matches);
+    const requestDraw = () => {
+      if (running || redraw || failed || !hasSize || !onScreen) return;
+      redraw = requestAnimationFrame(() => {
+        redraw = 0;
+        draw();
+      });
+    };
 
     const tick = (now: number) => {
       if (config.current.paused) { stop(); return; }
@@ -822,9 +859,11 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     };
 
     const start = () => {
-      if (running || config.current.paused || !onScreen) {
+      if (running || failed || config.current.paused || !onScreen || drawOnDemand()) {
         return;
       }
+      cancelAnimationFrame(redraw);
+      redraw = 0;
       running = true;
       last = previousVsync = slowFrames = 0;
       pending = 0;
@@ -837,6 +876,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         cancelAnimationFrame(raf);
       }
       raf = 0;
+      cancelAnimationFrame(redraw);
+      redraw = 0;
     };
 
     const applyMotionPreference = () => {
@@ -844,18 +885,25 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         stop();
         return;
       }
-      if (reduce.matches) gl.uniform1f(u.phase, 0);
-      start();
+      if (reduce.matches) {
+        phase = reflectionTime = opalTime = 0;
+        gl.uniform1f(u.phase, 0);
+      }
+      if (drawOnDemand()) {
+        stop();
+        requestDraw();
+      } else {
+        start();
+      }
     };
 
     syncConfig.current = () => {
       const changed = uploadedAppearance !== appearanceRef.current?.current;
       pushConfig();
       applyMotionPreference();
-      if (!running && (!config.current.paused || changed)) {
-        draw();
-      }
+      if (!config.current.paused || changed) requestDraw();
     };
+    if (invalidate) invalidate.current = requestDraw;
 
     pushConfig();
     gl.uniform1f(u.phase, 0);
@@ -898,6 +946,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         onScreen = entries.at(-1)?.isIntersecting ?? true;
         if (onScreen) {
           start();
+          requestDraw();
         } else {
           stop();
         }
@@ -917,6 +966,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
 
     return () => {
       syncConfig.current = null;
+      if (invalidate) invalidate.current = null;
       stop();
       observer.disconnect();
       seen.disconnect();
@@ -931,7 +981,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
          the component latches into its fallback for good. Dropping the canvas
          is enough; the context goes with it. */
     };
-  }, [supported]);
+  }, [supported, invalidate]);
 
   // Synchronize committed props even when animation is paused or reduced.
   // Keep the GPU resources stable; never convert colors on every frame.

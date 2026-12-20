@@ -282,7 +282,7 @@ export function createLensPass(gl, materialProgram) {
   const image=gl.getUniformLocation(presentation,'uImage');
   const output=gl.getUniformLocation(presentation,'uOutputResolution');
   const dither=gl.getUniformLocation(presentation,'uDither');
-  let width=0,height=0,enabled=false;
+  let width=0,height=0,enabled=false,samplingMipmaps=true;
   return {
     begin(settings,w,h){
       enabled=settings.style!=='off'&&settings.intensity>0;
@@ -292,8 +292,12 @@ export function createLensPass(gl, materialProgram) {
     },
     end(settings,focus=0,density=1,blur=1){
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,target.texture);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      if (samplingMipmaps !== enabled) {
+        samplingMipmaps = enabled;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, enabled ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      }
       if(enabled){
+        gl.generateMipmap(gl.TEXTURE_2D);
         processed.bind(width,height);
         gl.viewport(0,0,width,height);gl.useProgram(program);
         gl.bindTexture(gl.TEXTURE_2D,target.texture);

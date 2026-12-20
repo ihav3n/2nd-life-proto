@@ -10,6 +10,7 @@ const maxDpr = bufferDpr > 0 ? Math.min(1.25, bufferDpr) : 1.25;
 const cloudResolution = Math.min(256, Math.max(1, Math.round(size * maxDpr)));
 const fallbackResolution = Math.min(160, cloudResolution);
 const bubbleDpr = bufferDpr > 0 ? Math.min(2, bufferDpr) : 2;
+let introFields;
 
 // The controller owns the canvas inside an empty React host. A canvas with a
 // WebGL context cannot switch to 2D in place, so read renderer.canvas after loss.
@@ -22,7 +23,7 @@ export function createIntroRenderer(canvas, overrides) {
     palettes.mindEdited = Boolean(values?.mind);
   }
   setPalettes(overrides);
-  let fields = makeFields();
+  const fields = introFields ??= makeFields();
   let gpu;
   let render;
   let lastFrame;
@@ -95,7 +96,7 @@ export function createIntroRenderer(canvas, overrides) {
     },
     destroy() {
       releaseWebgl();
-      render = lastFrame = fields = null;
+      render = lastFrame = null;
     },
   };
 }
