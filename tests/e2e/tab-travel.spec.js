@@ -189,3 +189,21 @@ test('the practice drop flies away during profile swipes and returns on a tab ch
   await page.locator('[data-space="practice"]').click();
   await expectPracticeRestored();
 });
+
+test('crossing the practice center between pointer events keeps the drop aligned', async ({ page }) => {
+  await openPractice(page);
+  const drop = page.locator('.mode-material');
+  const start = await drop.boundingBox();
+  await page.mouse.move(160, 340);
+  await page.mouse.down();
+  await page.mouse.move(295, 340);
+  await expectFlyingDrop(page);
+  // Skip the exact starting coordinate on the way back.
+  await page.mouse.move(159, 340);
+  const current = await drop.boundingBox();
+  expect(Math.abs(current.x - start.x)).toBeLessThan(2);
+  expect(Math.abs(current.width - start.width)).toBeLessThan(2);
+  await page.mouse.up();
+  await expect(page.locator('#reflection-screen')).toBeHidden();
+  await expectAlignedDrop(drop, page.locator('.mode-art'));
+});

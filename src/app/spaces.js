@@ -418,7 +418,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const direction = Math.sign(offset);
     const from = modeIndex(selectedMode);
     if (direction && travel?.direction !== direction) {
-      const origin = travel?.start ?? stage.capture();
+      // A reversed swipe can cross zero between two pointer events. Reuse
+      // the original practice pose instead of capturing the departing drop.
+      const origin = travel?.practice ?? travel?.start ?? stage.capture();
       finishTravel();
       const to = from + direction;
       scene.preview(panels[to].dataset.scenePanel);
@@ -481,7 +483,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
   }
 
-  const profileTravel = (from, to, phase) => from === 0 || to === 0 || from + phase < 1;
   const sectionWheel = createCardCarousel({
     stage: tabs,
     gestureSurfaces: [tabs, practiceStage, reflectionScreen, profile],
@@ -504,7 +505,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideEasing: (from, to, phase) => profileTravel(from, to, phase) ? profileEasing() : undefined,
+    glideEasing: (from, to) => to === modeIndex('practice') || from === 0 || to === 0 ? profileEasing() : undefined,
     glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
     commitDistance: .26,
   });
