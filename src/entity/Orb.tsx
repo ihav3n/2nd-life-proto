@@ -398,20 +398,20 @@ void main() {
     float body = 1. - smoothstep(radius - feather, radius + feather, r);
     vec2 surface = uv / radius;
     float height = sqrt(max(0., 1. - dot(surface, surface)));
-    // Two drifting folds at different depths refract the volumetric light.
-    vec2 fold = surface + .17 * sin(surface.yx * 3.2 + vec2(uPhase, -uPhase));
-    float nearLayer = fold.x + .46 * fold.y + .28 * sin(3.1 * fold.y + uPhase) - .36 * cos(uPhase);
-    float farLayer = fold.y - .38 * fold.x + .24 * cos(3.7 * fold.x - uPhase) + .4 * sin(uPhase);
-    float pearl = exp(-nearLayer * nearLayer * 9.);
-    float mist = exp(-farLayer * farLayer * 5.);
-    float sheen = exp(-nearLayer * nearLayer * 86.) * mist;
+    // Drift a broad pool of light beneath the rotating volume.
+    vec2 pool = surface - vec2(.37 * cos(uPhase), .42 * sin(uPhase));
+    pool.y += .18 * sin(3. * pool.x + uPhase);
+    float pearl = exp(-dot(pool * vec2(2.2, 4.), pool));
+    float mist = exp(-dot(pool, pool) * 1.4);
     vec3 light = outCol * alpha;
-    vec3 lit = light * (.53 + .22 * height) + vec3(.10, .12, .16);
-    lit += height * (vec3(.35, .31, .26) * pearl + vec3(.10, .16, .23) * mist);
-    lit += vec3(.17, .17, .18) * sheen * height;
-    // Roll the peaks off smoothly when the folds overlap.
-    vec3 peak = max(lit - .75, 0.);
-    lit = min(lit, .75) + .25 * (1. - exp(-4. * peak));
+    float radiance = dot(light, vec3(.3, .6, .1));
+    float warmth = smoothstep(.47, .93, radiance + .16 * pearl);
+    vec3 tint = mix(vec3(.75, .83, 1.06), vec3(1.22, 1.01, .94), warmth);
+    vec3 lit = light * tint * (.82 + .23 * height);
+    lit += vec3(.08, .10, .16) + height * (vec3(.31, .19, .30) * pearl + vec3(.12, .15, .20) * mist);
+    // Compress only the brightest intersections to preserve the light's shape.
+    vec3 peak = max(lit - .82, 0.);
+    lit = min(lit, .82) + .18 * (1. - exp(-peak / .18));
     // Keep a low-energy halo outside without amplifying thin, bright layers.
     float surfaceAlpha = mix(alpha * .08, 1., body);
     vec3 surfaceColor = mix(outCol * alpha * .08, lit, body);
