@@ -20,6 +20,7 @@ export function Dialogue() {
           <p id="turn-status" role="status" aria-live="polite">
             Говорит
           </p>
+          <button type="button" className="text-button" id="show-phrases" hidden>К подсказкам</button>
         </div>
         <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка" />
       </header>
@@ -45,6 +46,12 @@ export function Dialogue() {
         </div>
       </div>
       <footer className="call-footer talk-dock">
+        <div id="practice-suggestions" role="group" aria-label="Готовые ответы" hidden>
+          <p>Нажмите, чтобы отправить</p>
+          <button type="button" className="case-phrase" />
+          <button type="button" className="case-phrase" />
+          <button type="button" className="text-button" id="custom-reply">Написать свой ответ</button>
+        </div>
         <div className="talk-composer" id="practice-composer" hidden>
           <DemoReply />
         </div>

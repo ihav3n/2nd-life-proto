@@ -1,3 +1,5 @@
+import { levels } from './case-session.js';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 
 export function Practice() {
@@ -67,6 +69,19 @@ export function Practice() {
           </nav>
         </div>
       </header>
+      <dialog id="case-levels" aria-labelledby="case-levels-title">
+        <header>
+          <h2 id="case-levels-title">Уровень сложности</h2>
+          <NavButton icon="close" aria-label="Закрыть" />
+        </header>
+        {levels.map(level => (
+          <button type="button" key={level.id} data-level={level.id}>
+            <span>{level.title}</span>
+            <small>{level.total} ответа · {interfaceCopy(level.detail)}</small>
+            <small className="level-progress" hidden />
+          </button>
+        ))}
+      </dialog>
     </section>
   );
 }

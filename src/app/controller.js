@@ -1,3 +1,4 @@
+import { caseSession, caseTurns } from '../features/practice/case-session.js';
 import { introScenes } from '../preview/drop-scenes.js';
 import { interfaceCopy } from '../shared/interface-copy.js';
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '../features/practice/scenario.js';
@@ -25,6 +26,7 @@ export function mountApp(model) {
   const homePreview = ['home', 'cases', 'profile', 'signup', 'reflection'].includes(preview);
   const elements = {
     call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
+    suggestions: $('practice-suggestions'), showPhrases: $('show-phrases'),
     practiceComposer: $('practice-composer'), exit: $('exit-practice'),
     utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
     reviewButton: $('review-button'), review: $('review'),
@@ -48,6 +50,7 @@ export function mountApp(model) {
   let hintClosing = false;
   let hintOpenFrame = null;
   let dialogue = scenario;
+  let composing = false;
   let spaces;
   let quiz;
   let onboardingController;
@@ -126,10 +129,15 @@ export function mountApp(model) {
     elements.call.dataset.paused = String(paused);
     // Focus during the initial tap for iOS. Keep the same field mounted
     // between turns so the keyboard doesn't fall away while the partner types.
-    elements.practiceComposer.hidden = nativeReply
+    const guided = Boolean(dialogue.session?.hints && !composing && dialogue.turns[index].reply !== null);
+    elements.call.toggleAttribute('data-guided', guided);
+    elements.suggestions.hidden = !guided;
+    elements.suggestions.inert = phase !== 'user';
+    elements.showPhrases.hidden = !composing || phase !== 'user';
+    elements.status.hidden = !elements.showPhrases.hidden;
+    elements.practiceComposer.hidden = guided || (nativeReply
       ? phase === 'idle' || dialogue.turns[index].reply === null
-      : phase !== 'user';
-    if (!paused && phase === 'speaking' && index === 0) practiceReply.focusInput();
+      : phase !== 'user');
     elements.reviewButton.hidden = phase !== 'complete';
     elements.hintButton.hidden = phase === 'complete';
     elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Ответ отправлен' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
@@ -151,11 +159,8 @@ export function mountApp(model) {
       const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
       schedule(() => {
         phase = complete ? 'complete' : 'user';
-        if (complete && dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped') {
-          updateOnboardingProgress('complete');
-        }
         render();
-        if (!complete) practiceReply.open?.();
+        if (!complete && elements.suggestions.hidden) practiceReply.open?.();
       }, readingPause);
     };
 
@@ -183,10 +188,27 @@ export function mountApp(model) {
 
   function beginTurn(ready = false) {
     const before = practiceStage.snapshot();
-    const { line, reply } = dialogue.turns[index];
+    const { line, reply, alternate } = dialogue.turns[index];
     const display = interfaceCopy(line);
     phase = ready && reply !== null ? 'user' : 'speaking';
-    if (!nativeReply || reply === null) practiceReply.close();
+    composing = false;
+    if (!nativeReply || reply === null || dialogue.session?.hints) practiceReply.close();
+    if (reply && dialogue.session?.hints) {
+      const answers = [alternate, reply];
+      elements.suggestions.querySelectorAll('.case-phrase').forEach((button, i) => {
+        button.textContent = interfaceCopy(answers[i]);
+        button.onclick = () => {
+          const before = practiceStage.snapshot();
+          if (before.size) {
+            const copy = document.createElement('p');
+            copy.className = 'case-phrase';
+            copy.textContent = button.textContent;
+            before.set(elements.draft, { rect: button.getBoundingClientRect(), copy });
+          }
+          sendPracticeReply(answers[i], before);
+        };
+      });
+    }
     history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
     render();
     if (phase === 'user') {
@@ -195,7 +217,7 @@ export function mountApp(model) {
       elements.mother.setAttribute('aria-busy', 'false');
     } else streamLine(display, reply === null);
     practiceStage.present(elements.utterance, null, { before, animate: !ready });
-    if (phase === 'user') practiceReply.open?.();
+    if (phase === 'user' && elements.suggestions.hidden) practiceReply.open?.();
   }
 
   function sendPracticeReply(draft, before) {
@@ -203,9 +225,13 @@ export function mountApp(model) {
     if (dialogue === scenario) {
       actorEmotion = getReplyReaction(index, draft).emotionId;
     } else {
-      actorEmotion = dialogue.replyEmotions[index];
+      actorEmotion = dialogue.turns[index].reaction;
     }
     history.push({ speaker: 'user', text: draft });
+    dialogue.session?.checkpoint(index + 1, history);
+    if (dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped' && dialogue.turns[index + 1].reply === null) {
+      updateOnboardingProgress('complete');
+    }
     phase = 'responding';
     render();
     const recedeDuration = motionTime('send', 560);
@@ -225,6 +251,20 @@ export function mountApp(model) {
       if (change === 'close') practiceStage.present(elements.utterance, null, { before });
       layoutConversation();
     },
+  });
+
+  $('custom-reply').addEventListener('click', () => {
+    composing = true;
+    render();
+    practiceReply.focusInput();
+    practiceReply.open?.();
+  });
+  elements.showPhrases.addEventListener('click', () => {
+    if (nativeReply) nativeReply.blur();
+    else practiceReply.close();
+    composing = false;
+    render();
+    elements.suggestions.querySelector('button').focus({ preventScroll: true });
   });
 
   function pauseScene() {
@@ -411,10 +451,10 @@ export function mountApp(model) {
   }
 
   function showHome() {
-    spaces.show(dialogue === scenario ? 'chooser' : 'practice');
+    spaces.show(dialogue === scenario ? 'chooser' : 'practice', { catalog: dialogue !== scenario });
   }
 
-  function restart({ ready = false } = {}) {
+  function restart({ ready = false, resume = false } = {}) {
     clearClock();
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
@@ -423,35 +463,37 @@ export function mountApp(model) {
     if (elements.pause.open) elements.pause.close();
     if (elements.hint.open) elements.hint.close();
     paused = false;
-    index = 0;
-    actorEmotion = 'Neutral';
+    const { session } = dialogue;
+    if (session && !resume) session.checkpoint(0, []);
+    index = session?.progress[session.level.id].count ?? 0;
+    actorEmotion = index ? dialogue.turns[index - 1].reaction : 'Neutral';
     dialogueSession += 1;
-    history = [];
+    history = session?.history[session.level.id]?.slice() ?? [];
     practiceReply.close();
     practiceStage.present(null, null, { animate: false });
     elements.speaker.textContent = dialogue.label;
     elements.partner.textContent = dialogue.speaker;
     elements.conversation.setAttribute('aria-label', `Реплика. ${dialogue.label}`);
     beginTurn(ready);
+    if (nativeReply && !elements.practiceComposer.hidden) practiceReply.focusInput();
     requestAnimationFrame(layoutConversation);
   }
 
   function openCatalogCase(item, focus) {
     const title = item.title.replace('\n', ' ');
+    const replay = standReplay === 'send' && dialogueSession === 0;
+    const session = replay ? null : caseSession(item.id);
     dialogue = {
       ...item,
       label: title,
-      turns: [
-        { line: item.opening, reply: item.reply },
-        ...item.followUps,
-        { line: item.closing, reply: null },
-      ],
+      session,
+      turns: caseTurns(item, session?.level.id),
       review: { title, paragraphs: [item.description], takeaway: item.takeaway },
     };
     elements.call.dataset.case = item.id;
     elements.review.dataset.case = item.id;
-    restart({ ready: standReplay === 'send' && dialogueSession === 0 });
-    if (focus && !nativeReply) elements.exit.focus({ preventScroll: true });
+    restart({ ready: replay, resume: true });
+    if (focus && (!nativeReply || session?.hints)) elements.exit.focus({ preventScroll: true });
   }
 
   async function startQuiz(returnTo = 'chooser', fromCards = false) {
@@ -480,6 +522,9 @@ export function mountApp(model) {
   function showReview(focus = true) {
     const { title, paragraphs, takeaway } = dialogue.review;
     const heading = $('review-title');
+    elements.review.querySelector('.eyebrow').textContent = dialogue.session
+      ? 'Кейс пройден · ' + dialogue.session.level.title + ' уровень'
+      : 'Разговор завершён';
     heading.textContent = interfaceCopy(title);
     $('review-summary').replaceChildren(...paragraphs.map((text) => {
       const paragraph = document.createElement('p');

@@ -1,9 +1,71 @@
+import { caseSession, levels, progressLabel } from './case-session.js';
 import { interfaceCopy } from '../../shared/interface-copy.js';
 import { createCardCarousel, wrapCarouselOffset } from '../../shared/card-carousel.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
 import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 import { fadeAway } from '../../shared/visual-fade.js';
 import { motionTime } from '../../preview/preview-tuning.js';
+
+function chooseLevel(session, refresh) {
+  const dialog = document.getElementById('case-levels');
+  dialog.querySelector('.nav-button').onclick = () => dialog.close();
+  for (const option of dialog.querySelectorAll('[data-level]')) {
+    const level = levels.find(level => level.id === option.dataset.level);
+    option.setAttribute('aria-pressed', String(level === session.level));
+    const status = option.querySelector('.level-progress');
+    status.textContent = progressLabel(session, level);
+    status.hidden = !status.textContent;
+    option.onclick = () => {
+      session.level = level;
+      session.save();
+      refresh();
+      dialog.close();
+    };
+  }
+  dialog.showModal();
+  dialog.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+}
+
+function caseOptions(item, startButton) {
+  const session = caseSession(item.id);
+  const options = document.createElement('div');
+  options.className = 'case-options';
+  const status = document.createElement('p');
+  status.className = 'case-progress';
+  status.setAttribute('role', 'status');
+  const levelButton = document.createElement('button');
+  levelButton.type = 'button';
+  levelButton.className = 'case-level';
+  levelButton.setAttribute('aria-haspopup', 'dialog');
+  levelButton.onclick = () => chooseLevel(session, refresh);
+  const hints = document.createElement('button');
+  hints.type = 'button';
+  hints.className = 'case-hints';
+  hints.setAttribute('role', 'switch');
+  hints.textContent = 'Подсказки';
+  hints.append(document.createElement('span'));
+  hints.onclick = () => {
+    session.hints = !session.hints;
+    session.save();
+    refresh();
+  };
+  options.append(status, levelButton, hints);
+
+  function refresh() {
+    const { level, progress } = session;
+    const { count, completed } = progress[level.id];
+    const last = count || completed ? level : levels.find(({ id }) => progress[id].count || progress[id].completed);
+    status.hidden = !last;
+    status.textContent = last ? progressLabel(session, last) + ' · ' + last.title + ' уровень' : '';
+    levelButton.textContent = level.title;
+    levelButton.setAttribute('aria-label', 'Сложность. ' + level.title + ' уровень');
+    hints.setAttribute('aria-checked', String(session.hints));
+    startButton.textContent = count ? 'Продолжить' : completed ? 'Пройти ещё раз' : 'Начать разговор';
+    startButton.setAttribute('aria-label', startButton.textContent + ' «' + item.title.replace('\n', ' ') + '»');
+  }
+  refresh();
+  return { options, refresh };
+}
 
 function makeCard(item, start, introLimited) {
   const locked = introLimited && item.id !== INTRO_CASE_ID;
@@ -23,14 +85,16 @@ function makeCard(item, start, introLimited) {
   const button = document.createElement('button');
   button.className = 'primary-button case-start';
   button.type = 'button';
-  button.textContent = locked ? 'К первому кейсу' : 'Начать разговор';
-  if (!locked) button.setAttribute('aria-label', `Начать разговор «${item.title.replace('\n', ' ')}»`);
+  if (locked) button.textContent = 'К первому кейсу';
   button.addEventListener('click', () => start(item));
   const content = document.createElement('div');
   content.className = 'case-card-content';
-  content.append(copy, button);
+  const settings = locked ? null : caseOptions(item, button);
+  content.append(copy);
+  if (settings) content.append(settings.options);
+  content.append(button);
   card.append(motif, content);
-  return { card, motif, content, copy, button };
+  return { card, motif, content, copy, button, refresh: settings?.refresh };
 }
 
 export function mountHome({ onStartCase }) {
@@ -145,7 +209,7 @@ export function mountHome({ onStartCase }) {
 
   const carousel = createCardCarousel({
     stage, paint, animateGlide,
-    nativeTapSelector: '.case-start',
+    nativeTapSelector: '.case-card button',
     getWidth: () => stageWidth,
     getCount: () => category.cases.length,
     onChange(index) { activeIndex = index; syncSelection(); },
@@ -201,6 +265,7 @@ export function mountHome({ onStartCase }) {
       carousel.cancel();
     },
     show(focus) {
+      cards.forEach(card => card.refresh?.());
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });
     },

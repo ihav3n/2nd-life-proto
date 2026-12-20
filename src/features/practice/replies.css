@@ -1,0 +1,61 @@
+#call[data-guided] {
+  --orb-space: clamp(68px, 42dvh - 166px, 220px);
+}
+#call[data-guided] .presence {
+  grid-area: 1 / 1;
+  width: min(60vw, var(--orb-space));
+  height: var(--orb-space);
+  align-self: start;
+  margin-top: calc(var(--scene-top) + 60px + max(0px, 8dvh - 48px));
+  translate: none;
+}
+#call[data-guided] .talk-scroll {
+  align-self: stretch;
+  height: auto;
+  margin-top: calc(var(--scene-top) + 60px + var(--orb-space));
+  translate: none;
+}
+#call[data-guided] .talk-live .talk-message { translate: none; }
+#call[data-guided] .talk-dock { grid-row: 2; }
+#practice-suggestions {
+  display: grid;
+  gap: 8px;
+  max-height: 53dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+#call:not([data-phase=user]) #practice-suggestions { visibility: hidden; }
+#practice-suggestions p {
+  margin-bottom: 6px;
+  color: var(--secondary);
+  font: 400 10px/1.5 var(--speaker-font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.case-phrase {
+  min-height: 48px;
+  padding: 14px 16px;
+  background: #17171bee;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  font: 400 var(--interface-copy)/1.5 var(--speaker-font);
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.case-phrase:active { background: #35353a; }
+.case-phrase:focus-visible { outline-offset: -3px; }
+#custom-reply { font-size: 12px; color: var(--text); }
+#show-phrases { font-size: 11px; min-height: 44px; margin-block: -6px; }
+@media (prefers-reduced-motion: no-preference) {
+  #call[data-phase=user] #practice-suggestions {
+    animation: phrases-in 320ms var(--dialogue-ease);
+  }
+  @keyframes phrases-in { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (max-height: 680px) {
+  .case-phrase { padding: 10px 12px; }
+  #practice-suggestions { gap: 5px; }
+}
