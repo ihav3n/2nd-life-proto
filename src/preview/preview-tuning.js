@@ -31,7 +31,7 @@ export const standLightControls = lightingControls.filter(field => field.id !== 
   .map(({ id, ...field }) => ({ ...field, key: id, default: preset.lighting[id] }));
 
 export const motionControls = [
-  { key: 'modes', label: 'Смена режима', default: 490 },
+  { key: 'modes', label: 'Смена режима', default: 520 },
   { key: 'cases', label: 'Листание кейсов', default: 500 },
   { key: 'dive', label: 'Погружение', default: 960 },
   { key: 'retreat', label: 'Возврат из капли', default: 640 },
@@ -40,8 +40,10 @@ export const motionControls = [
   { key: 'fade', label: 'Затухание', default: 190 },
 ].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
 
+export const defaultProfileCurve = [.60, 0, .20, 1];
+
 export const profilePerspective = {
-  key: 'perspective', label: 'Перспектива', min: 0, max: 200, step: 1, default: 100, unit: '%',
+  key: 'perspective', label: 'Перспектива', min: 0, max: 200, step: 1, default: 200, unit: '%',
 };
 
 export const standReplays = [
@@ -126,9 +128,12 @@ let active = preview ? readStandSettings() : normalizeStandSettings();
 const listeners = new Set();
 const durations = new Map(motionControls.map(field => [field.key, field.default]));
 
-export function motionTime(key, fallback = durations.get(key)) {
-  const override = active.motion.durations[key];
-  return fallback * (override === undefined ? 1 : override / durations.get(key)) / active.motion.speed;
+// Mode animations have individual lengths relative to the original 490 ms baseline.
+const referenceTimes = new Map(durations).set('modes', 490);
+
+export function motionTime(key, fallback = referenceTimes.get(key)) {
+  const duration = active.motion.durations[key] ?? durations.get(key);
+  return fallback * (duration / referenceTimes.get(key)) / active.motion.speed;
 }
 
 export function profileDepth() {
@@ -141,8 +146,7 @@ function cubic(t, a, b) {
 }
 
 export function profileEasing() {
-  if (!active.motion.profileCurve) return undefined;
-  const [x1, y1, x2, y2] = active.motion.profileCurve;
+  const [x1, y1, x2, y2] = active.motion.profileCurve ?? defaultProfileCurve;
   // Invert the horizontal (time) coordinate, including vertical handles.
   return time => {
     if (time <= 0 || time >= 1) return time;

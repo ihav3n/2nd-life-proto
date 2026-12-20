@@ -31,7 +31,6 @@ export function createCardCarousel({
   getWidth,
   getDragDuration,
   glideDuration = 0,
-  glidePower,
   glideEasing,
   animateGlide,
   wheel = false,
@@ -126,12 +125,8 @@ export function createCardCarousel({
     const start = performance.now();
     glideTarget = targetIndex;
 
-    // Power 2 is the cubic Hermite glide. Higher powers move the peak
-    // earlier while preserving release velocity and a stationary landing.
-    const power = glidePower?.(index, targetIndex, from) ?? 2;
     const easing = glideEasing?.(index, targetIndex, from);
-    const slope = power - momentum;
-    const progress = easing ?? (t => 1 - (1 - t) ** power * (1 + slope * t));
+    const progress = easing ?? (t => t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
     const position = t => from + delta * progress(t);
     function sample(t) {
       phase = position(t);
@@ -139,7 +134,7 @@ export function createCardCarousel({
         const step = Math.min(.001, 1 - t);
         speed = step > 0 ? velocityFactor * (progress(t + step) - progress(t)) / step : 0;
       } else {
-        speed = velocityFactor * (1 - t) ** (power - 1) * (momentum + (power + 1) * slope * t);
+        speed = velocityFactor * (1 - t) * (6 * t + momentum * (1 - 3 * t));
       }
     }
     const animations = animateGlide?.(index, position, duration);

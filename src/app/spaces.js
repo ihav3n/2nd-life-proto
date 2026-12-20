@@ -503,7 +503,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glidePower: (from, to, phase) => profileTravel(from, to, phase) ? 3.6 : 2,
     glideEasing: (from, to, phase) => profileTravel(from, to, phase) ? profileEasing() : undefined,
     glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
     commitDistance: .26,

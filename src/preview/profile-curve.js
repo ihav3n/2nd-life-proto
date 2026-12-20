@@ -1,5 +1,5 @@
-// The initial handles approximate the default glide until the first edit.
-const initialHandles = [.25, 0, .28, 1];
+import { defaultProfileCurve } from './preview-tuning.js';
+
 const clamp = value => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
 
 export function createProfileCurve(container, change) {
@@ -23,7 +23,7 @@ export function createProfileCurve(container, change) {
   const values = editor.querySelectorAll('output');
   const reset = editor.querySelector('.curve-heading button');
   reset.onclick = () => change(null);
-  let points = initialHandles;
+  let points = defaultProfileCurve;
 
   handles.forEach((handle, i) => {
     const index = i * 2;
@@ -52,14 +52,10 @@ export function createProfileCurve(container, change) {
 
   return custom => {
     reset.disabled = !custom;
-    points = custom ?? initialHandles;
+    points = custom ?? defaultProfileCurve;
     const [x1, y1, x2, y2] = points.map((n, i) => 100 * (i % 2 ? 1 - n : n));
     editor.querySelector('.curve-guides').setAttribute('d', `M0 100L${x1} ${y1} M100 0L${x2} ${y2}`);
-    const path = custom ? `M0 100C${x1} ${y1} ${x2} ${y2} 100 0` :
-      Array.from({ length: 51 }, (_, i) => {
-        const t = i / 50;
-        return `${i ? 'L' : 'M'}${100 * t} ${100 * (1 - t) ** 3.6 * (1 + 3.6 * t)}`;
-      }).join(' ');
+    const path = `M0 100C${x1} ${y1} ${x2} ${y2} 100 0`;
     editor.querySelector('.curve-line').setAttribute('d', path);
     handles.forEach((handle, i) => {
       const x = points[i * 2], y = points[i * 2 + 1];
