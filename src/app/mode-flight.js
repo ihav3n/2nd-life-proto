@@ -48,6 +48,8 @@ export function createArtworkStage(layer, material) {
 
   function sync(animate = false, resizedAnchor) {
     if (!showingOrb || !anchor?.offsetWidth || (motion && resizedAnchor !== anchor)) return;
+    // The paused scene and artwork already share a CSS transform.
+    if (anchor.closest('[data-assistance]:not([data-assistance="false"])')) return;
     const rect = anchor.getBoundingClientRect();
     const transform = pose(rect);
     // The keyboard can change the destination before the opening flight lands.

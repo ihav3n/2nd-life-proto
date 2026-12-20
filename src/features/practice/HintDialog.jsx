@@ -6,24 +6,18 @@ export function HintDialog() {
       className="hint-dialog"
       id="hint-dialog"
       aria-labelledby="hint-heading"
-      aria-describedby="helper-intro"
+      aria-describedby="hint-pause-status"
     >
       <div className="dialog-layout">
         <header className="dialog-header">
           <NavButton icon="back" id="close-hint-button" aria-label="Закрыть подсказку" />
           <div className="helper-identity">
-            <p>Помощник</p>
-            <span>Вне роли · разговор на паузе</span>
+            <h1 id="hint-heading">Помощник</h1>
+            <p id="hint-pause-status">Разговор на паузе</p>
           </div>
           <span className="header-spacer" aria-hidden="true"></span>
         </header>
-        <div className="hint-content">
-          <div className="helper-introduction">
-            <h1 id="hint-heading">Разбор разговора</h1>
-            <p id="helper-intro">
-              Вы вышли из роли. Я помогу разобрать уже сказанное и найти направление для следующей реплики.
-            </p>
-          </div>
+        <div className="hint-content" tabIndex="0" role="region" aria-label="История и подсказки">
           <section className="conversation-review" aria-labelledby="history-heading">
             <h2 id="history-heading">Ход разговора</h2>
             <p className="history-empty" id="history-empty" hidden>
@@ -32,7 +26,6 @@ export function HintDialog() {
             <ol className="history-list" id="history-list"></ol>
           </section>
           <section className="hint-direction" aria-labelledby="direction-heading">
-            <p className="section-label">Куда двигаться дальше</p>
             <h2 id="direction-heading"></h2>
             <p className="hint-intro" id="hint-intro"></p>
             <ul id="hint-directions"></ul>
@@ -40,7 +33,7 @@ export function HintDialog() {
           </section>
         </div>
         <footer className="dialog-footer">
-          <button className="primary-button" id="continue-button" type="button">
+          <button className="text-button" id="continue-button" type="button">
             Вернуться к разговору
           </button>
         </footer>

@@ -155,17 +155,40 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await expect(phone.locator('#history-list')).toContainText('Я записал это для тебя');
 });
 
-test('the catalog opens the selected case and returns from a hint', async ({ page }) => {
-  await page.goto('/?desk=1&scene=cases');
-  const phone = page.frameLocator('iframe');
-  const activeCard = phone.locator('.case-card[aria-hidden="false"]');
+test('the hint shrinks the frozen scene and opens history on the latest turn', async ({ page }) => {
+  await page.goto('/?desk=1&scene=cases&device=se');
+  const app = page.frameLocator('iframe');
+  const activeCard = app.locator('.case-card[aria-hidden="false"]');
+  await activeCard.locator('.case-hints').click();
   await activeCard.locator('.case-start').press('Enter');
-  await expect(phone.locator('#call')).toBeVisible();
-  await phone.locator('#hint-button').click();
-  await expect(phone.locator('#hint-dialog')).toBeVisible();
+  const call = app.locator('#call');
+  const choice = app.locator('#practice-suggestions .case-phrase').first();
+  for (let turn = 0; turn < 2; turn++) {
+    await choice.click();
+    await expect(call).toHaveAttribute('data-phase', 'speaking');
+  }
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  const line = await call.locator('#mother-line').textContent();
+  const width = (await call.boundingBox()).width;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await call.locator('#hint-button').click();
+  const dialog = app.locator('#hint-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(call).toHaveAttribute('data-paused', 'true');
+  await expect(call.locator('.talk-header')).toBeVisible();
+  await expect(dialog.locator('.dialog-layout')).toHaveCSS('opacity', '1');
+  expect((await call.boundingBox()).width).toBeLessThan(width / 2);
+  await expect(dialog.locator('#history-list li').last()).toContainText(line);
+  await expect(dialog.locator('#direction-heading')).toHaveText('Варианты ответа');
+  const history = dialog.getByRole('region', { name: 'История и подсказки' });
+  expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await history.press('Home');
+  await expect.poll(() => history.evaluate(node => node.scrollTop)).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(phone.locator('#hint-dialog')).toBeHidden();
-  await expect(phone.locator('#call')).toHaveAttribute('data-paused', 'false');
+  await expect(dialog).toBeHidden();
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(call.locator('#mother-line')).toHaveText(line);
+  expect((await call.boundingBox()).width).toBeCloseTo(width);
 });
 
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {

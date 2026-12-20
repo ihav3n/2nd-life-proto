@@ -175,10 +175,12 @@ test('practice accepts a native keyboard reply and continues the scenario', asyn
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('');
   await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await input.fill('Не пересылай, пожалуйста.');
   await page.locator('#hint-button').tap();
   await expect(page.locator('#history-list')).toContainText('Спроси меня в следующий раз.');
   await page.locator('#close-hint-button').tap();
   await expect(page.locator('#hint-dialog')).toBeHidden();
+  await expect(input).toHaveValue('Не пересылай, пожалуйста.');
   await page.locator('#exit-practice').tap();
   await page.locator('#pause-home-button').tap();
   await expect(page.locator('#call')).toBeHidden();

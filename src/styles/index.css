@@ -4,6 +4,7 @@
 @import '../shared/conversation/conversation.css';
 @import '../features/practice/home.css';
 @import '../features/practice/replies.css';
+@import '../features/practice/hint.css';
 @import '../app/mode-selection.css';
 @import '../app/sections.css';
 @import '../features/reflection/reflection-chat.css';

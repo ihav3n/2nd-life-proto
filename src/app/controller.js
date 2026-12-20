@@ -20,7 +20,7 @@ import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
 // The scene controllers hold references to the mounted screen nodes for this page.
 export function mountApp(model) {
   const $ = (id) => document.getElementById(id);
-  const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
+  const catalogPrompt = 'Подумайте, какая просьба или договорённость могла бы помочь в этой ситуации.';
   const query = new URLSearchParams(window.location.search);
   const preview = previewScene() ?? (import.meta.env.DEV && query.get('preview'));
   const standReplay = selectedReplay();
@@ -275,7 +275,8 @@ export function mountApp(model) {
 
   function pauseScene() {
     frozenSceneAnimations = typeof elements.call.getAnimations === 'function'
-      ? elements.call.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running')
+      ? [...elements.call.getAnimations({ subtree: true }), ...$('scene-art').getAnimations({ subtree: true })]
+        .filter(animation => animation.playState === 'running')
       : [];
     frozenSceneAnimations.forEach(animation => animation.pause());
     pauseClock();
@@ -355,7 +356,6 @@ export function mountApp(model) {
     $('history-list').replaceChildren(...rows);
     $('history-empty').hidden = entries.length > 0;
     if (latestCheckpoint) latestCheckpoint.open = true;
-    return latestCheckpoint;
   }
 
   function closeHint() {
@@ -363,10 +363,11 @@ export function mountApp(model) {
     hintClosing = true;
     cancelAnimationFrame(hintOpenFrame);
     elements.hint.classList.remove('is-active');
-    elements.call.dataset.assistance = 'false';
+    elements.call.dataset.assistance = 'closing';
     const transitionDuration = (element) => Math.max(...getComputedStyle(element).transitionDuration
       .split(',').map(duration => parseFloat(duration) * 1000));
-    const duration = Math.max(transitionDuration(elements.call), transitionDuration(elements.hint));
+    const sheet = elements.hint.querySelector('.dialog-layout');
+    const duration = Math.max(transitionDuration(elements.call), transitionDuration(sheet));
     hintCloseTimer = setTimeout(() => elements.hint.close(), duration);
   }
 
@@ -375,10 +376,11 @@ export function mountApp(model) {
     pauseScene();
     hintClosing = false;
     const entries = assistanceHistory();
+    const { alternate, reply } = dialogue.turns[index];
     const hint = dialogue === scenario ? getHint(entries, index) : {
-      title: 'Что вы хотите обсудить?',
-      intro: dialogue.description,
-      directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
+      title: reply ? 'Варианты ответа' : 'Что можно обсудить дальше',
+      intro: '',
+      directions: reply ? [alternate, reply] : [catalogPrompt],
       note: '',
     };
     $('direction-heading').textContent = interfaceCopy(hint.title);
@@ -389,22 +391,20 @@ export function mountApp(model) {
       item.textContent = interfaceCopy(text);
       return item;
     }));
-    const latestCheckpoint = renderAssistanceHistory(entries);
+    renderAssistanceHistory(entries);
     const content = elements.hint.querySelector('.hint-content');
-    content.scrollTop = 0;
-    elements.hint.showModal();
-    // Resolve the transparent starting state before opening the foreground layer.
-    void elements.hint.offsetWidth;
     elements.call.dataset.assistance = 'true';
-    hintOpenFrame = requestAnimationFrame(() => {
-      elements.hint.classList.add('is-active');
-      if (latestCheckpoint) {
-        const row = latestCheckpoint.closest('li');
-        const offset = row.getBoundingClientRect().top - content.getBoundingClientRect().top;
-        content.scrollTop = Math.max(0, offset - 20);
-      }
-    });
     publishState();
+    elements.hint.showModal();
+    content.scrollTop = 0;
+    const latest = $('history-list').lastElementChild;
+    if (latest) {
+      // Start on the most recent line. The transcript stays in reading order
+      // so earlier replies remain available by scrolling up.
+      const offset = latest.getBoundingClientRect().top - content.getBoundingClientRect().top;
+      content.scrollTop = Math.max(0, offset - 16);
+    }
+    hintOpenFrame = requestAnimationFrame(() => elements.hint.classList.add('is-active'));
   });
   $('close-hint-button').addEventListener('click', closeHint);
   $('continue-button').addEventListener('click', closeHint);
