@@ -68,8 +68,7 @@ export function softRenderer(canvas, fields, maxResolution) {
           const X = (h - 0.5) * lens,
             Y = (v - 0.5) * lens;
           const glow = exp(-5 * (X * X + Y * Y));
-          let R = 184 + 67 * glow,
-            G = 227 + 28 * glow;
+          let energy = mix(.72, .985, glow);
           for (let i = 0; i < 4; i++) {
             const [C, S, radius] = layers[i];
             const L = C * Y - S * X + 0.12 * cos(3 * (C * X + S * Y) + t * 0.41 + i);
@@ -78,14 +77,14 @@ export function softRenderer(canvas, fields, maxResolution) {
             const strength = 0.28 + 0.72 * ease(-0.15, 0.4, H);
             const deep = 0.58 * exp(-34 * shell * shell) * strength;
             const light = 0.89 * exp(-144 * (shell + 0.09) ** 2) * strength;
-            R = mix(mix(R, 49, deep), 250, light);
-            G = mix(mix(G, 161, deep), 255, light);
+            energy = mix(mix(energy, .19, deep), .98, light);
           }
-          const calm = 0.86 * ease(0.16, 1.12, Y),
-            amount = inside * ease(-0.072, 0.081, d);
-          data[j] = mix(data[j], mix(R, 220, calm), amount);
-          data[j + 1] = mix(data[j + 1], mix(G, 239, calm), amount);
-          data[j + 2] = mix(data[j + 2], 250, amount);
+          const brightness = mix(energy, .862, .86 * ease(.16, 1.12, Y)) ** 2;
+          const calm = ease(.19, .81, Y);
+          const amount = inside * ease(-.072, .081, d);
+          data[j] = mix(data[j], mix(mix(5, 130, brightness), 79, calm), amount);
+          data[j + 1] = mix(data[j + 1], mix(mix(82, 222, brightness), 171, calm), amount);
+          data[j + 2] = mix(data[j + 2], mix(mix(143, 252, brightness), 219, calm), amount);
         }
         if (pos > 2) {
           const edge = ease(0, 0.05 + 0.045 * depth, min(h, 1 - h, v, 1 - v));

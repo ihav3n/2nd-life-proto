@@ -68,6 +68,13 @@ float dist(vec2 p,float k){
 
 ${opalLightGLSL}
 ${reflectionInteriorGLSL}
+// Keep the moving folds of the reflection scene, with a lower light ceiling
+// for the first full-screen colour after the black onboarding cards.
+vec3 introLight(vec2 point) {
+ float energy = reflectionInterior(point, time).r;
+ vec3 sky = mix(vec3(.018,.32,.56), vec3(.51,.87,.99), energy * energy);
+ return mix(sky, vec3(.31,.67,.86), smoothstep(.19,.81,point.y));
+}
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -76,7 +83,7 @@ float hash(vec2 p){
 void main(){
  vec2 pt=vec2(uv.x,1.-uv.y);
  if(camera.x>=.999){
-   vec3 light=reflectionInterior((pt-.5)*camera.y,time);
+   vec3 light=introLight((pt-.5)*camera.y);
    frag=vec4(light+(hash(gl_FragCoord.xy)-.5)*.009,1.);
    return;
  }
@@ -136,7 +143,7 @@ void main(){
  vec3 col=body*skin+shine*(.048+.10*fold)*mix(pearl,base,.48)+base*halo*(1.-skin)*.18;
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
-   col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
+   col=mix(col,introLight((pt-.5)*camera.y*(1.92-.92*camera.x)),dive);
  }
  vec3 opal=opalLight(p,t,ink,base,fold,mist,skin);
  vec3 opalHalo=mix(ink,base,.26)*halo*(1.-skin)*.24;
