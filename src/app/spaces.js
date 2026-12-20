@@ -445,26 +445,27 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, Math.max(modeIndex('practice'), position));
     if (map) {
-      // Both directions use the same positions, even when the swipe reverses.
-      // Text travels a shorter distance than the two foreground objects.
+      // Viewed from outside, the inner edges of the two faces are nearer.
+      // Keep both visible around the midpoint, even on a narrow phone.
+      const depthScale = profileDepth();
+      const arc = .18 * depthScale * practiceWeight * profileWeight;
+      const mapTilt = -26 * depthScale * practiceWeight;
+      const dropTilt = 26 * depthScale * profileWeight;
       profile.style.translate = `${-78 * practiceWeight}% 0`;
       practiceScreen.style.translate = `${78 * profileWeight}% 0`;
       profile.style.opacity = String(1 - practiceWeight ** 2);
       practiceScreen.style.opacity = String(1 - profileWeight ** 2);
-      // Flatten the perspective gently as the map settles into view.
-      const depthScale = profileDepth();
-      const tilt = practiceWeight * (2 - practiceWeight) * depthScale;
-      map.style.transform = `translateX(${-22 * practiceWeight}%) perspective(900px)
-        translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${26 * tilt}deg)`;
+      map.style.transform = `translateX(${-22 * practiceWeight + 100 * arc}%) perspective(900px)
+        translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${mapTilt}deg)`;
 
       const { rect, opacity } = travel.practice;
       const inset = rect.width * .1 * depthScale * profileWeight ** 2;
       stage.follow({
-        left: rect.left + travel.width * profileWeight + inset,
+        left: rect.left + travel.width * (profileWeight - arc) + inset,
         top: rect.top + inset,
         width: rect.width - 2 * inset,
         height: rect.height - 2 * inset,
-      }, opacity * (1 - profileWeight ** 2));
+      }, opacity * (1 - profileWeight ** 2), dropTilt);
     } else {
       source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
       destination.style.opacity = String(Math.max(0, (amount - .32) / .68));

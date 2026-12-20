@@ -150,13 +150,14 @@ export function createArtworkStage(layer, material) {
     }, () => {});
   }
 
-  function follow(rect, opacity = 1) {
+  function follow(rect, opacity = 1, yaw = 0) {
     if (!rect?.width) return;
     stop();
     anchor = null;
     showingOrb = true;
     material.hidden = false;
-    material.style.transform = pose(rect);
+    const turn = yaw ? ` perspective(900px) rotateY(${yaw}deg)` : '';
+    material.style.transform = pose(rect) + turn;
     material.style.opacity = String(opacity);
   }
 

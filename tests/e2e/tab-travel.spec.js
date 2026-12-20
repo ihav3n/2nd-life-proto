@@ -140,7 +140,9 @@ async function expectFlyingDrop(page) {
   expect(map.x + map.width / 2).toBeLessThan(center - 30);
   expect(box.x + box.width / 2).toBeGreaterThan(center + 50);
   expect(box.width).toBeLessThan(anchor.width);
-  await expect(chart).not.toHaveCSS('transform', 'none');
+  const depthSlope = node => new DOMMatrix(getComputedStyle(node).transform).m13;
+  expect(await chart.evaluate(depthSlope)).toBeGreaterThan(0);
+  expect(await drop.evaluate(depthSlope)).toBeLessThan(0);
   await expect(drop).toHaveAttribute('data-mode', 'practice');
   expect(Number(await drop.getAttribute('data-portrait-plane'))).toBe(0);
   const opacity = await drop.evaluate(node => Number(getComputedStyle(node).opacity));
