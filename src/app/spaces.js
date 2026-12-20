@@ -382,9 +382,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   });
 
   function activateTab(space) {
-    if (space === 'profile' || selectedMode === 'profile') {
-      show(selectedMode === 'profile' ? 'practice' : 'profile', { fromTab: true });
-    } else if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
+    if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
+    else if (space === 'profile') sectionWheel.moveTo(modeIndex('practice'));
     else if (space === 'practice') chooser.toStart();
     else if (space === 'reflection') reflection.activateTab();
   }
@@ -412,31 +411,30 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const position = Math.min(modes.length - 1, Math.max(0, index + phase));
     paintTabs(position);
     if (reducedMotion.matches) return;
-    // A profile swipe moves only the tab wheel until the gesture commits.
-    if (selectedMode === 'profile' || position < modeIndex('practice')) {
-      if (travel) {
-        finishTravel();
-        paintModeArtwork(artwork.setMode, modeIndex('practice'));
-        followPractice();
-      }
-      return;
-    }
     const offset = Math.max(-1, Math.min(1, position - modeIndex(selectedMode)));
     const amount = Math.abs(offset);
     if (amount === 0 && !travel) return;
     const direction = Math.sign(offset);
     const from = modeIndex(selectedMode);
     if (direction && travel?.direction !== direction) {
-      const start = travel?.start ?? stage.capture() ?? tabPose(from);
+      const origin = travel?.start ?? stage.capture();
       finishTravel();
       const to = from + direction;
       scene.preview(panels[to].dataset.scenePanel);
       if (to === 1) chooser.show(false, true);
       if (to === 2) reflection.show(false);
+      const practice = chooser.artworkPose(boxBetween);
+      // The drop exits to the right as the profile enters from the left.
+      // Anchor both directions to the same point, including a scrolled shelf.
+      const offscreen = {
+        rect: { ...practice.rect, left: shell.getBoundingClientRect().right },
+        opacity: 0,
+      };
       travel = {
         source: panels[from], destination: panels[to], direction,
-        start,
-        end: tabPose(to), depth: reflectionDepth,
+        start: from === 0 ? offscreen : origin ?? tabPose(from),
+        end: to === 0 ? offscreen : tabPose(to),
+        depth: reflectionDepth,
       };
     }
     const { source, destination, start, end, depth } = travel;
@@ -445,8 +443,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     source.style.translate = `${-direction * amount * 28}px 0`;
     destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
     const practiceWeight = 1 - Math.abs(position - 1);
-    tabs.style.setProperty('--fade-opacity', `calc(var(--practice-opacity, 0) * ${practiceWeight})`);
-    paintModeArtwork(artwork.setMode, position);
+    const profileWeight = Math.max(0, 1 - position);
+    tabs.style.setProperty('--fade-opacity',
+      `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
+    paintModeArtwork(artwork.setMode, Math.max(modeIndex('practice'), position));
     if (depth) {
       setReflectionLight(depth * (1 - amount));
     }
@@ -482,7 +482,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 150 : 420),
+    glideDuration: (from, to) => motionTime('modes', from === 1 && to === 0 ? 550 : 420),
     commitDistance: .26,
   });
 

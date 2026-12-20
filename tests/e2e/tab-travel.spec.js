@@ -12,15 +12,15 @@ async function openWithPortrait(page) {
   await openPractice(page);
 }
 
-test('a profile swipe switches panels only on commit and can be reversed', async ({ page }) => {
+test('a profile swipe reveals the portrait separately and can be reversed', async ({ page }) => {
   await openWithPortrait(page);
   const profile = page.locator('#profile-screen');
   const axes = profile.locator('.axes');
   await page.mouse.move(45, 340);
   await page.mouse.down();
   await page.mouse.move(252, 340, { steps: 5 });
-  await expect(profile).toBeHidden();
-  await expect(page.locator('.mode-material')).toHaveCSS('opacity', '1');
+  await expect(profile).toBeVisible();
+  await expectFlyingDrop(page);
   await page.mouse.move(45, 340, { steps: 4 });
   await page.mouse.up();
   await expect(profile).toBeHidden();
@@ -40,8 +40,8 @@ test('rotating a saved portrait keeps the active tab and account controls in pla
   await page.mouse.down();
   await page.mouse.move(174, 340, { steps: 6 });
   const map = page.locator('#profile-chart .volume-scene');
-  await expect(map).toBeHidden();
-  await expectAlignedDrop(drop, page.locator('.mode-art'));
+  await expect(map).toBeVisible();
+  await expectFlyingDrop(page);
   await page.mouse.move(302, 340, { steps: 6 });
   await page.mouse.up();
   await expect(page.locator('#space-shell')).toHaveAttribute('data-view', 'profile');
@@ -130,7 +130,20 @@ async function expectAlignedDrop(art, target) {
   expect(Math.abs(drop.y + drop.height / 2 - (box.y + box.height / 2))).toBeLessThan(1);
 }
 
-test('the practice drop stays in place during profile swipes and returns on a tab change', async ({ page }) => {
+async function expectFlyingDrop(page) {
+  const drop = page.locator('.mode-material');
+  const box = await drop.boundingBox();
+  const anchor = await page.locator('.mode-art').boundingBox();
+  expect(box.x).toBeGreaterThan(anchor.x + 50);
+  expect(Math.abs(box.width - anchor.width)).toBeLessThan(1);
+  await expect(drop).toHaveAttribute('data-mode', 'practice');
+  expect(Number(await drop.getAttribute('data-portrait-plane'))).toBe(0);
+  const opacity = await drop.evaluate(node => Number(getComputedStyle(node).opacity));
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+}
+
+test('the practice drop flies away during profile swipes and returns on a tab change', async ({ page }) => {
   await openPractice(page);
   const art = page.locator('.mode-material');
   const shell = page.locator('#space-shell');
@@ -150,18 +163,16 @@ test('the practice drop stays in place during profile swipes and returns on a ta
   await page.mouse.move(45, 340);
   await page.mouse.down();
   await page.mouse.move(178, 340, { steps: 5 });
-  await expect(art).toHaveCSS('opacity', '1');
-  await expect(preview).toBeHidden();
-  await expectAlignedDrop(art, page.locator('.mode-art'));
+  await expect(preview).toBeVisible();
+  await expectFlyingDrop(page);
   await page.mouse.move(45, 340, { steps: 5 });
   await page.mouse.up();
   await expectPracticeRestored();
 
   await page.mouse.down();
   await page.mouse.move(280, 340, { steps: 6 });
-  await expect(art).toHaveCSS('opacity', '1');
-  await expect(preview).toBeHidden();
-  await expectAlignedDrop(art, page.locator('.mode-art'));
+  await expect(preview).toBeVisible();
+  await expectFlyingDrop(page);
   await page.mouse.up();
   await expect(shell).toHaveAttribute('data-view', 'profile');
   await expect(preview).toBeVisible();
