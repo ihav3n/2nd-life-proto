@@ -242,19 +242,25 @@ export function mountPortrait(portrait, metrics, transition) {
       button.style.transform='translate3d('+px+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
 
-      // Continue the projected vertical rib from the pin or the lower rim.
+      // Fan out from the visible edge of the frame. Start upper guides
+      // on the circumference of the pin, along the same ray as the line.
       const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
-      const start = dy > 0 ? edgeY : edgeY - markerRadius;
-      const end = py - Math.sign(dy) * offset;
-      const length = (end - start) * Math.sign(dy);
+      const endY = py - Math.sign(dy) * offset;
+      const span = (endY - edgeY) * Math.sign(dy);
+      const length = span - (dy > 0 ? 0 : markerRadius);
       if (alpha > 0 && length > 4) {
+        const slope = side ? Math.sign(dx) * .4 : Math.sign(dy) * .29;
+        const endX = edgeX + slope * Math.min(span, 46);
+        const angle = Math.atan2(endY - edgeY, endX - edgeX);
+        const startX = dy > 0 ? edgeX : edgeX + markerRadius * Math.cos(angle);
+        const startY = dy > 0 ? edgeY : edgeY + markerRadius * Math.sin(angle);
         const opacity = alpha * clamp((length - 4) / 10, 0, 1);
-        const stroke = ctx.createLinearGradient(0, start, 0, end);
+        const stroke = ctx.createLinearGradient(startX, startY, endX, endY);
         stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');
-        stroke.addColorStop(1, 'rgba(212,224,248,' + .08 * opacity + ')');
+        stroke.addColorStop(1, 'rgba(212,224,248,' + .12 * opacity + ')');
         ctx.beginPath();
-        ctx.moveTo(edgeX, start);
-        ctx.lineTo(edgeX, end);
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
         ctx.strokeStyle = stroke;
         ctx.lineWidth = .85;
         ctx.setLineDash([]);
