@@ -67,9 +67,9 @@ export function createIntroRenderer(canvas) {
       return canvas;
     },
     resize,
-    draw(position, elapsed, time, questionTime, fullScale) {
+    draw(position, elapsed, time, fullScale) {
       const state = duet(position, elapsed, time, fullScale);
-      lastFrame = [position, time === 0 ? 0 : state.local, state, questionTime];
+      lastFrame = [position, time, state];
       render(...lastFrame);
       return { depth: state.depth, scale: state.scale };
     },

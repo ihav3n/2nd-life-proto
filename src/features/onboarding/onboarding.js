@@ -34,7 +34,6 @@ export function mountOnboarding({ onComplete }) {
   let lastPosition;
   let clock = 0;
   let duetTime = 0;
-  let bubbleTime = 0;
   let offerProgress = 0;
   let swipeStart;
 
@@ -60,8 +59,7 @@ export function mountOnboarding({ onComplete }) {
     const dt = previous && !reduced ? Math.min(80, now - previous) / 1000 : 0;
     previous = now;
     clock += dt;
-    bubbleTime = position > 1 && position < 3 ? bubbleTime + dt : 0;
-    // Start the two attempts only after the swipe has settled.
+    // Start the exchange only after the swipe has settled.
     if (position <= 2) duetTime = 0;
     if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
 
@@ -73,7 +71,7 @@ export function mountOnboarding({ onComplete }) {
     lastDraw = now;
     lastPosition = position;
     const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
-      reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
+      reduced ? 0 : clock, fullScale);
     const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
     if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
@@ -259,7 +257,7 @@ export function mountOnboarding({ onComplete }) {
     },
     show(step = 0) {
       screen.dataset.view = 'focus';
-      offerProgress = clock = duetTime = bubbleTime = 0;
+      offerProgress = clock = duetTime = 0;
       stage.inert = nextButton.inert = false;
       story.style.opacity = reduceMotion.matches ? '1' : '0';
       resume();

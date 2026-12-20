@@ -1,69 +1,36 @@
 import { clamp, ease, mix } from './math.js';
+import { cubicBezier } from '../../../shared/cubic-bezier.js';
 
-// Drive the whole first take, including its folds of light, from one playhead.
-// The afterimages are samples of the exact same path, independent of frame rate.
-function firstTake(seconds) {
-  const rewind = clamp((seconds - 1.36) / 0.97);
-  const t = Math.min(seconds, 1.05) * (1 - mix(rewind, ease(0, 1, rewind), 0.35));
-  const wind = ease(0, 0.3, t),
-    dart = ease(0.29, 0.63, t);
-  const hit = ease(0.49, 0.61, t) * (1 - ease(0.61, 0.81, t));
-  const bounce = 1 - (1 - clamp((t - 0.61) / 0.44)) ** 3;
-  const push = 1 - (1 - clamp((t - 0.59) / 0.49)) ** 3;
-  const stretch = Math.sin(Math.PI * dart);
-  return {
-    phase: t,
-    hit,
-    left: [
-      0.263 - 0.046 * wind + 0.226 * dart - 0.157 * bounce,
-      0.436 - 0.018 * wind + 0.084 * dart - 0.062 * bounce,
-      0.176 + 0.032 * stretch - 0.038 * hit,
-      0.184 - 0.028 * stretch + 0.041 * hit,
-    ],
-    right: [
-      0.695 + 0.126 * push,
-      0.553 + 0.087 * push,
-      0.171 - 0.031 * hit - 0.019 * push,
-      0.176 + 0.035 * hit - 0.014 * push,
-    ],
-  };
-}
+const glide = cubicBezier(.32, 0, .24, 1);
+const reach = (from, to, seconds) => glide(clamp((seconds - from) / (to - from)));
 
-export function duet(pos, seconds, time, fullScale) {
-  const take = firstTake(seconds);
-  const { left, right, hit } = take;
-  const trail = ease(1.36, 1.64, seconds) * (1 - ease(2.07, 2.39, seconds));
-  const ghosts = [];
-  for (let i = 1; i <= 5; i++) {
-    const s = trail ? firstTake(seconds - 0.052 * i) : take;
-    ghosts.push(s.left[0], s.left[1], s.right[0], s.right[1]);
-  }
-  const meet = ease(2.42, 3.42, seconds);
-  const part = ease(4, 5.16, seconds);
-  const join = ease(2.85, 3.47, seconds) * (1 - ease(4.03, 4.96, seconds));
-  const swap = ease(3.18, 4.34, seconds);
-  const phase = take.phase + Math.max(0, seconds - 2.33);
-  left[0] += 0.105 * meet - 0.099 * part;
-  left[1] += 0.068 * meet - 0.092 * part + 0.016 * part * Math.sin(phase * 1.35);
-  right[0] -= 0.061 * meet - 0.102 * part;
-  right[1] -= 0.058 * meet - 0.094 * part + 0.013 * part * Math.sin(phase * 1.35 + 0.8);
-
-  // Move the lens onto the first speaker before crossing its surface.
-  const depth = clamp(pos - 3) * (1 - ease(4, 4.85, pos));
-  const center = ease(3, 3.59, pos);
-  const scale = mix(1, fullScale, ease(0.06, 1, depth));
-  const zoom = ease(0.1, 0.91, depth);
-  left[0] = mix(left[0], 0.5, center);
-  left[1] = mix(left[1], 0.5, center);
-  left[2] = mix(left[2], 0.57, zoom);
-  left[3] = mix(left[3], 0.59, zoom);
-  right[0] += 0.46 * center;
-  const fx = [
-    hit * (1 - center),
-    trail * (1 - center),
-    join * (1 - center),
-    mix(swap, 1, ease(3, 3.55, pos)),
+export function duet(position, seconds, time, fullScale) {
+  const rehearsal = ease(2, 3, position);
+  // A phrase builds, pauses, and makes room for the second voice.
+  const call = reach(.18, 1.15, seconds) * (1 - reach(1.7, 2.65, seconds));
+  const answer = reach(1.9, 3.2, seconds) * (1 - reach(3.7, 5.2, seconds));
+  const exchange = reach(2.4, 4.2, seconds);
+  const a = time * .67;
+  const left = [
+    mix(.317, .286, rehearsal) + .038 * call + .019 * exchange + .012 * Math.sin(a),
+    mix(.357, .443, rehearsal) + .020 * call + .010 * exchange + .013 * Math.sin(a - .8),
+    mix(.197, .173, rehearsal) + .018 * call, .121 + .013 * call,
   ];
-  const local = time + (phase - seconds) * ease(2, 3, pos);
-  return { left, right, ghosts, fx, depth, scale, local };
+  const right = [
+    mix(.682, .714, rehearsal) - .038 * answer - .018 * exchange + .012 * Math.sin(a - 1.4),
+    mix(.635, .562, rehearsal) - .023 * answer - .010 * exchange + .013 * Math.sin(a - 2.1),
+    mix(.185, .165, rehearsal) + .017 * answer, .119 + .013 * answer,
+  ];
+
+  // The fifth card crosses the near surface into the existing blue space.
+  const depth = clamp(position - 3) * (1 - ease(4, 4.85, position));
+  const center = ease(3, 3.59, position);
+  const scale = mix(1, fullScale, ease(.06, 1, depth));
+  const zoom = ease(.1, .91, depth);
+  left[0] = mix(left[0], .5, center);
+  left[1] = mix(left[1], .5, center);
+  left[2] = mix(left[2], .57, zoom);
+  left[3] = mix(left[3], .59, zoom);
+  right[0] += .46 * center;
+  return { left, right, light: [call * (1 - center), answer * (1 - center)], depth, scale };
 }

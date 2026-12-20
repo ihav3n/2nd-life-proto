@@ -4,12 +4,8 @@ const drop =
   'M197 74 C282 64 338 122 333 207 C330 292 267 333 196 326 C119 319 64 279 66 195 C67 124 118 81 197 74 Z';
 const mind =
   'M118 349 C140 291 124 285 95 253 C74 229 61 198 65 161 C70 95 120 48 195 48 C262 48 301 83 311 135 C316 152 313 161 308 170 Q305 177 327 203 Q338 216 325 219 L311 222 Q308 228 313 235 Q317 242 305 246 Q315 253 307 259 Q300 262 305 277 C308 303 284 304 261 300 Q227 295 233 355 Q184 370 118 349 Z';
-const question =
-  'M134 46 C191 43 233 77 234 130 C235 185 192 220 137 220 C109 220 103 212 88 223 C79 229 64 234 51 233 Q43 232 49 226 C66 207 69 195 59 181 C48 166 42 150 42 130 C42 83 82 49 134 46 Z';
-const response =
-  'M271 195 C318 195 355 228 355 272 C355 289 350 303 341 316 C332 330 337 343 349 355 Q356 362 346 362 C329 361 318 355 307 348 C296 341 288 348 268 347 C221 346 187 311 187 270 C187 226 222 195 271 195 Z';
 export const size = 400;
-const paths = [drop, mind, question, response];
+const paths = [drop, mind];
 
 // Seed subpixel contour points from the path's coverage. Propagate the nearest
 // point in two sweeps, always comparing straight-line squared distances.
@@ -82,15 +78,4 @@ export function makeFields() {
     ctx.fill(new Path2D(path));
     return distanceField(ctx.getImageData(0, 0, size, size).data);
   });
-}
-
-// Drift in shallow, offset arcs. Movement never modulates exposure or size.
-export function conversation(time) {
-  const a = 0.79 * time;
-  return [
-    -0.01 + 0.01 * Math.sin(a),
-    -0.009 + 0.013 * Math.sin(a - 0.86),
-    0.01 - 0.011 * Math.sin(a - 1.42),
-    0.008 + 0.014 * Math.sin(a - 2.06),
-  ];
 }
