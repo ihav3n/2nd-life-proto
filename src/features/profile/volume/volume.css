@@ -10,7 +10,13 @@
   color: var(--text);
 
   & header, .volume-hint, & footer { position: relative; z-index: 1; }
-  & header { padding: max(4.5dvh, var(--safe-top)) var(--gutter) 0; }
+  & header {
+    /* Keep the camera's layout inset independent of the visible title position. */
+    --map-inset: max(4.5dvh, var(--safe-top));
+    margin-top: var(--map-inset);
+    padding-inline: var(--gutter);
+    translate: 0 calc((var(--safe-top) + var(--label-top) - 100%) / 2 - var(--map-inset));
+  }
   & h1 { font-size: clamp(22px, 6vw, 27px); letter-spacing: -.025em; line-height: 1.16; }
   & :where(.switch) svg {
     fill: none;
@@ -60,6 +66,7 @@
     line-height: 1.15;
   }
   .axes[data-moving] button { pointer-events: none; }
+  .axis span, .readout h2 { font-family: var(--speaker-font); }
   .axis span { color: var(--secondary); }
   .axis strong { font-size: clamp(18px, 5.1vw, 23px); font-weight: 400; letter-spacing: -.02em; }
   .axis small { font-size: .76em; margin-left: 1px; }
@@ -108,8 +115,7 @@
     color: var(--quiet);
     margin-top: auto;
     padding-bottom: clamp(18px, 3.5dvh, 34px);
-    font-size: clamp(13px, 3.55vw, 15px);
-    line-height: 1.35;
+    font: clamp(13px, 3.55vw, 15px)/1.35 var(--speaker-font);
   }
   & header, .volume-hint {
     pointer-events: none;
@@ -166,7 +172,7 @@
   }
   .meaning {
     max-width: 34ch;
-    font: clamp(15px, 4.1vw, 17px)/1.4 var(--font);
+    font: clamp(15px, 4.1vw, 17px)/1.4 var(--speaker-font);
     color: var(--secondary);
     text-wrap: balance;
     margin: 10px auto 0;

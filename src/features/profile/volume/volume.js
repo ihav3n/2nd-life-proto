@@ -165,6 +165,11 @@ export function mountPortrait(portrait, metrics, transition) {
       b.offset=b.button.offsetHeight*.5+6;
     }
     centerY = Math.max(98,detail.offsetTop*.5);
+    if (title) {
+      // Every axis occupies the same height when rotated into the top slot.
+      const labelTop = midY - reach - buttons[0].button.offsetHeight / 2;
+      title.style.setProperty('--label-top', labelTop + 'px');
+    }
     const d = Math.min(2,devicePixelRatio);
     if (canvas.width!==Math.round(w*d)) canvas.width=Math.round(w*d);
     if (canvas.height!==Math.round(h*d)) canvas.height=Math.round(h*d);
