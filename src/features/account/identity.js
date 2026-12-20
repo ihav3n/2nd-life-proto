@@ -1,4 +1,5 @@
 import { getProgressItem, setProgressItem } from '../../preview/preview-environment.js';
+import { pronounOptions } from '../../shared/pronouns.js';
 
 // The local prototype never forwards sign-in details or stores a verification code.
 const key = 'emsi-demo-account';
@@ -18,7 +19,7 @@ export function validateAnswer(step, input) {
 export function readIdentity(data) {
   if (!data || typeof data.name !== 'string' || validateAnswer('name', data.name)) return {};
   const profile = { name: data.name.trim() };
-  if (['он/его', 'она/её', 'они/их'].includes(data.pronouns)) profile.pronouns = data.pronouns;
+  if (data.pronouns && pronounOptions.some(([value]) => value === data.pronouns)) profile.pronouns = data.pronouns;
   if (!['google', 'apple', 'email'].includes(data.provider) || typeof data.email !== 'string'
     || validateAnswer('email', data.email) || !Number.isInteger(data.age) || validateAnswer('age', String(data.age))) {
     return profile;

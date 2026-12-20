@@ -43,12 +43,16 @@ test('question steps crossfade in both directions with answers following the pro
       const prompt = document.querySelector('#quiz-title').closest('.quiz-prompt');
       const answers = document.querySelector('#quiz-answers');
       const exit = previous.getAnimations()[0].effect;
+      const optionTimings = Array.from(answers.children, option => option.getAnimations()[0].effect.getComputedTiming());
+      const animations = [prompt, answers].flatMap(node => node.getAnimations({ subtree: true }));
       return {
         offset: new DOMMatrix(getComputedStyle(prompt).transform).m41,
         promptDelay: prompt.getAnimations()[0].effect.getTiming().delay,
         answersDelay: answers.getAnimations()[0].effect.getTiming().delay,
         exitEnd: exit.getComputedTiming().endTime,
-        optionDelays: Array.from(answers.children, option => option.getAnimations()[0].effect.getTiming().delay),
+        optionDelays: optionTimings.map(timing => timing.delay),
+        optionEnd: optionTimings.at(-1).endTime,
+        motionEnd: Math.max(...animations.map(animation => animation.effect.getComputedTiming().endTime)),
         duplicateIds: previous.querySelectorAll('[id]').length,
       };
     });
@@ -58,12 +62,29 @@ test('question steps crossfade in both directions with answers following the pro
     expect(motion.promptDelay).toBeLessThan(motion.exitEnd);
     expect(motion.answersDelay).toBeGreaterThan(motion.promptDelay);
     expect(motion.optionDelays.at(-1)).toBeGreaterThan(motion.optionDelays[0]);
+    expect(motion.motionEnd).toBe(motion.optionEnd);
     expect(motion.duplicateIds).toBe(0);
     await expect(quiz).not.toHaveAttribute('inert');
     await expect(title).toBeFocused();
     await expect(phone.locator('.quiz-question-body')).toHaveCount(1);
   }
   await expect(phone.locator('#quiz-answers button').first()).toHaveAttribute('data-chosen', '');
+});
+
+test('the quiz keeps plural pronouns in settings and uses neutral wording', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?desk=1&scene=profile&device=se');
+  const phone = page.frameLocator('iframe');
+  await phone.locator('#profile-start-quiz').click();
+  await phone.getByRole('button', { name: 'Они / их' }).click();
+  for (let step = 2; step <= 6; step++) {
+    await expect(phone.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(step));
+    if (step === 5) await expect(phone.locator('#quiz-context')).toContainText('В семье тёти Люды');
+    await phone.locator('#quiz-answers button').first().click();
+  }
+  await phone.locator('#quiz-done').click();
+  await phone.locator('#profile-edit-button').click();
+  await expect(phone.getByRole('button', { name: 'Местоимения Они / их' })).toBeVisible();
 });
 
 test('the wave keeps the quiz inert until the portrait and its controls are ready', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { successRevealDelay } from '../shared/success-wave.js';
+import { preloadSuccessWave, successRevealDelay } from '../shared/success-wave.js';
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
@@ -205,14 +205,22 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     reflectionFrame = requestAnimationFrame(tick);
   }
 
+  let reflectionGeometry = 0;
   function moveInsideReflection(inside, complete, instant = false) {
     const anchor = inside ? reflectionInterior : reflectionAnchor;
     const start = stage.capture();
+    let target = anchor.getBoundingClientRect();
+    let geometry = reflectionGeometry;
     const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
     animateReflectionDepth(inside ? 1 : 0, {
       duration: instant ? 0 : inside ? motionTime('dive', 960) : motionTime('retreat', 640) * Math.max(.45, reflectionDepth),
       draw(progress) {
-        if (start) stage.follow(boxBetween(start.rect, anchor.getBoundingClientRect(), progress), start.opacity + (opacity - start.opacity) * progress);
+        if (!start) return;
+        if (geometry !== reflectionGeometry) {
+          target = anchor.getBoundingClientRect();
+          geometry = reflectionGeometry;
+        }
+        stage.follow(boxBetween(start.rect, target, progress), start.opacity + (opacity - start.opacity) * progress);
       },
       done() {
         stage.show(anchor, { animate: false });
@@ -223,11 +231,15 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   // A keyboard may resize the conversation while its entrance is in flight.
   const conversationLayout = new ResizeObserver(entries => {
+    if (entries.some(({ target }) => target === reflectionAnchor || target === reflectionInterior)) {
+      reflectionGeometry += 1;
+    }
     if (travel || (scene.current !== 'case' && scene.current !== 'reflection')) return;
     for (const entry of entries) stage.sync(false, entry.target);
   });
   conversationLayout.observe(caseAnchor);
   conversationLayout.observe(reflectionInterior);
+  conversationLayout.observe(reflectionAnchor);
 
   function followPractice() {
     if (scene.current !== 'chooser' || travel) return;
@@ -304,7 +316,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const modeId = destination === 'chooser' ? selectedMode : destination;
     if (destination === 'case') artwork.setMode(dialogueArtwork);
     else if (destination === 'review') artwork.setMode(reviewArtwork);
-    else if (destination === 'signup') artwork.setMode(signup.dataset.step === 'done' ? signupSuccess : signupArtwork);
+    else if (destination === 'signup') {
+      preloadSuccessWave();
+      artwork.setMode(signup.dataset.step === 'done' ? signupSuccess : signupArtwork);
+    }
     else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
     stage.show(anchor, {
       from: origin,
@@ -432,7 +447,14 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function paintTravel(index, phase) {
     const position = Math.min(modes.length - 1, Math.max(0, index + phase));
     paintTabs(position);
-    if (reducedMotion.matches) return;
+    if (reducedMotion.matches) {
+      if (travel) {
+        finishTravel();
+        stage.show(artworkAnchor(scene.current), { animate: false });
+        if (selectedMode === 'practice') followPractice();
+      }
+      return;
+    }
     const offset = Math.max(-1, Math.min(1, position - modeIndex(selectedMode)));
     const amount = Math.abs(offset);
     if (amount === 0 && !travel) return;
