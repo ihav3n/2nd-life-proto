@@ -34,6 +34,17 @@
   cursor: pointer;
 }
 .preview-toolbar option { color: #efefef; background: #242424; }
+.preview-case-control {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 10px;
+  border-radius: 6px;
+  background: #252525;
+  color: #aaa;
+}
+.preview-case-control select { color: #efefef; }
+.preview-case-control[hidden] { display: none; }
 .preview-device-control { display: flex; align-items: center; gap: 5px; }
 .preview-dimensions {
   color: #a4a4a4;

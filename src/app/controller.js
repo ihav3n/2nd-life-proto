@@ -229,7 +229,8 @@ export function mountApp(model) {
     }
     history.push({ speaker: 'user', text: draft });
     dialogue.session?.checkpoint(index + 1, history);
-    if (dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped' && dialogue.turns[index + 1].reply === null) {
+    if (dialogue.id === INTRO_CASE_ID && !dialogue.session?.previewState
+      && onboardingProgress?.status === 'skipped' && dialogue.turns[index + 1].reply === null) {
       updateOnboardingProgress('complete');
     }
     phase = 'responding';

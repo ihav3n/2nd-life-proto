@@ -88,6 +88,9 @@ export function mountDesktopPreview() {
   const initialScene = params.get('scene');
   let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
+  let casePreview = scene === 'cases' ? {
+    caseState: params.get('caseState'), caseId: params.get('caseId'), caseLevel: params.get('caseLevel'),
+  } : {};
   let tool = ['drop', 'motion', 'guides'].includes(params.get('tool')) ? params.get('tool') : 'view';
   if (tool === 'drop' && !dropScenes.some(item => item.scene === scene)) scene = 'home';
   if (tool === 'guides') scene = 'portrait';
@@ -110,6 +113,14 @@ export function mountDesktopPreview() {
       </div>
       <label class="sr-only" for="preview-scene">Точка входа</label>
       <select id="preview-scene">${scenes.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+      <label class="preview-case-control" hidden>Кейс
+        <select id="preview-case-state" aria-label="Состояние кейса">
+          <option value="">Мой прогресс</option>
+          <option value="new">Не начат</option>
+          <option value="partial">Частично пройден</option>
+          <option value="completed">Пройден</option>
+        </select>
+      </label>
       <label class="sr-only" for="preview-zoom">Масштаб</label>
       <select id="preview-zoom">
         <option value="fit">Авто</option>
@@ -168,10 +179,18 @@ export function mountDesktopPreview() {
   touches.addEventListener('change', updateUrl);
   const devicePicker = get('#preview-device');
   const scenePicker = get('#preview-scene');
+  const casePicker = get('#preview-case-state');
   const zoomPicker = get('#preview-zoom');
   const toolPicker = get('#preview-tool');
   const fitOption = zoomPicker.options[0];
   const options = get('.preview-options');
+
+  function setCaseParams(url) {
+    for (const key of ['caseState', 'caseId', 'caseLevel']) {
+      if (scene === 'cases' && casePreview.caseState && casePreview[key]) url.searchParams.set(key, casePreview[key]);
+      else url.searchParams.delete(key);
+    }
+  }
 
   function updateUrl() {
     const url = new URL(location.href);
@@ -186,13 +205,15 @@ export function mountDesktopPreview() {
     else url.searchParams.set('zoom', String(zoom));
     if (tool === 'view') url.searchParams.delete('tool');
     else url.searchParams.set('tool', tool);
-    history.replaceState(null, '', url);
+    setCaseParams(url);
+    if (url.href !== location.href) history.replaceState(null, '', url);
   }
 
   let replaySequence = 0;
   function loadScene(replay) {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('frame', '1');
+    setCaseParams(url);
     if (scene !== 'flow') url.searchParams.set('scene', scene);
     if (typeof replay === 'string') {
       url.searchParams.set('replay', replay);
@@ -215,8 +236,20 @@ export function mountDesktopPreview() {
   function syncFrameStatus() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
+    const activeScene = activeDropScene(shell);
+    const carousel = shell?.querySelector('#case-carousel');
+    casePicker.parentElement.hidden = activeScene !== 'cases';
+    if (activeScene === 'cases' && carousel?.dataset.caseId) {
+      const { caseId, caseState, caseLevel } = carousel.dataset;
+      casePicker.value = caseState;
+      casePreview = { caseId, caseState, caseLevel };
+      if (caseState) {
+        scene = 'cases';
+        scenePicker.value = scene;
+      }
+      updateUrl();
+    }
     if (tool === 'drop') {
-      const activeScene = activeDropScene(shell);
       tuning.syncScene(activeScene);
       if (activeScene && activeScene !== scene && frame.contentDocument.readyState === 'complete') {
         scene = activeScene;
@@ -234,6 +267,9 @@ export function mountDesktopPreview() {
     statusAppearance.disconnect();
     const shell = frame.contentDocument?.getElementById('space-shell');
     if (shell) {
+      statusAppearance.observe(shell.querySelector('#case-carousel'), {
+        attributeFilter: ['data-case-id', 'data-case-state', 'data-case-level'],
+      });
       statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
       for (const [selector, attribute] of [['#onboarding', 'data-step'], ['#signup', 'data-step'],
         ['#reflection-screen', 'data-state'], ['#practice-categories', 'inert']]) {
@@ -268,6 +304,7 @@ export function mountDesktopPreview() {
 
   function navigate(next, replay, force = false) {
     if (scene === next && !replay && !force) return;
+    if (next !== 'cases') casePreview = {};
     scene = next;
     scenePicker.value = scene;
     tuning.show(tool, scene);
@@ -297,6 +334,11 @@ export function mountDesktopPreview() {
     device = devicePicker.value;
     layout();
     updateUrl();
+  });
+  casePicker.addEventListener('change', () => {
+    frame.contentDocument?.getElementById('case-carousel')?.dispatchEvent(
+      new CustomEvent('preview:case', { detail: casePicker.value }),
+    );
   });
   scenePicker.addEventListener('change', () => navigate(scenePicker.value));
   toolPicker.addEventListener('change', () => {
@@ -332,6 +374,7 @@ export function mountDesktopPreview() {
   get('.preview-reload').addEventListener('click', loadScene);
   get('.preview-fresh').addEventListener('click', () => {
     const cleared = clearTestProgress();
+    casePreview = {};
     scene = 'intro';
     scenePicker.value = scene;
     tuning.show(tool, scene);

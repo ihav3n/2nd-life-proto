@@ -1,4 +1,5 @@
-import { caseSession, levels, progressLabel } from './case-session.js';
+import { isTestFrame } from '../../preview/preview-environment.js';
+import { caseSession, levels, previewCase, progressLabel } from './case-session.js';
 import { interfaceCopy } from '../../shared/interface-copy.js';
 import { createCardCarousel, wrapCarouselOffset } from '../../shared/card-carousel.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
@@ -6,7 +7,7 @@ import { CASE_CATEGORIES, INTRO_CASE_ID } from './home-data.js';
 import { fadeAway } from '../../shared/visual-fade.js';
 import { motionTime } from '../../preview/preview-tuning.js';
 
-function chooseLevel(session, refresh) {
+function chooseLevel(session, select) {
   const dialog = document.getElementById('case-levels');
   dialog.querySelector('.nav-button').onclick = () => dialog.close();
   for (const option of dialog.querySelectorAll('[data-level]')) {
@@ -16,9 +17,7 @@ function chooseLevel(session, refresh) {
     status.textContent = progressLabel(session, level);
     status.hidden = !status.textContent;
     option.onclick = () => {
-      session.level = level;
-      session.save();
-      refresh();
+      select(level);
       dialog.close();
     };
   }
@@ -26,8 +25,8 @@ function chooseLevel(session, refresh) {
   dialog.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
 }
 
-function caseOptions(item, startButton) {
-  const session = caseSession(item.id);
+function caseOptions(item, startButton, syncPreview) {
+  let session = caseSession(item.id);
   const options = document.createElement('div');
   options.className = 'case-options';
   const status = document.createElement('p');
@@ -37,7 +36,17 @@ function caseOptions(item, startButton) {
   levelButton.type = 'button';
   levelButton.className = 'case-level';
   levelButton.setAttribute('aria-haspopup', 'dialog');
-  levelButton.onclick = () => chooseLevel(session, refresh);
+  levelButton.onclick = () => chooseLevel(session, level => {
+    if (session.previewState && session.level !== level) {
+      previewCase(item.id, session.previewState, level.id);
+      session = caseSession(item.id);
+    } else {
+      session.level = level;
+      session.save();
+    }
+    refresh();
+    syncPreview();
+  });
   const hints = document.createElement('button');
   hints.type = 'button';
   hints.className = 'case-hints';
@@ -67,8 +76,8 @@ function caseOptions(item, startButton) {
   return { options, refresh };
 }
 
-function makeCard(item, start, introLimited) {
-  const locked = introLimited && item.id !== INTRO_CASE_ID;
+function makeCard(item, start, introLimited, syncPreview) {
+  const locked = introLimited && item.id !== INTRO_CASE_ID && !caseSession(item.id).previewState;
   const card = document.createElement('article');
   card.className = 'case-card';
   card.classList.add('case-card--' + item.motif);
@@ -89,7 +98,7 @@ function makeCard(item, start, introLimited) {
   button.addEventListener('click', () => start(item));
   const content = document.createElement('div');
   content.className = 'case-card-content';
-  const settings = locked ? null : caseOptions(item, button);
+  const settings = locked ? null : caseOptions(item, button, syncPreview);
   content.append(copy);
   if (settings) content.append(settings.options);
   content.append(button);
@@ -102,6 +111,7 @@ export function mountHome({ onStartCase }) {
   const stage = document.getElementById('case-carousel');
   const pagination = document.getElementById('case-pagination');
   const categoryButtons = [...document.querySelectorAll('#practice-categories [data-case-category]')];
+  const stand = isTestFrame();
   let category = CASE_CATEGORIES[0];
   let activeIndex = 0;
   let moving = false;
@@ -116,7 +126,7 @@ export function mountHome({ onStartCase }) {
 
   function start(item) {
     if (moving || item !== category.cases[activeIndex]) return;
-    if (introLimited && item.id !== INTRO_CASE_ID) {
+    if (cards[activeIndex].card.hasAttribute('data-locked')) {
       const firstCategory = CASE_CATEGORIES.find(({ cases }) => cases.some(({ id }) => id === INTRO_CASE_ID));
       const firstIndex = firstCategory.cases.findIndex(({ id }) => id === INTRO_CASE_ID);
       renderCategory(firstCategory, firstIndex);
@@ -126,7 +136,17 @@ export function mountHome({ onStartCase }) {
     }
   }
 
+  function syncPreview() {
+    if (!stand) return;
+    const { id } = category.cases[activeIndex];
+    const session = caseSession(id);
+    stage.dataset.caseId = id;
+    stage.dataset.caseState = session.previewState;
+    stage.dataset.caseLevel = session.level.id;
+  }
+
   function syncSelection() {
+    syncPreview();
     const item = category.cases[activeIndex];
     pagination.textContent = `${activeIndex + 1} из ${category.cases.length}. ${item.title.replace('\n', ' ')}`;
     if (cards.some(({ card }, index) => index !== activeIndex && card.contains(document.activeElement))) {
@@ -232,7 +252,7 @@ export function mountHome({ onStartCase }) {
     category = next;
     activeIndex = index;
     categoryButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.caseCategory === category.id)));
-    cards = category.cases.map((item) => makeCard(item, start, introLimited));
+    cards = category.cases.map((item) => makeCard(item, start, introLimited, syncPreview));
     stage.replaceChildren(...cards.map(({ card }) => card));
     carousel.reset(index);
     resizeCards();
@@ -251,7 +271,21 @@ export function mountHome({ onStartCase }) {
   }));
   new ResizeObserver(resizeCards).observe(stage);
   document.fonts.ready.then(resizeCards);
-  renderCategory(category);
+  if (stand) {
+    const params = new URLSearchParams(location.search);
+    if (params.get('caseState')) {
+      const id = params.get('caseId');
+      category = CASE_CATEGORIES.find(group => group.cases.some(item => item.id === id)) ?? category;
+      activeIndex = Math.max(0, category.cases.findIndex(item => item.id === id));
+      previewCase(category.cases[activeIndex].id, params.get('caseState'), params.get('caseLevel'));
+    }
+    stage.addEventListener('preview:case', event => {
+      document.getElementById('case-levels').close();
+      previewCase(category.cases[activeIndex].id, event.detail);
+      renderCategory(category, activeIndex);
+    });
+  }
+  renderCategory(category, activeIndex);
 
   return {
     setIntroLimited(value) {
@@ -265,6 +299,7 @@ export function mountHome({ onStartCase }) {
       carousel.cancel();
     },
     show(focus) {
+      syncPreview();
       cards.forEach(card => card.refresh?.());
       resizeCards();
       if (focus) stage.focus({ preventScroll: true });

@@ -1,4 +1,4 @@
-import { getProgressItem, setProgressItem } from '../../preview/preview-environment.js';
+import { getProgressItem, isTestFrame, setProgressItem } from '../../preview/preview-environment.js';
 
 export const levels = [
   { id: 'easy', title: 'Лёгкий', detail: 'Короткий разговор', total: 2 },
@@ -16,12 +16,34 @@ export function caseTurns(item, level) {
 
 // Persist checkpoints, never the text someone typed.
 const sessions = new Map();
+const previews = new Map();
+
+// A stand preview owns a throwaway session, including its replies and settings.
+export function previewCase(id, state, levelId) {
+  if (!isTestFrame()) return;
+  if (!['new', 'partial', 'completed'].includes(state)) {
+    previews.delete(id);
+    return;
+  }
+  const current = caseSession(id);
+  const level = levels.find(item => item.id === levelId) ?? current.level;
+  const session = createSession(null, { level: level.id, hints: current.hints });
+  session.checkpoint(state === 'completed' ? level.total : state === 'partial' ? Math.floor(level.total / 2) : 0, []);
+  previews.set(id, session);
+}
 
 export function caseSession(id) {
+  if (previews.has(id)) return previews.get(id);
   if (sessions.has(id)) return sessions.get(id);
   const key = 'uptou-case-' + id;
   let saved;
   try { saved = JSON.parse(getProgressItem(key)); } catch { /* Local storage may be disabled. */ }
+  const session = createSession(key, saved);
+  sessions.set(id, session);
+  return session;
+}
+
+function createSession(key, saved) {
   const progress = {};
   for (const { id, total } of levels) {
     const entry = saved?.progress?.[id];
@@ -31,12 +53,18 @@ export function caseSession(id) {
       completed: entry?.completed === true,
     };
   }
-  const session = {
+  return {
+    get previewState() {
+      if (key) return '';
+      const { count, completed } = progress[this.level.id];
+      return count ? 'partial' : completed ? 'completed' : 'new';
+    },
     level: levels.find(level => level.id === saved?.level) ?? levels[1],
     hints: saved?.hints === true,
     progress,
     history: {},
     save() {
+      if (!key) return;
       const data = { level: this.level.id, hints: this.hints, progress };
       try { setProgressItem(key, JSON.stringify(data)); } catch { /* Keep this page's progress. */ }
     },
@@ -49,8 +77,6 @@ export function caseSession(id) {
       this.save();
     },
   };
-  sessions.set(id, session);
-  return session;
 }
 
 export function progressLabel(session, level) {
