@@ -107,17 +107,21 @@ export function createModeArtwork(layer, model) {
     return poses.get(mode);
   }
 
+  function paintShape([angle, x, y]) {
+    const outside = (1 - portrait.amount) * (1 - camera.depth);
+    material.style.setProperty('--orb-shape', `rotate(${angle * outside}deg) scale(${1 + (x - 1) * outside}, ${1 + (y - 1) * outside})`);
+  }
+
   function paint(value) {
     current = value;
     appearance.current = value.appearance;
     material.style.setProperty('--orb-fallback-saturation', String(value.fallback[0]));
     material.style.setProperty('--orb-fallback-brightness', String(value.fallback[1]));
     paletteLab.set(value.palette);
-    const [angle, x, y, ...radii] = value.silhouette;
+    paintShape(value.silhouette);
+    const radii = value.silhouette.slice(3);
     const horizontal = radii.slice(0, 4).map((radius) => radius + '%').join(' ');
     const vertical = radii.slice(4).map((radius) => radius + '%').join(' ');
-    const outside = 1 - portrait.amount;
-    material.style.setProperty('--orb-shape', `rotate(${angle * outside}deg) scale(${1 + (x - 1) * outside}, ${1 + (y - 1) * outside})`);
     material.style.setProperty('--orb-outline', `${horizontal} / ${vertical}`);
     for (let index = 0; index < 4; index += 1) {
       const color = value.colors.slice(index * 3, index * 3 + 3).map(Math.round);
@@ -175,6 +179,7 @@ export function createModeArtwork(layer, model) {
     setMode,
     setDive(depth) {
       camera.depth = depth;
+      if (current) paintShape(current.silhouette);
       material.style.setProperty('--reflection-depth', String(depth));
     },
     setPortraitField(points, ramp) {

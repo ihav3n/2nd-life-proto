@@ -22,7 +22,33 @@
   --reflection-ink: #143649;
 }
 .space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
-  background: #dceffa;
+  background: linear-gradient(#b8e3fa, #dceffa 78%);
+}
+/* Keep a soft, moving outline when the shared WebGL canvas is unavailable. */
+.space-shell[data-reflection-lit] .mode-material:not(:has(canvas)) {
+  container-type: inline-size;
+}
+.space-shell[data-reflection-lit] .mode-material:not(:has(canvas))::after {
+  content: '';
+  position: absolute;
+  inset: 22% 33% 45%;
+  border-radius: 42% 58% 64% 36% / 64% 56% 44% 36%;
+  border: 4cqw solid #f2fcff;
+  background: radial-gradient(ellipse, #fafefe, #87cbf8);
+  box-shadow: 0 0 0 4cqw #73bef3, inset 0 0 0 4cqw #91cff8;
+  filter: blur(1.65cqw);
+  transform: rotate(26deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .space-shell[data-reflection-lit] .mode-material:not(:has(canvas))::after {
+    animation: reflection-drift 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes reflection-drift {
+  to {
+    transform: rotate(-20deg) scale(1.08, .94);
+    border-radius: 65% 35% 36% 64% / 45% 54% 46% 55%;
+  }
 }
 .space-shell[data-reflection-lit] .reflection-screen {
   color-scheme: light;
@@ -40,6 +66,8 @@
   outline-color: var(--reflection-ink);
 }
 .space-shell[data-reflection-lit] .reflection-screen .talk-send { color: white; }
+.space-shell[data-reflection-lit] .talk-draft .talk-line[data-placeholder]:empty::after,
+.space-shell[data-reflection-lit] .talk-answer textarea::placeholder { opacity: .75; }
 .space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
 .space-shell[data-reflection-lit] .talk-keyboard img { filter: invert(.9); }
 .reflection-welcome {
