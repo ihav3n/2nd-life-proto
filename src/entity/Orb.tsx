@@ -184,7 +184,6 @@ uniform float uIrid;
 uniform float uAberr;
 uniform float uGrain;
 uniform float uSoft;
-uniform float uSurfaceFocus;
 uniform float uOpal;
 uniform float uOpalTime;
 uniform float uWobble;
@@ -392,7 +391,9 @@ void main() {
   vec3 plasmaDeep=emotionalLinearLayer(vec3(max(.25,min(deep.x,.72)),deep.yz*uChroma*.83),0.0);
   vec3 plasmaPigment=mix(base,emotionalLinearLayer(vec3(primary.x,primary.yz*uChroma*.83),.2),.95);
   // Share the opening card's pigment and light without a second volume pass.
-  vec2 point = uv * vec2(.31, -.31) + .5;
+  float thickness = sqrt(max(0., 1. - dot(uv, uv) / (.94 * .94)));
+  vec2 parallax = vec2(sin(.54 * uOpalTime), cos(.47 * uOpalTime));
+  vec2 point = (uv + .27 * thickness * parallax * uSurfaceFocus) * vec2(.31, -.31) + .5;
   float angle = .32 * sin(uOpalTime * .48);
   vec2 cloud = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * (point - .5) * 2.28;
   float a = atan(cloud.y, cloud.x + .00001);
@@ -414,6 +415,16 @@ void main() {
     vec3 dye = mix(vec3(.19,.55,1.), vec3(.48,.33,.92), waves.y);
     dye = mix(dye, vec3(1.,.55,.36), waves.x * waves.x * .76);
     vec3 pearl = opalLight(point, uOpalTime, outCol, dye, waves.x, waves.y, 1.);
+    // Longer paths through the center carry more light than the thin edges.
+    float shade = .48 + .55 * thickness + .18 * dot(uv, vec2(.37, .93));
+    vec2 fold = uv - .18 * parallax;
+    float ridge = fold.y - .36 + .64 * fold.x * fold.x + .21 * fold.x;
+    float span = exp(-3. * fold.x * fold.x);
+    float shadow = exp(-11. * ridge * ridge) * span;
+    float scatter = exp(-55. * (ridge - .19) * (ridge - .19)) * span;
+    vec3 surface = pearl * shade * (1. - vec3(.39,.32,.17) * shadow);
+    surface += vec3(.19,.21,.25) * scatter * thickness;
+    pearl = mix(pearl, surface, uSurfaceFocus);
     float luminance = dot(pearl, vec3(.2126, .7152, .0722));
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
     vec3 peak = max(pearl - .83, 0.);
