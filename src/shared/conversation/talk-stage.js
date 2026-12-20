@@ -24,7 +24,7 @@ export function mountTalkStage(screen, transcript) {
     }
   }
 
-  function snapshot() {
+  function snapshot(nativeDraft) {
     const before = new Map();
     if (reducedMotion.matches || screen.hidden || transcript.hidden) return before;
     for (const node of live.children) {
@@ -32,6 +32,23 @@ export function mountTalkStage(screen, transcript) {
       const rect = node.getBoundingClientRect();
       const fontSize = parseFloat(getComputedStyle(node.querySelector('.talk-line')).fontSize);
       before.set(node, { rect, fontSize: fontSize * rect.width / (node.offsetWidth || rect.width), copy: node.cloneNode(true) });
+    }
+    if (nativeDraft) {
+      // The native editor lives in the footer, outside the live region.
+      // Capture it before clearing the field so the flight starts at its text.
+      const { draft, input } = nativeDraft;
+      const rect = input.getBoundingClientRect();
+      if (rect.height && rect.width) {
+        const style = getComputedStyle(input);
+        const copy = document.createElement('div');
+        copy.className = 'talk-input-flight';
+        copy.textContent = input.value;
+        copy.style.height = `${rect.height}px`;
+        for (const property of ['color', 'font', 'letter-spacing', 'text-align', 'text-shadow', 'white-space', 'overflow-wrap']) {
+          copy.style.setProperty(property, style.getPropertyValue(property));
+        }
+        before.set(draft, { rect, copy, scrollTop: input.scrollTop });
+      }
     }
     return before;
   }
@@ -49,7 +66,7 @@ export function mountTalkStage(screen, transcript) {
     const ease = styles.getPropertyValue('--dialogue-ease').trim();
     const scene = screen.getBoundingClientRect();
 
-    function fly({ rect, copy }, frames, duration, easing = ease) {
+    function fly({ rect, copy, scrollTop }, frames, duration, easing = ease) {
       copy.removeAttribute('id');
       copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
       copy.setAttribute('aria-hidden', 'true');
@@ -58,6 +75,7 @@ export function mountTalkStage(screen, transcript) {
       copy.style.left = `${rect.left - scene.left}px`;
       copy.style.width = `${rect.width}px`;
       screen.append(copy);
+      if (scrollTop) copy.scrollTop = scrollTop;
       const flight = copy.animate(frames, { duration, easing, fill: 'both' });
       flight.finished.then(() => copy.remove(), () => copy.remove());
       motion.push(flight);

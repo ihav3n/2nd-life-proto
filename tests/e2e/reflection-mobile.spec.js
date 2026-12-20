@@ -169,6 +169,7 @@ test('practice accepts a native keyboard reply and continues the scenario', asyn
   await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
   await input.fill('Спроси меня в следующий раз.');
   await page.locator('#practice-composer .talk-send').tap();
+  await expect(page.locator('#call > .talk-input-flight')).toHaveCount(0);
   await expect(page.locator('#call .talk-live')).not.toContainText('Спроси меня в следующий раз.');
   await expect(page.locator('#mother-line')).toContainText('Она уже успела послушать');
   await expect(input).toBeFocused();
@@ -312,7 +313,32 @@ for (const mode of ['practice', 'reflection']) {
     await field.fill('Мне важно, чтобы ты сначала спрашивал, можно ли переслать мои сообщения.');
     await expect.poll(size).toBeLessThan(initial);
     await expectBalancedTurn(screen);
-    await send.tap();
+    if (practice) {
+      const flight = await send.evaluate(button => {
+        const panel = button.closest('#call');
+        const input = panel.querySelector('textarea');
+        const source = input.getBoundingClientRect();
+        button.click();
+        const text = panel.querySelector('.talk-input-flight');
+        const animation = text.getAnimations()[0];
+        animation.currentTime = 0;
+        const origin = text.getBoundingClientRect();
+        animation.currentTime = animation.effect.getTiming().duration * .7;
+        return {
+          text: text.textContent,
+          dx: origin.x - source.x,
+          dy: origin.y - source.y,
+          widthRatio: text.getBoundingClientRect().width / origin.width,
+          opacity: Number(getComputedStyle(text).opacity),
+        };
+      });
+      expect(flight.text).toContain('Мне важно, чтобы ты сначала спрашивал');
+      expect(flight.dx).toBeCloseTo(0, 0);
+      expect(flight.dy).toBeCloseTo(0, 0);
+      expect(flight.widthRatio).toBeLessThan(.7);
+      expect(flight.opacity).toBeLessThan(.7);
+      await expect(screen.locator('.talk-input-flight')).toHaveCount(0);
+    } else await send.tap();
     await expect(screen.locator('.talk-live')).not.toContainText('Мне важно');
     await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
   });

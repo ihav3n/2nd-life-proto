@@ -237,8 +237,12 @@ export function mountApp(model) {
     phase = 'responding';
     render();
     const recedeDuration = motionTime('send', 560);
+    const flight = before?.get(elements.draft);
+    // The stand can send the example while it is still being typed.
+    const demoLine = flight?.copy.querySelector('.talk-line');
+    if (demoLine) demoLine.textContent = draft;
     practiceStage.present(null, null, { before, fromDraft: elements.draft, recedeDuration });
-    schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
+    schedule(() => { index += 1; beginTurn(); }, flight ? recedeDuration : 230);
   }
 
   const practiceReply = mountDemoReply({

@@ -164,7 +164,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     screen,
     composer,
     draft,
-    snapshot: stage.snapshot,
+    snapshot: () => stage.snapshot(),
     getExample: () => example()[0],
     onSubmit(text, before) {
       remember(text);

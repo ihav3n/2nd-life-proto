@@ -1,7 +1,7 @@
 import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
-function mountNativeReply({ screen, form, snapshot, onSubmit }) {
+function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
   const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
   const controls = screen.querySelector('.talk-header, #reflection-archive-open');
@@ -156,8 +156,9 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
       focusInput();
       return;
     }
+    const before = snapshot({ draft, input });
     clear();
-    onSubmit(answer, snapshot());
+    onSubmit(answer, before);
     if (form.closest('[hidden], [inert]')) input.blur();
     else focusInput();
   });
@@ -175,7 +176,7 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
 export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
   const form = composer.querySelector('.talk-native');
-  if (form) return mountNativeReply({ screen, form, snapshot, onSubmit });
+  if (form) return mountNativeReply({ screen, form, draft, snapshot, onSubmit });
 
   const opener = composer.querySelector('.talk-reply');
   const panel = composer.querySelector('.talk-keyboard-panel');

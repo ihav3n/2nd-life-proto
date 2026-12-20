@@ -114,6 +114,7 @@
   overflow: hidden;
 }
 .talk-flight { position: absolute; z-index: 4; pointer-events: none; }
+.talk-input-flight { overflow: hidden; }
 .talk-draft .talk-line:empty::before { content: ''; display: inline-block; height: .9em; border-inline-start: 1px solid currentColor; }
 .talk-live .talk-draft .talk-line[data-placeholder]:empty::after { content: attr(data-placeholder); }
 .talk-draft .talk-line[data-placeholder]:empty::after,
