@@ -6,9 +6,9 @@
 }
 .practice-glow {
   position: absolute;
-  top: max(0px, calc(var(--safe-top) - 42px));
+  top: max(calc(var(--safe-top) + 10px), calc(var(--practice-shelf-y) - 30px));
   left: 50%;
-  width: min(49%, 184px, 24dvh);
+  width: min(26%, 92px, 13dvh);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -186,21 +186,21 @@
   @keyframes level-enter { from { opacity: 0; translate: 0 24px; } }
 }
 #case-levels {
-  width: min(100%, 460px);
-  max-width: 100%;
-  margin: auto auto 0;
-  border-radius: 24px 24px 0 0;
-  padding: 20px var(--scene-gutter) max(24px, env(safe-area-inset-bottom));
-  background: #121214;
+  width: min(100% - 16px, 424px);
+  max-width: none;
+  max-height: calc(100dvh - var(--safe-top) - 16px);
+  margin: auto auto max(8px, env(safe-area-inset-bottom));
+  background: transparent;
+  border-radius: 38px;
 }
 #case-levels::backdrop { background: rgb(0 0 0 / 74%); }
-#case-levels header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+#case-levels .sheet-panel { max-height: inherit; }
+.case-level-options {
+  padding: 0 var(--scene-gutter) 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-#case-levels h2 { font-size: 21px; letter-spacing: -.025em; }
 #case-levels [data-level] {
   display: grid;
   position: relative;

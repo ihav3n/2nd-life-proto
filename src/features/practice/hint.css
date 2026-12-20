@@ -77,17 +77,6 @@
 }
 .hint-dialog.is-active .dialog-layout[data-dragging] { transition: none; }
 .hint-dialog:not(.is-active) .dialog-layout { pointer-events: none; }
-.helper-identity {
-  grid-area: 1 / 1;
-  text-align: center;
-  font: 400 12px/1.35 var(--speaker-font);
-  text-transform: uppercase;
-}
-.helper-identity p {
-  margin-top: 4px;
-  color: var(--secondary);
-  font-size: 10px;
-}
 .hint-content {
   flex: 1;
   min-height: 0;

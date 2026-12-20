@@ -1,5 +1,5 @@
 import { useSheetDrag } from '../../shared/use-sheet-drag.js';
-import { NavButton } from '../../shared/NavButton.jsx';
+import { SheetHeader } from '../../shared/SheetHeader.jsx';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const offscreen = 'translateY(calc(100% + var(--sheet-inset) + var(--sheet-lift)))';
@@ -102,11 +102,14 @@ export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action
         // Keep the preview keyboard from moving the button before its click.
         if (keyboard && event.target.closest('button')) event.preventDefault();
       }}>
-        <header className="sheet-header" {...drag}>
-          <h2 tabIndex="-1" id={id + '-title'}>{title}</h2>
-          <NavButton icon="close" aria-label={closeLabel}
-            onClick={event => closeSheet(event.currentTarget.closest('dialog'))} />
-        </header>
+        <SheetHeader
+          title={title}
+          titleId={id + '-title'}
+          focusTitle
+          closeLabel={closeLabel}
+          onClose={event => closeSheet(event.currentTarget.closest('dialog'))}
+          {...drag}
+        />
         <div className="sheet-body">{children}</div>
         {action && <footer>{action}</footer>}
       </div>
