@@ -214,7 +214,7 @@ export function createCardCarousel({
   function moveTo(nextIndex, travelDuration) {
     if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
     if (nextIndex === index && Math.abs(phase) < .001) return;
-    onInput?.();
+    onInput?.('programmatic');
     const offset = nextIndex - index;
     animateTo(isLooping() ? wrapCarouselOffset(offset, count()) : offset, speed, false, travelDuration);
   }

@@ -50,6 +50,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const panels = [profile, practiceScreen, reflectionScreen];
   let selectedMode = 'practice';
   let travel;
+  let queuedTab;
   let reflectionDepth = 0;
   let reflectionFrame = 0;
   let arrival = [];
@@ -256,6 +257,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     const previous = scene.current;
+    if (!options.fromTab) queuedTab = undefined;
     if (destination === 'practice') {
       destination = 'chooser';
       options = { ...options, reset: true };
@@ -382,8 +384,19 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   });
 
   function activateTab(space) {
-    if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
-    else if (space === 'profile') sectionWheel.moveTo(modeIndex('practice'));
+    queuedTab = undefined;
+    if (space !== selectedMode) {
+      const current = modeIndex(selectedMode);
+      const target = modeIndex(space);
+      // A far tab can become tappable before the first leg settles.
+      // Complete the adjacent leg so its layout and artwork stay in sync.
+      if (Math.abs(target - current) > 1) {
+        queuedTab = space;
+        sectionWheel.moveTo(modeIndex('practice'));
+      } else {
+        sectionWheel.moveTo(target);
+      }
+    } else if (space === 'profile') sectionWheel.moveTo(modeIndex('practice'));
     else if (space === 'practice') chooser.toStart();
     else if (space === 'reflection') reflection.activateTab();
   }
@@ -496,12 +509,19 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return event.currentTarget === tabs || (!event.currentTarget.hasAttribute('data-composing') &&
         !event.target.closest('button, input, textarea, dialog'));
     },
+    onInput(source) {
+      if (source !== 'programmatic') queuedTab = undefined;
+    },
     paint: paintTravel,
     onMovingChange(moving) {
       tabs.classList.toggle('is-turning', moving);
     },
     onSettle(index, changed) {
-      if (changed) show(modes[index].id, { fromTab: true });
+      if (!changed) return;
+      const next = queuedTab;
+      queuedTab = undefined;
+      show(modes[index].id, { fromTab: true });
+      if (next) activateTab(next);
     },
     wheel: true,
     lockAxis: true,

@@ -207,3 +207,34 @@ test('crossing the practice center between pointer events keeps the drop aligned
   await expect(page.locator('#reflection-screen')).toBeHidden();
   await expectAlignedDrop(drop, page.locator('.mode-art'));
 });
+
+test('tapping reflection as it comes into view from profile keeps its drop visible', async ({ page }) => {
+  await openWithPortrait(page);
+  const shell = page.locator('#space-shell');
+  await page.locator('[data-space="profile"]').click();
+  await expect(shell).toHaveAttribute('data-view', 'profile');
+  const viewAtTap = await shell.evaluate(node => new Promise(resolve => {
+    const reflection = node.querySelector('[data-space="reflection"]');
+    node.querySelector('[data-space="practice"]').click();
+    // Tap on the first frame when Reflection becomes available.
+    function tapWhenVisible() {
+      if (getComputedStyle(reflection).visibility !== 'visible') {
+        requestAnimationFrame(tapWhenVisible);
+        return;
+      }
+      const view = node.dataset.view;
+      reflection.click();
+      resolve(view);
+    }
+    requestAnimationFrame(tapWhenVisible);
+  }));
+  expect(viewAtTap).toBe('profile');
+
+  await expect(shell).toHaveAttribute('data-view', 'reflection');
+  await expect(page.locator('#mode-selection')).toBeHidden();
+  await expect(page.locator('#profile-screen')).toBeHidden();
+  const drop = page.locator('.mode-material');
+  await expect(drop).toBeVisible();
+  await expect(drop).toHaveAttribute('data-mode', 'reflection');
+  await expectAlignedDrop(drop, page.locator('.reflection-entity'));
+});
