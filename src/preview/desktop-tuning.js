@@ -2,7 +2,7 @@ import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
 import { modePalettes, practiceAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
-import { dropControls, motionControls, normalizeStandSettings, readStandSettings,
+import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
 
 const paletteTargets = [
@@ -132,6 +132,8 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   });
   const inspection = element('p', undefined, 'stand-inspection');
   drop.append(paletteField, swatches, inspection);
+  const highlights = sectionGroup(drop, 'Свечение и блики', true);
+  highlightControls.forEach(field => dropRange(highlights, field, 'settings'));
   const material = sectionGroup(drop, 'Материал', true);
   dropControls.forEach(field => dropRange(material, field, 'settings'));
 
@@ -177,6 +179,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const editable = drop.querySelectorAll('.stand-group input, .stand-group select, .stand-swatches input');
   refreshers.push(() => {
     versionField.hidden = paletteTarget !== 'practice';
+    highlights.parentElement.hidden = paletteTarget !== 'practice' || comparing();
     version.value = comparing() ? 'original' : 'current';
     editable.forEach(control => { control.disabled = comparing(); });
   });

@@ -90,7 +90,10 @@ export function createModeArtwork(layer, model) {
       const palette = original ? mode.colors : tuning?.palettes[key] ?? mode.colors;
       const defaults = key === 'practice' ? practiceAppearance(original) : undefined;
       const edited = original ? undefined : tuning?.appearances[key];
-      const settings = { surfaceFocus: 0, opal: 0, ...preset.settings, ...defaults?.settings, ...edited?.settings };
+      const settings = {
+        surfaceFocus: 0, opal: 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
+        ...preset.settings, ...defaults?.settings, ...edited?.settings,
+      };
       const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);
         return [(value >> 16) & 255, (value >> 8) & 255, value & 255];

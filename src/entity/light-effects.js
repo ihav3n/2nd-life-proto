@@ -51,6 +51,7 @@ const lensFragment = `#version 300 es
 precision highp float;
 uniform highp sampler2D uScene;
 uniform float uContour;
+uniform vec2 uHalo;
 uniform vec2 uLensResolution;
 uniform vec4 uLightEffects;
 uniform float uLightEffectsAngle;
@@ -184,11 +185,11 @@ void main() {
     // Enlarge only the defocused image behind the drop. The material and
     // its coverage still use the original coordinates.
     float limit = floor(log2(nearest));
-    float haloLod = clamp(log2(nearest * .095), 0., limit);
+    float haloLod = clamp(log2(max(1., nearest * .095 * uHalo.y)), 0., limit);
     int level = int(haloLod);
     vec2 haloUv = .5 + (uv - .5) * .89;
     vec3 halo = mix(smoothMip(haloUv, level), smoothMip(haloUv, min(level + 1, int(limit))), fract(haloLod));
-    halo *= min(1.25, strength * 1.18);
+    halo *= min(1.25, strength * 1.18) * uHalo.x;
     bloom = mix(bloom, halo, uContour * (1. - green.a));
   }
   bloom *= support;
@@ -277,6 +278,7 @@ export function createLensPass(gl, materialProgram) {
   const resolution=gl.getUniformLocation(program,'uLensResolution');
   const scene=gl.getUniformLocation(program,'uScene');
   const contour=gl.getUniformLocation(program,'uContour');
+  const halo=gl.getUniformLocation(program,'uHalo');
   const image=gl.getUniformLocation(presentation,'uImage');
   const output=gl.getUniformLocation(presentation,'uOutputResolution');
   const dither=gl.getUniformLocation(presentation,'uDither');
@@ -288,7 +290,7 @@ export function createLensPass(gl, materialProgram) {
       gl.useProgram(materialProgram);
       target.bind(w,h);gl.viewport(0,0,w,h);
     },
-    end(settings,focus=0){
+    end(settings,focus=0,density=1,blur=1){
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,target.texture);
       gl.generateMipmap(gl.TEXTURE_2D);
       if(enabled){
@@ -296,6 +298,7 @@ export function createLensPass(gl, materialProgram) {
         gl.viewport(0,0,width,height);gl.useProgram(program);
         gl.bindTexture(gl.TEXTURE_2D,target.texture);
         gl.uniform1f(contour,focus);
+        gl.uniform2f(halo,density,blur);
         gl.uniform1i(scene,0);gl.uniform2f(resolution,width,height);push(settings);
         gl.drawArrays(gl.TRIANGLES,0,3);
       }

@@ -52,7 +52,8 @@ export interface OrbProps {
   portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
   camera?: { depth: number };
   appearance?: { current?: {
-    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus' | 'opal'>>;
+    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus' | 'opal'>>
+      & { haloDensity?: number; haloBlur?: number; highlightBrightness?: number };
     lighting: typeof defaultLighting;
     rotation: typeof defaultRotation;
   } };
@@ -186,6 +187,7 @@ uniform float uGrain;
 uniform float uSoft;
 uniform float uOpal;
 uniform float uOpalTime;
+uniform float uHighlightBrightness;
 uniform float uWobble;
 uniform float uGlow;
 uniform vec3  uLight;
@@ -430,7 +432,7 @@ void main() {
     vec2 cool = cloud - vec2(.39 * sin(phase + .4), .42 * cos(phase + .2));
     float glint = exp(-dot(cool, cool) * 84.);
     surface += thickness * (vec3(.23,.25,.32) * scatter
-      + vec3(1.12,.84,.68) * flare + vec3(.54,.46,.58) * glint);
+      + uHighlightBrightness * (vec3(1.12,.84,.68) * flare + vec3(.54,.46,.58) * glint));
     pearl = mix(pearl, surface, uSurfaceFocus);
     float luminance = dot(pearl, vec3(.2126, .7152, .0722));
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
@@ -628,6 +630,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       surfaceFocus: at("uSurfaceFocus"),
       opal: at("uOpal"),
       opalTime: at("uOpalTime"),
+      highlightBrightness: at("uHighlightBrightness"),
       wobble: at("uWobble"),
       spec: at("uSpec"),
       turb: at("uTurb"),
@@ -683,6 +686,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.soft, c.softness);
       gl.uniform1f(u.surfaceFocus, c.surfaceFocus);
       gl.uniform1f(u.opal, c.opal);
+      gl.uniform1f(u.highlightBrightness, (uploadedAppearance?.settings.highlightBrightness ?? 100) / 100);
       gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);
@@ -735,7 +739,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      lens.end(light, live?.settings.surfaceFocus ?? 0);
+      lens.end(light, live?.settings.surfaceFocus ?? 0,
+        (live?.settings.haloDensity ?? 100) / 100, (live?.settings.haloBlur ?? 100) / 100);
     };
 
     let phase = 0;

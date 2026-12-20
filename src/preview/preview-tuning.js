@@ -19,6 +19,14 @@ export const dropControls = [
   { key: 'glow', label: 'Свечение', min: 0, max: .8, step: .01 },
 ].map(field => ({ ...field, default: preset.settings[field.key] }));
 
+export const highlightControls = [
+  { key: 'haloDensity', label: 'Плотность свечения' },
+  { key: 'haloBlur', label: 'Размытие свечения' },
+  { key: 'highlightBrightness', label: 'Яркость бликов' },
+].map(field => ({ ...field, min: 0, max: 200, step: 1, default: 100, unit: '%' }));
+
+const materialControls = [...dropControls, ...highlightControls];
+
 export const standLightControls = lightingControls.filter(field => field.id !== 'rotation')
   .map(({ id, ...field }) => ({ ...field, key: id, default: preset.lighting[id] }));
 
@@ -62,7 +70,7 @@ function normalizeDropAppearance(source) {
   if (lightEffectPresets.some(entry => entry.id === style)) lighting.style = style;
   const rotation = numericOverrides(source?.rotation, [{ key: 'speed', min: 0, max: 60 }]);
   if (typeof source?.rotation?.enabled === 'boolean') rotation.enabled = source.rotation.enabled;
-  return { settings: numericOverrides(source?.settings, dropControls), lighting, rotation };
+  return { settings: numericOverrides(source?.settings, materialControls), lighting, rotation };
 }
 
 export function normalizeStandSettings(input) {
