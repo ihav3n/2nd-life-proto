@@ -1,3 +1,5 @@
+import { emotionCatalog } from './emotion-map.js';
+import { deriveFeelingAppearance } from './emotion-appearance.js';
 import { createRoot } from 'react-dom/client';
 import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
@@ -67,11 +69,27 @@ export function createModeArtwork(layer, model) {
       camera={camera} appearance={appearance} />);
   }
   paintOrb();
+  function paintFallbackEmotion(id) {
+    if (material.querySelector('canvas')) return;
+    const emotion = emotionCatalog.find(item => item.id === id);
+    if (!emotion || id === 'Neutral') {
+      material.style.removeProperty('--speaker-tint');
+      return;
+    }
+    const { low, high, shape } = deriveFeelingAppearance(emotion.core, emotion.extra, emotion.nuance);
+    const [calm, curiosity, , guard] = emotion.core;
+    const [play, trust, fear, , overload, , focus] = emotion.extra;
+    const a = shape[3] ? (low[0] + high[0]) / 2 : -.07*calm - .1*curiosity + .11*guard + .13*play + .12*trust - .09*focus;
+    const b = shape[3] ? (low[1] + high[1]) / 2 : .035*calm - .1*curiosity - .09*guard - .1*play + .12*trust - .09*fear - .07*overload;
+    material.style.setProperty('--speaker-tint', `oklab(72% ${a} ${b} / .76)`);
+  }
+
   const publishPresence = () => {
     const state = model.getSnapshot();
     material.dataset.presencePaused = String(state.paused);
     material.dataset.presencePhase = state.phase;
     material.dataset.targetEmotion = state.emotionId;
+    paintFallbackEmotion(tuning?.emotion || state.emotionId);
     material.dataset.emotion = model.getEmotion();
   };
   model.subscribe(publishPresence);
@@ -101,7 +119,7 @@ export function createModeArtwork(layer, model) {
       });
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: key === 'practice' ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
+        colors: key === 'practice' || key === 'dialogue' ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
         fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
         appearance: {
@@ -174,6 +192,7 @@ export function createModeArtwork(layer, model) {
   inspectDrop(settings => {
     tuning = settings;
     model.setPreviewEmotion(settings.emotion);
+    if (dialogue) publishPresence();
     poses = new WeakMap();
     if (poseRequest) {
       stop();

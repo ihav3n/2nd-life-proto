@@ -83,6 +83,11 @@
     brightness(var(--orb-fallback-brightness, 1));
   opacity: calc((1 - var(--portrait-morph, 0)) * (1 - var(--reflection-depth, 0)));
 }
+.space-shell[data-view="case"] .mode-material:not(:has(canvas))::before {
+  background-color: var(--speaker-tint, transparent);
+  background-blend-mode: normal, luminosity;
+  transition: background-color .48s ease;
+}
 .mode-copy {
   position: absolute;
   z-index: 2;

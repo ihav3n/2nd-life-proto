@@ -179,7 +179,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const editable = drop.querySelectorAll('.stand-group input, .stand-group select, .stand-swatches input');
   refreshers.push(() => {
     versionField.hidden = paletteTarget !== 'practice';
-    highlights.parentElement.hidden = paletteTarget === 'dialogue' || comparing();
+    highlights.parentElement.hidden = comparing();
     version.value = comparing() ? 'original' : 'current';
     editable.forEach(control => { control.disabled = comparing(); });
   });

@@ -307,7 +307,11 @@ vec3 emotionalLinear(vec3 lab){return emotionalLinearLayer(lab,smoothstep(.56,.7
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
-  float daylight = smoothstep(.57, .90, uDive);
+  // Expand the visible aperture before the camera square reaches the viewport.
+  float entry = smoothstep(0., .84, uDive);
+  float daylight = smoothstep(.30, .93, uDive);
+  float aperture = 1. - smoothstep(.70 + .27 * entry, 1., length(uv));
+  aperture = mix(aperture, 1., smoothstep(.83, .96, uDive));
   vec3 interior = vec3(0.);
   if (daylight > 0.) {
     // Match the fifth card's 46dvh artwork inside the 118dvh camera square.
@@ -315,7 +319,7 @@ void main() {
     vec2 point = reactToInput(uv) * vec2(1., -1.) * (1.18 / (.46 * 2.)) + vec2(0., .29);
     interior = reactiveLight(reflectionInterior(point, uReflectionTime));
     if (daylight == 1.) {
-      fragColor = vec4(interior, 1.);
+      fragColor = vec4(interior, 1.) * aperture;
       return;
     }
   }
@@ -324,7 +328,7 @@ void main() {
   vec2 chartUV = vec2(.5, -.5) * chartPlane + .5;
   float coverage = morph > 0. ? texture(uPortraitMask, chartUV).r : 0.;
   if (morph >= 1. && coverage == 0.) { fragColor = vec4(0.); return; }
-  uv = reactToInput(uv);
+  uv = reactToInput(uv) / (1. + 1.65 * entry);
   uv = colorMorph(uv);
   // Bound the inverse warp even at maximum deformation. Reserve space for
   // both the largest possible lobe and its halo throughout the whole loop.
@@ -356,7 +360,7 @@ void main() {
   uv = mix(uv, chartPoint * vec2(1.22, -1.22), morph);
   float r = length(uv);
   float pixelWidth = fwidth(r);
-  if (coverage == 0. && uDive <= .57 && outsidePlasma(uv)) {
+  if (coverage == 0. && daylight == 0. && outsidePlasma(uv)) {
     fragColor = vec4(0.0);
     return;
   }
@@ -446,6 +450,18 @@ void main() {
       vec3 sky = linearToSrgb(max(vec3(0.), oklabToLinear(tint)));
       pearl = mix(pearl, sky, uPaletteTint);
     }
+    // Use the speaker's smoothed expression for the dark and light folds.
+    // The reflection palette and neutral menu have no speaker tint.
+    float emotion = max(uFeelingShape.w, max(max(uEmotion.x, uEmotion.y), max(uEmotion.z, uEmotion.w)));
+    if (emotion > 0. && uPaletteTint < 1.) {
+      vec2 accent = vec2(-.07, .035) * uEmotion.x + vec2(-.10, -.10) * uEmotion.y
+        + vec2(.09, .08) * uEmotionA.y
+        + vec2(.11, -.09) * uEmotion.w + vec2(.13, -.10) * uEmotionA.x;
+      vec3 lab = vec3(clamp(.12 + .76 * luminance, .18, .99), accent);
+      vec3 tone = emotionalLinearLayer(lab, smoothstep(.36, 1.08, luminance));
+      float weight = smoothstep(0., .8, emotion) * (1. - uPaletteTint);
+      pearl = mix(pearl, linearToSrgb(tone), weight * .94);
+    }
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
     vec3 peak = max(pearl - .83, 0.);
     pearl = min(pearl, .83) + .17 * (1. - exp(-peak / .17));
@@ -466,9 +482,10 @@ void main() {
     // Limit coverage to the moving contour. Keep the original volume inside.
     float feather = max(.028, 1.05 * pixelWidth);
     float body = 1. - smoothstep(.94 - feather, .94 + feather, r);
-    fragColor *= mix(1., body, uSurfaceFocus * (1. - smoothstep(0., .55, uDive)));
+    fragColor *= mix(1., body, uSurfaceFocus);
   }
   if (daylight > 0.) fragColor = mix(fragColor, vec4(interior, 1.), daylight);
+  if (uDive > 0.) fragColor *= mix(1., aperture, smoothstep(0., .24, uDive));
   if (morph > 0.) {
     fragColor = mix(fragColor, portraitColor(chartPoint, volume, coverage), smoothstep(.05, 1., morph));
   }
