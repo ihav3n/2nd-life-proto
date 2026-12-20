@@ -66,6 +66,7 @@ uniform vec4 drift;
 uniform vec4 leftDrop,rightDrop;
 uniform vec2 voiceLight;
 uniform vec2 camera;
+uniform float merge;
 float dist(vec2 p,float k){
  return texture(atlas,vec3(p,k)).r;
 }
@@ -143,13 +144,15 @@ void main(){
  vec2 l=(p-leftDrop.xy)/leftDrop.zw;
  vec2 r=(p-rightDrop.xy)/rightDrop.zw;
  vec2 drops=vec2(0.);
- if(pos>2.)drops=vec2(contour(l,.1),contour(r,2.3));
+ if(pos>2.)drops=vec2(contour(l,.1),contour(r,mix(2.3,.1,merge)));
  vec2 turn=mix(pair,drops,reply);
  float field;
  if(pos<1.)field=mix(dist(p,0.),dist(p,1.),pos);
  else if(pos<2.)field=mix(dist(p,1.),bubbles,pos-1.);
  else{
-   field=max(turn.x,turn.y);
+   // Smooth union only at contact. By the end both contours coincide.
+   float bridge=max(0.,1.-abs(turn.x-turn.y)/.115);
+   field=max(turn.x,turn.y)+.115*bridge*bridge*merge*(1.-merge);
    if(pos>4.)field=mix(field,dist(p,0.),sunrise);
  }
  field+=.031*morph*(1.-dialog);
@@ -160,6 +163,9 @@ void main(){
  float feather=max(.75*pixelWidth,mix(.013+.010*intro+.015*morph+.006*dialog,
    .018+.012*reflection+.007*sunrise,reply));
  feather=mix(feather,opalFeather(mix(.21,.171,reply),pixelWidth),focused);
+ // Keep the speech silhouette within one antialiased pixel. Ambient light
+ // uses the original distance field independently, including around the tail.
+ feather=mix(feather,max(.0002,.65*pixelWidth),dialog*(1.-reply));
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
  float edge=smoothstep(0.,.045+.05*camera.x,min(min(pt.x,1.-pt.x),min(pt.y,1.-pt.y)));
@@ -191,6 +197,8 @@ void main(){
  if(dialog>0.){
    float width=mix(.085,.04,reply);
    float side=smoothstep(-width,width,turn.y-turn.x);
+   // Let the two colours flow across one surface as the separate fields coincide.
+   side=mix(side,smoothstep(-.26,.26,d.x+.26*d.y),smoothstep(0.,.55,merge));
    vec2 center=mix(vec2(.344,.332)+drift.xy,vec2(.678,.678)+drift.zw,side);
    vec2 radii=mix(vec2(.241,.218),vec2(.212,.191),side);
    vec2 local=mix((p-center)/radii,mix(l,r,side),reply);
@@ -298,6 +306,7 @@ export function webglRenderer(gl, fields, maxResolution) {
 
 function createDraw(gl, source, display, fbo, resolution) {
   const drift = display.u('drift');
+  const merge = display.u('merge');
   const left = display.u('leftDrop'),
     right = display.u('rightDrop');
   const voiceLight = display.u('voiceLight'),
@@ -336,6 +345,7 @@ function createDraw(gl, source, display, fbo, resolution) {
       step = p;
     }
     use(display, null, gl.drawingBufferWidth, gl.drawingBufferHeight, t, p);
+    gl.uniform1f(merge, state.merge);
     gl.uniform4fv(left, state.left);
     gl.uniform4fv(right, state.right);
     gl.uniform2fv(voiceLight, state.light);

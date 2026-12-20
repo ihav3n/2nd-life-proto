@@ -1,4 +1,4 @@
-import { size, conversation } from './shapes.js';
+import { size, conversation, speechOutlines } from './shapes.js';
 import { clamp, ease, mix } from './math.js';
 
 // Match the GPU's linearly filtered distance fields in the Canvas renderer.
@@ -24,6 +24,7 @@ function bubbleLight(x, y, t) {
 export function softRenderer(canvas, fields, maxResolution) {
   const c = canvas.getContext('2d');
   const s = Math.min(256, maxResolution);
+  const outlines = speechOutlines();
   const buffer = document.createElement('canvas');
   buffer.width = buffer.height = s;
   const ctx = buffer.getContext('2d');
@@ -47,8 +48,10 @@ export function softRenderer(canvas, fields, maxResolution) {
     const shift = sin(u * Math.PI);
     const [ax, ay, bx, by] = conversation(questionTime);
     const blend = mix(.085, .04, reply);
+    const warp = 1 - dialog * (1 - reply);
     const focused = dialog * (1 - ease(3, 4, pos));
-    const { left, right, light, depth, scale } = state;
+    const { left, right, light, merge, depth, scale } = state;
+    const colorMix = ease(0, .55, merge);
     const inside = ease(0.17, 0.9, depth);
     const contour = (x, y, offset) => {
       const a = Math.atan2(y, x);
@@ -67,12 +70,12 @@ export function softRenderer(canvas, fields, maxResolution) {
     });
     for (let y = 0, j = 0; y < s; y++) {
       const v = (y + 0.5) / s;
-      const cy = v + sin(t * 0.8 + v * 6) * 0.009;
-      const dx = sin(v * 11 + t) * (0.004 + 0.017 * start);
+      const cy = v + sin(t * 0.8 + v * 6) * 0.009 * warp;
+      const dx = sin(v * 11 + t) * (0.004 + 0.017 * start) * warp;
       for (let x = 0; x < s; x++, j += 4) {
         const h = (x + 0.5) / s,
           cx = h + dx,
-          py = cy + 0.01 * cos(h * 10 + t);
+          py = cy + 0.01 * cos(h * 10 + t) * warp;
         let d, side = 0, dropX = 0, dropY = 0;
         if (pos < 1) d = mix(sample(fields[0], cx, py), sample(fields[1], cx, py), u);
         if (pos >= 1 && pos <= 2) {
@@ -88,22 +91,25 @@ export function softRenderer(canvas, fields, maxResolution) {
           const rx = (cx - right[0]) / right[2],
             ry = (py - right[1]) / right[3];
           let a = contour(lx, ly, 0.1),
-            b = contour(rx, ry, 2.3);
+            b = contour(rx, ry, mix(2.3, .1, merge));
           if (pos < 3) {
             a = mix(sample(fields[2], cx - ax, py - ay), a, reply);
             b = mix(sample(fields[3], cx - bx, py - by), b, reply);
           }
-          d = max(a, b);
+          const bridge = max(0, 1 - Math.abs(a - b) / .115);
+          d = max(a, b) + .115 * bridge * bridge * merge * (1 - merge);
           if (pos > 4) d = mix(d, sample(fields[0], cx, py), ease(4, 5, pos));
-          side = ease(-blend, blend, b - a);
+          side = mix(ease(-blend, blend, b - a), ease(-.26, .26, h - .5 + .26 * (v - .5)), colorMix);
           dropX = mix(lx, rx, side);
           dropY = mix(ly, ry, side);
         }
         d += .031 * shift * (1 - dialog);
         const feather = mix(.013 + .010 * start + .015 * shift + .006 * dialog, .018 + .012 * depth, reply);
         const soft = mix(feather, max(.028 * mix(.21, .171, reply), .75 / s), focused);
-        const skin = ease(-soft, soft, d);
-        const fade = skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
+        const edgeWidth = mix(soft, .55 / s, dialog * (1 - reply));
+        const skin = ease(-edgeWidth, edgeWidth, d);
+        const fade = pos === 2 ? exp(-max(0, -d - .008) * 19)
+          : skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
         const temp = .5 + .5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * .95 + cx * 5));
         let tint = folds, glint = temp, shimmer = 0;
@@ -176,6 +182,22 @@ export function softRenderer(canvas, fields, maxResolution) {
       }
     }
     ctx.putImageData(frame, 0, 0);
-    c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+    if (pos === 2) {
+      // Only the light needs the low-resolution buffer. At rest clip the
+      // foreground with the source paths so the tails stay crisp on retina.
+      c.fillStyle = 'black';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      c.globalAlpha = .16;
+      c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+      c.globalAlpha = 1;
+      const mask = new Path2D();
+      const scale = canvas.width / 400;
+      mask.addPath(outlines[0], { a: scale, d: scale, e: ax * canvas.width, f: ay * canvas.height });
+      mask.addPath(outlines[1], { a: scale, d: scale, e: bx * canvas.width, f: by * canvas.height });
+      c.save();
+      c.clip(mask);
+      c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+      c.restore();
+    } else c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   };
 }

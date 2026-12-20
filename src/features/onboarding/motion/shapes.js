@@ -11,6 +11,10 @@ const response =
 export const size = 400;
 const paths = [drop, mind, question, response];
 
+export function speechOutlines() {
+  return [new Path2D(question), new Path2D(response)];
+}
+
 // Seed subpixel contour points from the path's coverage. Propagate the nearest
 // point in two sweeps, always comparing straight-line squared distances.
 function distanceField(rgba) {
