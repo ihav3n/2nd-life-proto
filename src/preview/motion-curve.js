@@ -1,10 +1,8 @@
-import { defaultProfileCurve } from './preview-tuning.js';
-
 const clamp = value => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
 
-export function createProfileCurve(container, change) {
+export function createMotionCurve(container, defaults, change) {
   const editor = document.createElement('div');
-  editor.className = 'profile-curve';
+  editor.className = 'motion-curve';
   editor.innerHTML = `
     <div class="curve-heading">Кривая движения<button type="button">Сбросить кривую</button></div>
     <div class="curve-plot">
@@ -23,7 +21,7 @@ export function createProfileCurve(container, change) {
   const values = editor.querySelectorAll('output');
   const reset = editor.querySelector('.curve-heading button');
   reset.onclick = () => change(null);
-  let points = defaultProfileCurve;
+  let points = defaults;
 
   handles.forEach((handle, i) => {
     const index = i * 2;
@@ -52,7 +50,7 @@ export function createProfileCurve(container, change) {
 
   return custom => {
     reset.disabled = !custom;
-    points = custom ?? defaultProfileCurve;
+    points = custom ?? defaults;
     const [x1, y1, x2, y2] = points.map((n, i) => 100 * (i % 2 ? 1 - n : n));
     editor.querySelector('.curve-guides').setAttribute('d', `M0 100L${x1} ${y1} M100 0L${x2} ${y2}`);
     const path = `M0 100C${x1} ${y1} ${x2} ${y2} 100 0`;

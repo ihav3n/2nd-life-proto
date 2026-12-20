@@ -33,6 +33,7 @@ export const standLightControls = lightingControls.filter(field => field.id !== 
 
 export const motionControls = [
   { key: 'modes', label: 'Смена режима', default: 520 },
+  { key: 'catalog', label: 'Длительность перехода', default: 440 },
   { key: 'cases', label: 'Листание кейсов', default: 500 },
   { key: 'dive', label: 'Погружение', default: 960 },
   { key: 'retreat', label: 'Возврат из капли', default: 640 },
@@ -41,6 +42,8 @@ export const motionControls = [
   { key: 'fade', label: 'Затухание', default: 190 },
 ].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
 
+export const catalogDuration = motionControls.find(field => field.key === 'catalog');
+export const defaultCatalogCurve = [1 / 3, 0, 2 / 3, 1];
 export const defaultProfileCurve = [.60, 0, .20, 1];
 
 export const profilePerspective = {
@@ -48,6 +51,8 @@ export const profilePerspective = {
 };
 
 export const standReplays = [
+  { id: 'to-catalog', label: 'Практика → Каталог', scene: 'home' },
+  { id: 'from-catalog', label: 'Каталог → Практика', scene: 'cases' },
   { id: 'to-profile', label: 'Практика → Профиль', scene: 'home' },
   { id: 'to-practice', label: 'Профиль → Практика', scene: 'portrait' },
   { id: 'modes', label: 'Практика → Рефлексия', scene: 'home' },
@@ -82,6 +87,11 @@ function normalizeDropAppearance(source) {
   return { settings: numericOverrides(source?.settings, materialControls), lighting, rotation };
 }
 
+function normalizeCurve(points) {
+  return Array.isArray(points) && points.length === 4 && points.every(Number.isFinite)
+    ? points.map(value => Math.min(1, Math.max(0, value))) : null;
+}
+
 export function normalizeStandSettings(input) {
   const palettes = {};
   const appearances = {};
@@ -94,9 +104,6 @@ export function normalizeStandSettings(input) {
     const source = input?.drop?.appearances?.[key] ?? (key === 'practice' ? input?.drop : undefined);
     appearances[key] = normalizeDropAppearance(source);
   }
-  const points = input?.motion?.profileCurve;
-  const profileCurve = Array.isArray(points) && points.length === 4 && points.every(Number.isFinite)
-    ? points.map(value => Math.min(1, Math.max(0, value))) : null;
   return {
     drop: {
       originalPractice: input?.drop?.originalPractice === true,
@@ -105,7 +112,8 @@ export function normalizeStandSettings(input) {
       emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',
     },
     motion: {
-      profileCurve,
+      profileCurve: normalizeCurve(input?.motion?.profileCurve),
+      catalogCurve: normalizeCurve(input?.motion?.catalogCurve),
       ...numericOverrides(input?.motion, [profilePerspective]),
       durations: numericOverrides(input?.motion?.durations, motionControls),
       speed: speeds.includes(input?.motion?.speed) ? input.motion.speed : 1,
@@ -143,6 +151,11 @@ export function profileDepth() {
 
 export function profileEasing() {
   return cubicBezier(...(active.motion.profileCurve ?? defaultProfileCurve));
+}
+
+export function catalogEasing() {
+  const points = active.motion.catalogCurve;
+  return points ? cubicBezier(...points) : undefined;
 }
 
 export function cameraEasing(fallback) {

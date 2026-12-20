@@ -1,3 +1,5 @@
+import { catalogDuration, catalogEasing, motionTime } from '../preview/preview-tuning.js';
+
 // Keep the two native scroll positions for focus, accessibility and tab travel.
 // Once the axis is known, one clock drives the shelf and the fixed artwork.
 export function mountPracticePager(screen, scroll, distance, paint) {
@@ -41,15 +43,16 @@ export function mountPracticePager(screen, scroll, distance, paint) {
     }
     destination = target;
     screen.setAttribute('data-paging', '');
-    const duration = 140 + 300 * Math.sqrt(Math.abs(delta) / distance());
+    const fraction = Math.sqrt(Math.abs(delta) / distance());
+    const duration = motionTime('catalog') * (140 + 300 * fraction) / catalogDuration.default;
     const momentum = Math.min(1.9, Math.max(0, velocity * duration / delta));
+    const easing = catalogEasing() ?? (t => t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
     const start = performance.now();
     function tick(now) {
       frame = 0;
       if (screen.hidden) { endPaging(); return; }
       const t = Math.max(0, Math.min(1, (now - start) / duration));
-      const rest = 1 - t;
-      move(from + delta * (t * t * (3 - 2 * t) + momentum * t * rest * rest));
+      move(from + delta * easing(t));
       if (t < 1) frame = requestAnimationFrame(tick);
       else endPaging();
     }

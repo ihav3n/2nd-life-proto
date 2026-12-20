@@ -319,7 +319,7 @@
   .preview-tuning { padding: 12px 18px 22px; }
 }
 
-.profile-curve { display: grid; gap: 16px; }
+.motion-curve { display: grid; gap: 16px; }
 .curve-heading, .curve-values { display: flex; justify-content: space-between; align-items: center; }
 .curve-heading button { background: none; border: 0; padding: 5px 0; color: #b2c9d6; font: inherit; font-size: 11px; }
 .curve-heading button:disabled { color: #888; }

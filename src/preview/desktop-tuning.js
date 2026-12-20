@@ -1,10 +1,11 @@
-import { createProfileCurve } from './profile-curve.js';
+import { createMotionCurve } from './motion-curve.js';
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
 import { modePalettes, modeAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
-  profilePerspective, standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
+  catalogDuration, defaultCatalogCurve, defaultProfileCurve, profilePerspective,
+  standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
 
 const paletteTargets = [
   { id: 'practice', label: 'Практика', scene: 'home' },
@@ -208,25 +209,34 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   refreshers.push(() => { curveSelect.value = settings.motion.curve; });
   curveSelect.addEventListener('change', () => { settings.motion.curve = curveSelect.value; save(); });
   motion.append(speedField, curveField);
+  function mountCurve(group, key, defaults) {
+    const draw = createMotionCurve(group, defaults, points => {
+      settings.motion[key] = points;
+      draw(points);
+      save();
+    });
+    refreshers.push(() => draw(settings.motion[key]));
+  }
   const profile = sectionGroup(motion, 'Практика ↔ Профиль', true);
-  const drawCurve = createProfileCurve(profile, points => {
-    settings.motion.profileCurve = points;
-    drawCurve(points);
-    save();
-  });
-  refreshers.push(() => drawCurve(settings.motion.profileCurve));
+  mountCurve(profile, 'profileCurve', defaultProfileCurve);
   range(profile, profilePerspective, () => settings.motion);
+  const catalog = sectionGroup(motion, 'Практика ↔ Каталог', true);
+  range(catalog, catalogDuration, () => settings.motion.durations);
+  mountCurve(catalog, 'catalogCurve', defaultCatalogCurve);
   const initialReplay = new URLSearchParams(location.search).get('replay');
   if (standReplays.some(item => item.id === initialReplay)) replaySelect.value = initialReplay;
   function showReplayControls() {
     const profileSelected = ['to-profile', 'to-practice'].includes(replaySelect.value);
     profile.parentElement.hidden = !profileSelected;
-    curveField.hidden = profileSelected;
+    const catalogSelected = ['to-catalog', 'from-catalog'].includes(replaySelect.value);
+    catalog.parentElement.hidden = !catalogSelected;
+    curveField.hidden = profileSelected || catalogSelected;
   }
   replaySelect.addEventListener('change', showReplayControls);
   showReplayControls();
   const timings = sectionGroup(motion, 'Длительность переходов', true);
-  motionControls.forEach(field => range(timings, field, () => settings.motion.durations));
+  motionControls.filter(field => field !== catalogDuration)
+    .forEach(field => range(timings, field, () => settings.motion.durations));
 
   function inspect() {
     const shell = frame.contentDocument?.getElementById('space-shell');

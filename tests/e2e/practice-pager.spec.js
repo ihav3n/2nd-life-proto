@@ -88,3 +88,35 @@ test('pressing during a shelf transition holds the current position before rever
   await expect(scroll).toHaveJSProperty('scrollTop', 0);
   await expect(practice).not.toHaveAttribute('data-paging', '');
 });
+
+test('the stand tunes and replays the catalogue transition in both directions', async ({ page }) => {
+  await page.setViewportSize({ width: 1250, height: 900 });
+  await page.goto('/?desk=1&scene=home&tool=motion');
+  const replay = page.getByLabel('Повтор перехода');
+  const duration = page.getByRole('slider', { name: 'Длительность перехода', exact: true });
+  const practice = page.frameLocator('iframe').locator('#mode-selection');
+  const scroll = practice.locator('#practice-scroll');
+
+  await replay.selectOption('to-catalog');
+  await expect(duration).toHaveValue('440');
+  await duration.press('ArrowRight');
+  const acceleration = page.getByRole('button', { name: 'Разгон', exact: true });
+  await acceleration.press('ArrowUp');
+  await expect(acceleration).toHaveAttribute('title', 'Разгон 0.33, 0.01');
+
+  for (const [direction, end] of [['to-catalog', true], ['from-catalog', false]]) {
+    await replay.selectOption(direction);
+    await page.getByRole('button', { name: 'Воспроизвести', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Переход завершён' })).toBeVisible();
+    expect(await scroll.evaluate((node, atEnd) => node.scrollTop === (atEnd ? node.scrollHeight - node.clientHeight : 0), end)).toBe(true);
+    await expect(practice).not.toHaveAttribute('data-paging', '');
+  }
+
+  await page.reload();
+  await replay.selectOption('from-catalog');
+  await expect(duration).toHaveValue('450');
+  await expect(acceleration).toHaveAttribute('title', 'Разгон 0.33, 0.01');
+  await page.getByRole('button', { name: 'Сбросить настройки анимаций' }).click();
+  await expect(duration).toHaveValue('440');
+  await expect(acceleration).toHaveAttribute('title', 'Разгон 0.33, 0.00');
+});
