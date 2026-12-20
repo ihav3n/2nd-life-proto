@@ -318,3 +318,31 @@
   }
   .preview-tuning { padding: 12px 18px 22px; }
 }
+
+.profile-curve { display: grid; gap: 16px; }
+.curve-heading, .curve-values { display: flex; justify-content: space-between; align-items: center; }
+.curve-heading button { background: none; border: 0; padding: 5px 0; color: #b2c9d6; font: inherit; font-size: 11px; }
+.curve-heading button:disabled { color: #888; }
+.curve-plot { position: relative; margin: 0 12px; height: 128px; background: #171717; }
+.curve-plot svg { width: 100%; height: 100%; fill: none; }
+.curve-plot path { vector-effect: non-scaling-stroke; }
+.curve-grid { stroke: #303030; }
+.curve-guides { stroke: #899faa; }
+.curve-line { stroke: #fff; stroke-width: 2; }
+.curve-plot button {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+.curve-plot button:active { cursor: grabbing; z-index: 1; }
+.curve-plot button::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #b2c9d6; }
+.curve-plot button:last-child::before { background: #e6bf99; }
+.curve-values { font: 10px/1.5 var(--speaker-font); color: #b2c9d6; gap: 8px; }
+.curve-values output:last-child { color: #e6bf99; text-align: right; }

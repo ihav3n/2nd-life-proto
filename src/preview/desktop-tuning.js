@@ -1,9 +1,10 @@
+import { createProfileCurve } from './profile-curve.js';
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
 import { modePalettes, modeAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
-  standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
+  profilePerspective, standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
 
 const paletteTargets = [
   { id: 'practice', label: 'Практика', scene: 'home' },
@@ -207,6 +208,23 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   refreshers.push(() => { curveSelect.value = settings.motion.curve; });
   curveSelect.addEventListener('change', () => { settings.motion.curve = curveSelect.value; save(); });
   motion.append(speedField, curveField);
+  const profile = sectionGroup(motion, 'Практика ↔ Профиль', true);
+  const drawCurve = createProfileCurve(profile, points => {
+    settings.motion.profileCurve = points;
+    drawCurve(points);
+    save();
+  });
+  refreshers.push(() => drawCurve(settings.motion.profileCurve));
+  range(profile, profilePerspective, () => settings.motion);
+  const initialReplay = new URLSearchParams(location.search).get('replay');
+  if (standReplays.some(item => item.id === initialReplay)) replaySelect.value = initialReplay;
+  function showReplayControls() {
+    const profileSelected = ['to-profile', 'to-practice'].includes(replaySelect.value);
+    profile.parentElement.hidden = !profileSelected;
+    curveField.hidden = profileSelected;
+  }
+  replaySelect.addEventListener('change', showReplayControls);
+  showReplayControls();
   const timings = sectionGroup(motion, 'Длительность переходов', true);
   motionControls.forEach(field => range(timings, field, () => settings.motion.durations));
 

@@ -529,7 +529,8 @@ export function mountApp(model) {
       else $('mode-open').focus({ preventScroll: true });
     },
   });
-  spaces.setPortrait(preview === 'portrait' && (!savedPortrait || savedPortrait.skipped)
+  const previewPortrait = preview === 'portrait' || standReplay === 'to-profile';
+  spaces.setPortrait(previewPortrait && (!savedPortrait || savedPortrait.skipped)
     ? scoreProfile([2, 0, 2, 0, 2], savedPortrait?.pronouns ?? getIdentity().pronouns ?? '') : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({

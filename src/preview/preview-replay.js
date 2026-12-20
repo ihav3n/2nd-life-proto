@@ -57,6 +57,8 @@ export async function playStandReplay(replay, spaces) {
       settled = () => Boolean(query('#call[data-phase="speaking"]'));
     } else {
       const selectors = {
+        'to-profile': '#space-tabs [data-space="profile"]',
+        'to-practice': '#space-tabs [data-space="practice"]',
         modes: '#space-tabs [data-space="reflection"]',
         dive: '#reflection-start',
         retreat: '#space-tabs [data-space="reflection"]',
@@ -67,6 +69,8 @@ export async function playStandReplay(replay, spaces) {
       const introPosition = query('#onboarding-position')?.getAttribute('aria-valuenow');
       play(() => button.click());
       const results = {
+        'to-profile': () => shell.dataset.view === 'profile',
+        'to-practice': () => shell.dataset.view === 'chooser',
         modes: () => shell.dataset.view === 'reflection' &&
           !query('.mode-material')?.getAnimations().some(animation => animation.playState === 'running'),
         dive: () => Boolean(query('#reflection-screen[data-state="chat"]')),

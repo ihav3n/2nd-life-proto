@@ -40,7 +40,13 @@ export const motionControls = [
   { key: 'fade', label: 'Затухание', default: 190 },
 ].map(field => ({ ...field, min: 80, max: 1800, step: 10, unit: ' мс' }));
 
+export const profilePerspective = {
+  key: 'perspective', label: 'Перспектива', min: 0, max: 200, step: 1, default: 100, unit: '%',
+};
+
 export const standReplays = [
+  { id: 'to-profile', label: 'Практика → Профиль', scene: 'home' },
+  { id: 'to-practice', label: 'Профиль → Практика', scene: 'portrait' },
   { id: 'modes', label: 'Практика → Рефлексия', scene: 'home' },
   { id: 'cases', label: 'Следующая карточка кейса', scene: 'cases' },
   { id: 'dive', label: 'Погружение в каплю', scene: 'reflection' },
@@ -85,6 +91,9 @@ export function normalizeStandSettings(input) {
     const source = input?.drop?.appearances?.[key] ?? (key === 'practice' ? input?.drop : undefined);
     appearances[key] = normalizeDropAppearance(source);
   }
+  const points = input?.motion?.profileCurve;
+  const profileCurve = Array.isArray(points) && points.length === 4 && points.every(Number.isFinite)
+    ? points.map(value => Math.min(1, Math.max(0, value))) : null;
   return {
     drop: {
       originalPractice: input?.drop?.originalPractice === true,
@@ -93,6 +102,8 @@ export function normalizeStandSettings(input) {
       emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',
     },
     motion: {
+      profileCurve,
+      ...numericOverrides(input?.motion, [profilePerspective]),
       durations: numericOverrides(input?.motion?.durations, motionControls),
       speed: speeds.includes(input?.motion?.speed) ? input.motion.speed : 1,
       curve: Object.hasOwn(curves, input?.motion?.curve) ? input.motion.curve : '',
@@ -118,6 +129,31 @@ const durations = new Map(motionControls.map(field => [field.key, field.default]
 export function motionTime(key, fallback = durations.get(key)) {
   const override = active.motion.durations[key];
   return fallback * (override === undefined ? 1 : override / durations.get(key)) / active.motion.speed;
+}
+
+export function profileDepth() {
+  return (active.motion.perspective ?? profilePerspective.default) / 100;
+}
+
+function cubic(t, a, b) {
+  const u = 1 - t;
+  return 3 * t * u * (u * a + t * b) + t ** 3;
+}
+
+export function profileEasing() {
+  if (!active.motion.profileCurve) return undefined;
+  const [x1, y1, x2, y2] = active.motion.profileCurve;
+  // Invert the horizontal (time) coordinate, including vertical handles.
+  return time => {
+    if (time <= 0 || time >= 1) return time;
+    let low = 0, high = 1;
+    for (let i = 0; i < 16; i++) {
+      const t = (low + high) / 2;
+      if (cubic(t, x1, x2) < time) low = t;
+      else high = t;
+    }
+    return cubic((low + high) / 2, y1, y2);
+  };
 }
 
 export function cameraEasing(fallback) {

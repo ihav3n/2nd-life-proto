@@ -11,7 +11,7 @@ import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
 import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
 import { createScene } from './scene.js';
-import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
+import { cameraProgressCurve, motionTime, profileDepth, profileEasing } from '../preview/preview-tuning.js';
 
 const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
@@ -452,12 +452,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profile.style.opacity = String(1 - practiceWeight ** 2);
       practiceScreen.style.opacity = String(1 - profileWeight ** 2);
       // Flatten the perspective gently as the map settles into view.
-      const tilt = practiceWeight * (2 - practiceWeight);
+      const depthScale = profileDepth();
+      const tilt = practiceWeight * (2 - practiceWeight) * depthScale;
       map.style.transform = `translateX(${-22 * practiceWeight}%) perspective(900px)
-        translateZ(${-190 * practiceWeight ** 2}px) rotateY(${26 * tilt}deg)`;
+        translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${26 * tilt}deg)`;
 
       const { rect, opacity } = travel.practice;
-      const inset = rect.width * .1 * profileWeight ** 2;
+      const inset = rect.width * .1 * depthScale * profileWeight ** 2;
       stage.follow({
         left: rect.left + travel.width * profileWeight + inset,
         top: rect.top + inset,
@@ -479,6 +480,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
   }
 
+  const profileTravel = (from, to, phase) => from === 0 || to === 0 || from + phase < 1;
   const sectionWheel = createCardCarousel({
     stage: tabs,
     gestureSurfaces: [tabs, practiceStage, reflectionScreen, profile],
@@ -501,7 +503,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glidePower: (from, to, phase) => from === 0 || to === 0 || from + phase < 1 ? 3.6 : 2,
+    glidePower: (from, to, phase) => profileTravel(from, to, phase) ? 3.6 : 2,
+    glideEasing: (from, to, phase) => profileTravel(from, to, phase) ? profileEasing() : undefined,
     glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
     commitDistance: .26,
   });
