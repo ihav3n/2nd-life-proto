@@ -50,7 +50,12 @@ export function prepareTypedLine(line, text) {
     : Array.from(text);
   const visual = document.createElement('span');
   visual.setAttribute('aria-hidden', 'true');
-  // Invisible letters reserve the final line breaks so the centered text doesn't jump as it appears.
+  // Use a layout-only copy via CSS so partial lines can centre as they type
+  // without moving the message frame or doubling its announced text.
+  const measure = document.createElement('span');
+  measure.className = 'stream-measure';
+  measure.dataset.text = text;
+  measure.setAttribute('aria-hidden', 'true');
   const letters = characters.map((character) => {
     const letter = document.createElement('span');
     letter.className = 'stream-character';
@@ -59,7 +64,7 @@ export function prepareTypedLine(line, text) {
     return letter;
   });
   line.setAttribute('aria-busy', 'true');
-  line.replaceChildren(visual);
+  line.replaceChildren(measure, visual);
   let position = 0;
   return {
     characters,

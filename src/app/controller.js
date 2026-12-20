@@ -174,18 +174,19 @@ export function mountApp(model) {
 
     const typed = prepareTypedLine(elements.mother, text);
     const cadence = createTypingCadence(typed.characters, 'speaker');
+    const playbackRate = Math.max(1, cadence.reduce((sum, delay) => sum + delay, 0) / 3000);
     elements.mother.dataset.streaming = 'true';
 
     let position = 0;
     const reveal = () => {
       typed.revealThrough(++position);
-      if (position < typed.characters.length) schedule(reveal, cadence[position]);
+      if (position < typed.characters.length) schedule(reveal, cadence[position] / playbackRate);
       else {
         typed.finish();
         finish();
       }
     };
-    schedule(reveal, cadence[0]);
+    schedule(reveal, cadence[0] / playbackRate);
   }
 
   function beginTurn(ready = false) {
@@ -463,14 +464,14 @@ export function mountApp(model) {
     layoutConversation();
   });
   elements.exit.addEventListener('click', () => {
-    pauseClock();
+    pauseScene();
     elements.pause.showModal();
     $('resume-button').focus({ preventScroll: true });
     publishState();
   });
   $('resume-button').addEventListener('click', () => elements.pause.close());
   elements.pause.addEventListener('close', () => {
-    if (phase !== 'idle') resumeClock();
+    if (phase !== 'idle') resumeScene();
     publishState();
   });
 
@@ -484,6 +485,7 @@ export function mountApp(model) {
     practiceReply.close();
     if (elements.pause.open) elements.pause.close();
     if (elements.hint.open) elements.hint.close();
+    practiceStage.present(null, null, { animate: false, before: new Map() });
     frozenSceneAnimations = [];
     elements.call.dataset.paused = 'true';
     elements.call.dataset.assistance = 'false';
@@ -504,11 +506,10 @@ export function mountApp(model) {
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
     hintDraft = undefined;
-    frozenSceneAnimations = [];
+    resumeScene();
     elements.call.dataset.assistance = 'false';
     if (elements.pause.open) elements.pause.close();
     if (elements.hint.open) elements.hint.close();
-    paused = false;
     const { session } = dialogue;
     if (session && !resume) session.checkpoint(0, []);
     index = session?.progress[session.level.id].count ?? 0;

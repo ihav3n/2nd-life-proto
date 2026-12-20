@@ -13,6 +13,7 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
   let settle;
   let afterPan;
   let afterFocus;
+  let draftFrame;
   let inset = 0;
   let release;
 
@@ -125,9 +126,8 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
     }
   }
 
-  input.addEventListener('transitionend', revealEnd);
-
   function clear() {
+    cancelAnimationFrame(draftFrame);
     input.value = '';
     input.style.removeProperty('--answer-shrink');
     input.style.removeProperty('height');
@@ -145,6 +145,8 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
       input.style.height = 'auto';
       input.style.height = input.scrollHeight + 'px';
     }
+    cancelAnimationFrame(draftFrame);
+    draftFrame = requestAnimationFrame(revealEnd);
   }
 
   input.addEventListener('input', fitDraft);
@@ -194,11 +196,13 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   const tabs = screen.closest('.space-shell').querySelector('.space-tabs');
   let answer = '';
   let cancelTyping;
+  let outgoing;
 
   function open() {
     if (!panel.hidden) return;
     const before = snapshot();
-    fadeAway(opener, screen);
+    outgoing?.();
+    outgoing = fadeAway(opener, screen);
     screen.setAttribute('data-composing', '');
     tabs.inert = true;
     opener.hidden = true;
@@ -212,7 +216,8 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   function close(restoreFocus = false, notify = true) {
     if (panel.hidden) return;
     const before = snapshot();
-    fadeAway(panel, screen);
+    outgoing?.();
+    outgoing = fadeAway(panel, screen);
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';

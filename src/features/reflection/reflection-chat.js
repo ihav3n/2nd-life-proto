@@ -35,6 +35,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   let reviewing = false;
   let turn = 0;
   let emotionId = 'Neutral';
+  let requestedHistoryFocus;
 
   function publishState(phase) {
     screen.dataset.phase = phase;
@@ -97,7 +98,15 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     const height = stream.clientHeight;
     if (!height || archive.hidden) return;
     const distance = stream.scrollHeight - height - stream.scrollTop;
-    stream.style.setProperty('--history-progress', Math.max(0, Math.min(1, distance / height)));
+    const progress = Math.max(0, Math.min(1, distance / height));
+    stream.style.setProperty('--history-progress', progress);
+    // The switches fade at opposite ends of the same scroll transition.
+    historyOpen.inert = progress >= .25;
+    historyBack.inert = progress <= .8;
+    if (requestedHistoryFocus && !requestedHistoryFocus.inert) {
+      requestedHistoryFocus.focus({ preventScroll: true });
+      requestedHistoryFocus = undefined;
+    }
   }
   stream.addEventListener('scroll', syncHistory);
 
@@ -106,10 +115,16 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     if (behavior === 'instant') syncHistory();
   }
 
+  function focusHistoryControl(control) {
+    requestedHistoryFocus = control;
+    if (control.inert) stream.focus({ preventScroll: true });
+    else syncHistory();
+  }
+
   function returnToTurn() {
+    if (!input) focusHistoryControl(historyOpen);
     scrollToTurn('auto');
     if (input) demoReply.focusInput();
-    else historyOpen.focus({ preventScroll: true });
   }
 
   function paint() {
@@ -145,6 +160,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   function returnToWelcome() {
     if (state === 'welcome' || state === 'leaving') return;
+    requestedHistoryFocus = undefined;
     withdrawingChat = state === 'chat';
     stopSpeech();
     publishState('idle');
@@ -189,8 +205,9 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   if (input) transcript.addEventListener('click', () => input.blur());
   historyOpen.addEventListener('click', () => {
-    historyBack.focus({ preventScroll: true });
+    focusHistoryControl(historyBack);
     stream.scrollTo({ top: archive.offsetHeight - stream.clientHeight });
+    syncHistory();
   });
   historyBack.addEventListener('click', returnToTurn);
   start.addEventListener('click', () => enter());
@@ -225,6 +242,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
       enter();
     },
     hide() {
+      requestedHistoryFocus = undefined;
       stopSpeech();
       if (state === 'entering' || state === 'chat') publishState('idle');
       state = 'welcome';

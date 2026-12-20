@@ -157,7 +157,10 @@ test('preview keyboard and history are reachable after a reflection reply', asyn
   await keyboard.click();
   await expect.poll(placeholder).toBe('none');
   await phone.locator('#reflection-composer .talk-send').click();
+  await expect(phone.locator('#reflection-archive-back')).toHaveAttribute('inert', '');
   await phone.locator('#reflection-archive-open').click();
+  await expect(phone.locator('#reflection-archive-open')).toHaveAttribute('inert', '');
+  await expect(phone.locator('#reflection-archive-back')).not.toHaveAttribute('inert', '');
   const pair = phone.locator('#reflection-archive li');
   await expect(pair).toBeInViewport();
   await expect(pair).toContainText('Мне трудно отказывать');

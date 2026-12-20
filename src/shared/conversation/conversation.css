@@ -80,7 +80,20 @@
 .talk-screen:not([data-composing]) .talk-live .talk-message { margin-bottom: 18px; }
 .talk-live .talk-author { margin-bottom: 4px; }
 /* A trailing space must not shift the visible letters by half a character. */
-.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] { white-space: pre-line; }
+.stream-measure { display: none; }
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] {
+  display: grid;
+  white-space: pre-wrap;
+}
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] > span {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.talk-live .talk-message:not(.talk-draft) .stream-measure {
+  display: block;
+  visibility: hidden;
+}
+.stream-measure::before { content: attr(data-text); }
 .talk-live .talk-message:not(.talk-draft) .stream-character:not(.is-visible) { display: none; }
 /* The preview keyboard has a toolbar above the keys. Include it in the visible area. */
 .talk-screen[data-composing] .talk-scroll {
@@ -309,11 +322,6 @@
   user-select: text;
   -webkit-user-select: text;
   -webkit-touch-callout: default;
-}
-@supports (field-sizing: content) {
-  @media (prefers-reduced-motion: no-preference) {
-    .talk-answer textarea { transition: font-size 160ms var(--dialogue-ease); }
-  }
 }
 .talk-screen[data-talk-keyboard] .talk-header { margin-top: 0; }
 .talk-screen[data-talk-keyboard] {
