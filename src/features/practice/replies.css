@@ -1,3 +1,11 @@
+#call:not([data-guided]) .presence {
+  width: min(calc((100% + 2 * var(--scene-gutter)) * 1.24), 516px);
+}
+/* The enlarged light can reach the draft when the keyboard lifts the drop. */
+#call:not([data-guided])[data-talk-keyboard][data-phase='user'] .talk-answer textarea,
+#call:not([data-guided])[data-composing] .talk-draft .talk-line {
+  text-shadow: 0 1px 3px #000, 0 0 10px #000, 0 0 18px #000;
+}
 #call[data-guided] {
   --orb-space: clamp(68px, 42dvh - 166px, 220px);
   --orb-display-size: min(65vw, calc(var(--orb-space) * 1.28));

@@ -209,7 +209,10 @@ for (const mode of ['reflection', 'practice']) {
     const orb = page.locator('.mode-material');
     async function expectConversationArt() {
       if (mode === 'practice') {
-        await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
+        const anchor = page.locator('#presence');
+        await expect.poll(async () => (await anchor.boundingBox()).width).toBeCloseTo(320 * 1.24, 0);
+        await expect.poll(async () => Math.abs((await orb.boundingBox()).width
+          - (await anchor.boundingBox()).width)).toBeLessThan(1);
         return expectGlowAtSend(orb, send);
       }
       await expect(page.locator('#space-shell')).toHaveAttribute('data-reflection-lit');
@@ -219,6 +222,7 @@ for (const mode of ['reflection', 'practice']) {
       expect(rect.height + rect.y).toBeGreaterThan(568);
     }
     await expectConversationArt();
+    if (mode === 'practice') await expect(input).not.toHaveCSS('text-shadow', 'none');
     if (mode === 'reflection') await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
     else await expect(input).not.toHaveAttribute('placeholder');
     await expect(send).toBeEnabled();
