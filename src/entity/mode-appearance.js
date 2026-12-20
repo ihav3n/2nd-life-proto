@@ -16,6 +16,7 @@ const originalPractice = {
     wobble: 2.7,
     softness: .34,
     surfaceFocus: 0,
+    opal: 1,
     chroma: .07,
     refraction: .85,
     glow: .8,

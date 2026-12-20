@@ -4,6 +4,7 @@ import { createColorTransition, defaultTransition, transitionGLSL } from './colo
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
 import { reflectionInteriorGLSL } from './reflection-interior.js';
+import { opalLightGLSL } from './opal-light.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
 import { createPortraitUniforms, portraitFieldGLSL, type createPortraitField } from './portrait-field.js';
 import { defaultRotation, createCloudRotationUniforms, createCloudView } from './cloud-rotation.js';
@@ -51,7 +52,7 @@ export interface OrbProps {
   portrait?: { amount: number; field: ReturnType<typeof createPortraitField> | null };
   camera?: { depth: number };
   appearance?: { current?: {
-    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus'>>;
+    settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus' | 'opal'>>;
     lighting: typeof defaultLighting;
     rotation: typeof defaultRotation;
   } };
@@ -91,6 +92,7 @@ export interface OrbProps {
   softness?: number;
   /** Strength of the moving silhouette mask. */
   surfaceFocus?: number;
+  opal?: number;
   /** Specular highlight strength. */
   specular?: number;
   /** Strength of the second, nested warp — marbling rather than blobs. */
@@ -126,6 +128,7 @@ const DEFAULTS = {
   shift: 0.23,
   softness: 0.005,
   surfaceFocus: 0,
+  opal: 0,
   specular: 0.2,
   turbulence: 0.4,
   wobble: 0,
@@ -182,6 +185,8 @@ uniform float uAberr;
 uniform float uGrain;
 uniform float uSoft;
 uniform float uSurfaceFocus;
+uniform float uOpal;
+uniform float uOpalTime;
 uniform float uWobble;
 uniform float uGlow;
 uniform vec3  uLight;
@@ -190,6 +195,7 @@ out vec4 fragColor;
 ${transitionGLSL}
 ${reactionsGLSL}
 ${plasmaVolumeGLSL}
+${opalLightGLSL}
 ${portraitFieldGLSL}
 ${reflectionInteriorGLSL}
 
@@ -385,23 +391,49 @@ void main() {
   vec3 deep=uLab[3];
   vec3 plasmaDeep=emotionalLinearLayer(vec3(max(.25,min(deep.x,.72)),deep.yz*uChroma*.83),0.0);
   vec3 plasmaPigment=mix(base,emotionalLinearLayer(vec3(primary.x,primary.yz*uChroma*.83),.2),.95);
-  vec4 volume = portraitVolume(uv, plasmaPigment, plasmaHot, plasmaDeep, uPhase, clamp(uTurb,0.,1.),
+  // Share the opening card's pigment and light without a second volume pass.
+  vec2 point = uv * vec2(.31, -.31) + .5;
+  float angle = .32 * sin(uOpalTime * .48);
+  vec2 cloud = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * (point - .5) * 2.28;
+  float a = atan(cloud.y, cloud.x + .00001);
+  float phase = .68 * uOpalTime;
+  cloud *= 1. - (.072*sin(3.*a+phase)+.065*cos(2.*a-phase)+.05*sin(5.*a+phase))*smoothstep(.05,.6,length(cloud));
+  // Retain the stand's palette adjustments in the underlying volume.
+  float opalMix = uOpal * .9;
+  plasmaPigment = mix(plasmaPigment, vec3(.27,.38,.67), opalMix);
+  plasmaHot = mix(plasmaHot, vec3(1.,.89,.73), opalMix);
+  plasmaDeep = mix(plasmaDeep, vec3(.068,.11,.26), opalMix);
+  vec4 volume = portraitVolume(mix(uv, cloud, uOpal), plasmaPigment, plasmaHot, plasmaDeep,
+    mix(uPhase, phase, uOpal), clamp(uTurb,0.,1.),
     vec4(1.3+uSpec,2.2+uShading*1.5,.25+uInner*.7+uGlow*.2,uRim*.15),
     vec3(uLight.xy,max(.3,uLight.z*.35)),clamp(.2+uSoft*2.,0.,1.), morph);
   vec3 outCol=linearToSrgb(plasmaToneMap(volume.rgb));
   float alpha=max(volume.a,max(outCol.r,max(outCol.g,outCol.b)));
+  if (uOpal > 0.) {
+    vec2 waves = opalWaves(point, uOpalTime);
+    vec3 dye = mix(vec3(.19,.55,1.), vec3(.48,.33,.92), waves.y);
+    dye = mix(dye, vec3(1.,.55,.36), waves.x * waves.x * .76);
+    vec3 pearl = opalLight(point, uOpalTime, outCol, dye, waves.x, waves.y, 1.);
+    float luminance = dot(pearl, vec3(.2126, .7152, .0722));
+    pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
+    vec3 peak = max(pearl - .83, 0.);
+    pearl = min(pearl, .83) + .17 * (1. - exp(-peak / .17));
+    float skin = mix(1. - smoothstep(.67, 1.21, r), 1., uSurfaceFocus);
+    outCol = mix(outCol, pearl * skin, uOpal);
+    alpha = mix(alpha, skin, uOpal);
+  }
   outCol/=max(alpha,.0001);
   // Grain plus an always-on deband dither, stepped to 24 frames per loop so it
   // animates without breaking the seam.
   int frame = int(uPhase / TAU * 24.0);
   outCol += (rand3(ivec3(ivec2(gl_FragCoord.xy), frame)) - 0.5)
-          * (uGrain * 0.1 + 1.0 / 255.0);
+          * (uGrain * 0.1 + .014 * uOpal + 1.0 / 255.0);
 
   outCol = clamp(outCol, 0.0, 1.0);
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
   if (uSurfaceFocus > 0.) {
     // Limit coverage to the moving contour. Keep the original volume inside.
-    float feather = max(.00825, .55 * pixelWidth);
+    float feather = max(.00825, 1.05 * pixelWidth);
     float body = 1. - smoothstep(.94 - feather, .94 + feather, r);
     fragColor *= mix(1., body, uSurfaceFocus);
   }
@@ -576,6 +608,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       shift: at("uShift"),
       soft: at("uSoft"),
       surfaceFocus: at("uSurfaceFocus"),
+      opal: at("uOpal"),
+      opalTime: at("uOpalTime"),
       wobble: at("uWobble"),
       spec: at("uSpec"),
       turb: at("uTurb"),
@@ -630,6 +664,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.grain, c.grain);
       gl.uniform1f(u.soft, c.softness);
       gl.uniform1f(u.surfaceFocus, c.surfaceFocus);
+      gl.uniform1f(u.opal, c.opal);
       gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);
       gl.uniform3f(u.light, c.lightX, c.lightY, LIGHT_Z);
@@ -647,6 +682,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     let hasSize = false;
     let lastDive = 0, lastPortrait = 0;
     let reflectionTime = 0;
+    let opalTime = 0;
 
     const draw = () => {
       if (!hasSize) return;
@@ -673,6 +709,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         gl.uniform3fv(u.lab, new Float32Array(lab));
         gl.uniform4fv(u.colorMotion, frame.motion);
       }
+      gl.uniform1f(u.opalTime, opalTime);
       gl.uniform1f(u.dive, lastDive);
       if (lastDive > 0) gl.uniform1f(u.reflectionTime, reflectionTime);
       gl.uniform1f(u.portrait, lastPortrait);
@@ -727,6 +764,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       if (!reduce.matches && cameraRef.current?.depth) {
         reflectionTime += pending / 1000 * config.current.duration / duration;
       }
+      opalTime = reduce.matches ? 0 : opalTime + pending / 1000 * 7 / duration;
       phase = reduce.matches ? 0 : (phase + pending / 1000 / duration) % 1;
       pending = 0;
       gl.uniform1f(u.phase, phase * TAU);

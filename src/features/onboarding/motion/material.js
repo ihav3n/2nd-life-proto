@@ -1,3 +1,4 @@
+import { opalLightGLSL } from '../../../entity/opal-light.js';
 import { reflectionInteriorGLSL } from '../../../entity/reflection-interior.js';
 import { plasmaVolumeGLSL } from '../../../entity/plasma-volume.js';
 import { size, conversation } from './shapes.js';
@@ -122,6 +123,7 @@ vec3 pigment(vec2 v,float side,float field){
  return mix(color,pearl,clamp(.61*gleam+.41*rim+.25*fold,0.,1.));
 }
 
+${opalLightGLSL}
 ${reflectionInteriorGLSL}
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -181,8 +183,8 @@ void main(){
  q=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*q;
  vec2 tex=q*(1.02+.35*reflection+.12*intro);
  vec3 ink=texture(cloud,.5+tex).rgb*(1.-smoothstep(.37,.5,length(tex)));
- float fold=.5+.5*sin(11.*p.x-8.*p.y+1.7*sin(8.*p.y+t*.66)+1.6*sin(7.*p.x-t*.55)+.46*t);
- float mist=.5+.5*cos(10.*p.y+4.*p.x+sin(8.*p.x+.69*t)-.68*t);
+ vec2 waves=opalWaves(p,t);
+ float fold=waves.x, mist=waves.y;
  float shine=exp(-sqrt(field*field+.000037)*32.);
  vec3 pearl=vec3(.86,.92,1.);
  vec3 blue=vec3(.19,.55,1.);
@@ -232,8 +234,7 @@ void main(){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
  }
- vec3 opal=ink*(.76+.28*fold)+base*(.09+.22*mist)*skin;
- opal+=vec3(.28,.17,.065)*exp(-46.*pow(abs(p.y-.68+.2*sin(5.*p.x-.68*t)),2.))*skin;
+ vec3 opal=opalLight(p,t,ink,base,fold,mist,skin);
  col=mix(col,opal*(.2+.8*skin),intro*.80);
  col=mix(col,col*(.82+.23*fold),face*.82);
  float grain=hash(gl_FragCoord.xy)-.5;

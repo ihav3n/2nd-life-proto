@@ -6,6 +6,8 @@ import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
 import { modePalettes, practiceAppearance } from './mode-appearance.js';
 
+// Approximate the opening card's light when WebGL is unavailable.
+const opalFallback = [[135, 164, 222], [199, 183, 251], [255, 242, 240], [142, 175, 229]];
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
   practice: [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ],
@@ -88,16 +90,16 @@ export function createModeArtwork(layer, model) {
       const palette = original ? mode.colors : tuning?.palettes[key] ?? mode.colors;
       const defaults = key === 'practice' ? practiceAppearance(original) : undefined;
       const edited = original ? undefined : tuning?.appearances[key];
-      const settings = { surfaceFocus: 0, ...preset.settings, ...defaults?.settings, ...edited?.settings };
+      const settings = { surfaceFocus: 0, opal: 0, ...preset.settings, ...defaults?.settings, ...edited?.settings };
       const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);
         return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
       });
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: colors.flat(),
+        colors: key === 'practice' ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
-        fallback: key === 'practice' ? [settings.chroma, 1.26] : [settings.chroma / preset.settings.chroma, 1],
+        fallback: key === 'practice' ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
         appearance: {
           settings,
           lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },
