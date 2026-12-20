@@ -1,7 +1,7 @@
 import { brandName } from '../shared/interface-copy.js';
 import { activeDropScene, dropScenes, introScenes } from './drop-scenes.js';
 import { clearTestProgress } from './preview-environment.js';
-import { mountStandTuning } from './desktop-tuning.js';
+import { hasVisiblePortrait, mountStandTuning } from './desktop-tuning.js';
 import { standReplays } from './preview-tuning.js';
 import './desktop-preview.css';
 
@@ -88,9 +88,10 @@ export function mountDesktopPreview() {
   const initialScene = params.get('scene');
   let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
-  let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
+  let tool = ['drop', 'motion', 'guides'].includes(params.get('tool')) ? params.get('tool') : 'view';
   if (tool === 'drop' && !dropScenes.some(item => item.scene === scene)) scene = 'home';
-  const initialReplay = standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
+  if (tool === 'guides') scene = 'portrait';
+  const initialReplay = tool === 'guides' ? undefined : standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
@@ -119,6 +120,7 @@ export function mountDesktopPreview() {
         <option value="view">Просмотр</option>
         <option value="drop">Color Drop</option>
         <option value="motion">Анимации</option>
+        <option value="guides">Линии карты</option>
       </select>
       <details class="preview-options">
         <summary aria-label="Другие действия">···</summary>
@@ -300,7 +302,10 @@ export function mountDesktopPreview() {
   toolPicker.addEventListener('change', () => {
     tool = toolPicker.value;
     desk.dataset.tool = tool;
-    if (tool === 'drop' && !activeDropScene(frame.contentDocument?.getElementById('space-shell'))) navigate('home');
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    if (tool === 'guides' && !hasVisiblePortrait(shell)) {
+      navigate('portrait', undefined, true);
+    } else if (tool === 'drop' && !activeDropScene(shell)) navigate('home');
     else {
       tuning.show(tool, scene);
       syncFrameStatus();

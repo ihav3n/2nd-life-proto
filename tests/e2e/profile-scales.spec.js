@@ -157,3 +157,27 @@ test('portrait detail follows the visible neighbors with arrows and swipe', asyn
   await page.mouse.up();
   await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
 });
+
+test('the stand adjusts portrait guides live and restores the original layout after reset', async ({ page }) => {
+  await page.goto('/?desk=1&tool=guides&device=se');
+  const chart = page.frameLocator('iframe').locator('#profile-chart');
+  const length = page.getByRole('slider', { name: 'Длина линий' });
+  const angle = page.getByRole('slider', { name: 'Угол от вертикали' });
+  await expect(chart.locator('.axis')).toHaveCount(6);
+  await chart.evaluate(node => node.ownerDocument.fonts.ready.then(() => true));
+  const positions = () => chart.locator('.axis').evaluateAll(nodes => nodes.map(node => node.style.transform));
+  const original = await positions();
+  await length.fill('150');
+  await expect.poll(positions).not.toEqual(original);
+  const extended = await positions();
+  await angle.fill('-30');
+  await expect.poll(positions).not.toEqual(extended);
+  await page.reload();
+  await expect(length).toHaveValue('150');
+  await expect(angle).toHaveValue('-30');
+  await expect(chart.locator('.axis')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Сбросить настройки линий карты' }).click();
+  await expect(length).toHaveValue('100');
+  await expect(angle).toHaveAttribute('aria-valuetext', 'Авто');
+  await expect.poll(positions).toEqual(original);
+});

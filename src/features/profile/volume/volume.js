@@ -1,3 +1,4 @@
+import { observePortraitGuides, portraitGuides } from '../../../preview/preview-tuning.js';
 import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { drawRelief } from './relief.js';
 import { profileAxes as axesData } from '../profile-chart.js';
@@ -109,7 +110,7 @@ export function mountPortrait(portrait, metrics, transition) {
     return {button,pin};
   });
 
-  let w,h,midY,radius,bottomReach,markerRadius;
+  let w,h,midY,radius,bottomReach,markerRadius,guideLimit;
   let active = null, saved = 0, savedPitch = .73;
   let drag, blockClick = false, raf = 0, last = 0, phase = 0, drawTime = 0;
   function spring(value) {return {value, goal:value, velocity:0};}
@@ -162,6 +163,7 @@ export function mountPortrait(portrait, metrics, transition) {
     const room = hint.offsetTop - midY;
     radius = Math.max(60, Math.min(w * .391, (room - 36) / 1.32));
     bottomReach = Math.min(room - 32, radius * 1.34);
+    guideLimit = Math.min(room - 32, midY - titleBottom - 32);
     markerRadius = $('.pin i').offsetWidth / 2;
     for(const b of buttons) {
       b.half=b.button.offsetWidth/2;
@@ -183,6 +185,26 @@ export function mountPortrait(portrait, metrics, transition) {
     render();
     drawTime = performance.now();
     schedule();
+  }
+
+  // Split each row into three non-overlapping caption areas. The longest
+  // names can end up next to each other as the user turns the portrait.
+  function captionBounds(slot, vertical) {
+    const center = mod((vertical < 0 ? 0 : 3) - slot);
+    const middle = buttons[center].half;
+    const left = buttons[mod(center + vertical)].half * 2;
+    const right = buttons[mod(center - vertical)].half * 2;
+    const spare = Math.max(0, w - left - right - 2 * middle);
+    const margin = Math.min(w * .045, spare / 4);
+    const gap = Math.min(7, spare / 4);
+    const leftLimit = margin + left;
+    const rightLimit = w - margin - right;
+    return {
+      margin,
+      left: Math.max(leftLimit, w / 2 - middle - gap - w * .05),
+      right: Math.min(rightLimit, w / 2 + middle + gap + w * .05),
+      gap,
+    };
   }
 
   function render() {
@@ -221,6 +243,13 @@ export function mountPortrait(portrait, metrics, transition) {
     axes.style.opacity = alpha;
     axes.style.transitionDuration = arriving || lowMotion.matches || controls.value < 1 ? '0s' : alpha < .5 ? '75ms' : '180ms';
     const topReach = Math.min(bottomReach, radius * tilt + 71);
+    const guides = portraitGuides();
+    const lengthScale = (guides.length ?? 100) / 100;
+    const manualAngle = guides.angle !== undefined;
+    const incline = (guides.angle ?? 0) * Math.PI / 180;
+    const editing = manualAngle || lengthScale !== 1;
+    const upper = editing && captionBounds(slot, -1);
+    const lower = editing && captionBounds(slot, 1);
     const markers = alpha > 0 ? new Path2D() : null;
     for (let i=0;i<6;i++) {
       const {button,pin} = buttons[i];
@@ -238,22 +267,46 @@ export function mountPortrait(portrait, metrics, transition) {
       const clearance = dy > 0 ? Math.max(base, radius * .36 * lift + 25) + offset : 65;
       const sideReach = radius * tilt / 2 + clearance;
       const reach = dy < 0 ? topReach : bottomReach;
-      const py = midY + Math.sign(dy) * (side ? sideReach : reach);
-      button.style.transform='translate3d('+px+'px,'+py+'px,0)';
+      const vertical = Math.sign(dy);
+      const horizontal = side ? Math.sign(dx) : vertical;
+      const labelReach = side ? sideReach : reach;
+      const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
+      const pinRadius = dy > 0 ? 0 : markerRadius;
+
+      // Scale only the visible segment, then rotate it about the same pin.
+      const span = labelReach - (edgeY - midY) * vertical - offset;
+      const run = (side ? .4 : .29) * Math.min(span, 46);
+      const angle = manualAngle ? incline : Math.atan2(run, span);
+      const vx = horizontal * Math.sin(angle), vy = vertical * Math.cos(angle);
+      const natural = Math.hypot(run, span);
+      let extent = pinRadius + Math.max(0, natural - pinRadius) * lengthScale;
+      let labelX = px;
+      let adjustedReach = labelReach;
+      if (editing) {
+        // Reserve room for the label on compact screens and at steep tilts.
+        const edgeReach = (edgeY - midY) * vertical;
+        const maxY = (guideLimit - edgeReach - offset) / Math.cos(angle);
+        const maxX = vx === 0 ? Infinity : (vx > 0 ? w - edgeX - 8 : edgeX - 8) / Math.abs(vx);
+        extent = Math.max(pinRadius, Math.min(extent, maxX, maxY));
+        const bounds = vertical < 0 ? upper : lower;
+        const desiredX = px + extent * vx - horizontal * run;
+        if (!side) labelX = clamp(desiredX, bounds.left + bounds.gap + half, bounds.right - bounds.gap - half);
+        else if (dx < 0) labelX = clamp(desiredX, bounds.margin + half, bounds.left - half);
+        else labelX = clamp(desiredX, bounds.right + half, w - bounds.margin - half);
+        const insetChange = (px - labelX) * horizontal;
+        const minGap = side && dy > 0 ? (inset + insetChange) * tilt / Math.sqrt(3) : pinRadius;
+        adjustedReach = edgeReach + offset + Math.max(minGap, extent * Math.cos(angle));
+      }
+      const py = midY + vertical * adjustedReach;
+      button.style.transform='translate3d('+labelX+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
 
-      // Fan out from the visible edge of the frame. Start upper guides
-      // on the circumference of the pin, along the same ray as the line.
-      const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
-      const endY = py - Math.sign(dy) * offset;
-      const span = (endY - edgeY) * Math.sign(dy);
-      const length = span - (dy > 0 ? 0 : markerRadius);
-      if (alpha > 0 && length > 4) {
-        const slope = side ? Math.sign(dx) * .4 : Math.sign(dy) * .29;
-        const endX = edgeX + slope * Math.min(span, 46);
-        const angle = Math.atan2(endY - edgeY, endX - edgeX);
-        const startX = dy > 0 ? edgeX : edgeX + markerRadius * Math.cos(angle);
-        const startY = dy > 0 ? edgeY : edgeY + markerRadius * Math.sin(angle);
+      const length = span - pinRadius;
+      if (alpha > 0 && length > 4 && extent > pinRadius) {
+        const startX = edgeX + pinRadius * vx;
+        const startY = edgeY + pinRadius * vy;
+        const endX = edgeX + extent * vx;
+        const endY = edgeY + extent * vy;
         const opacity = alpha * clamp((length - 4) / 10, 0, 1);
         const stroke = ctx.createLinearGradient(startX, startY, endX, endY);
         stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');
@@ -453,6 +506,7 @@ export function mountPortrait(portrait, metrics, transition) {
   const observer = new ResizeObserver(measure);
   observer.observe(scene);
   document.fonts.ready.then(measure);
+  observePortraitGuides(schedule, signal);
   listen(lowMotion, 'change', schedule);
   listen(document, 'visibilitychange', () => {
     last = 0;

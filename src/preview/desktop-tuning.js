@@ -5,7 +5,7 @@ import { paletteFor } from '../entity/drop-palettes.js';
 import { dropScenes, introScenes } from './drop-scenes.js';
 import { modeAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
-import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
+import { dropControls, guideControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
   catalogDuration, defaultCatalogCurve, defaultProfileCurve, profilePerspective,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
 
@@ -31,6 +31,11 @@ function labeledSelect(label, options) {
   return [field, select];
 }
 
+export function hasVisiblePortrait(shell) {
+  return Array.from(shell?.querySelectorAll('.volume-portrait:not(.detail) .axes') ?? [])
+    .some(axes => axes.childElementCount && !axes.closest('[hidden]'));
+}
+
 export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   let settings = readStandSettings();
   let target = dropScenes[0];
@@ -39,7 +44,8 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const refreshers = [];
   const drop = element('section', undefined, 'stand-controls');
   const motion = element('section', undefined, 'stand-controls');
-  panel.append(drop, motion);
+  const guides = element('section', undefined, 'stand-controls');
+  panel.append(drop, motion, guides);
 
   const save = () => writeStandSettings(settings, frame);
   const comparing = () => target.id === 'practice' && settings.drop.originalPractice;
@@ -55,7 +61,8 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     const row = element('header', undefined, 'stand-heading');
     const reset = element('button', 'Сбросить');
     reset.type = 'button';
-    reset.setAttribute('aria-label', group === 'motion' ? 'Сбросить настройки анимаций' : 'Сбросить настройки Color Drop');
+    const names = { motion: 'анимаций', drop: 'Color Drop', guides: 'линий карты' };
+    reset.setAttribute('aria-label', 'Сбросить настройки ' + names[group]);
     reset.addEventListener('click', () => {
       settings[group] = normalizeStandSettings()[group];
       save();
@@ -80,9 +87,12 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     label.append(caption, value, input);
     container.append(label);
     const refresh = () => {
-      const current = getGroup()[field.key] ?? getDefault();
+      const setting = getGroup()[field.key];
+      const current = setting ?? getDefault();
       input.value = current;
-      value.value = numberFormat.format(current) + (field.unit ?? '');
+      value.value = field.automatic && setting === undefined
+        ? 'Авто' : numberFormat.format(current) + (field.unit ?? '');
+      input.setAttribute('aria-valuetext', value.value);
     };
     refreshers.push(refresh);
     input.addEventListener('input', () => {
@@ -244,6 +254,14 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     showPalette(target);
   });
 
+  header(guides, 'Линии карты', 'guides');
+  guideControls.forEach(field => range(guides, field, () => settings.guides));
+  guides.append(element('p', '100% — исходная длина. В режиме «Авто» у каждой линии свой угол. При 0° линии вертикальны.', 'stand-inspection'));
+  const showMap = element('button', 'Открыть карту', 'stand-play');
+  showMap.type = 'button';
+  showMap.addEventListener('click', () => onScene('portrait'));
+  guides.append(showMap);
+
   header(motion, 'Анимации', 'motion');
   const [replayField, replaySelect] = labeledSelect('Повтор перехода', standReplays);
   const play = element('button', 'Воспроизвести', 'stand-play');
@@ -293,7 +311,9 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
 
   function inspect() {
     const shell = frame.contentDocument?.getElementById('space-shell');
-    if (activeMode === 'drop') {
+    if (activeMode === 'guides') {
+      showMap.hidden = hasVisiblePortrait(shell);
+    } else if (activeMode === 'drop') {
       const orb = shell?.querySelector('.mode-material');
       let text = 'Капля вне кадра';
       const intro = shell?.querySelector('#onboarding-entity');
@@ -326,6 +346,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
       panel.hidden = mode === 'view';
       drop.hidden = mode !== 'drop';
       motion.hidden = mode !== 'motion';
+      guides.hidden = mode !== 'guides';
       clearInterval(polling);
       if (mode === 'drop') showPalette(dropScenes.find(item => item.scene === scene) ?? dropScenes[0]);
       if (mode !== 'view') {

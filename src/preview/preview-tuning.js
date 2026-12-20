@@ -33,6 +33,11 @@ const materialControls = [...dropControls, ...highlightControls];
 export const standLightControls = lightingControls.filter(field => field.id !== 'rotation')
   .map(({ id, ...field }) => ({ ...field, key: id, default: preset.lighting[id] }));
 
+export const guideControls = [
+  { key: 'length', label: 'Длина линий', min: 0, max: 180, step: 1, default: 100, unit: '%' },
+  { key: 'angle', label: 'Угол от вертикали', min: -45, max: 45, step: 1, default: 20, unit: '°', automatic: true },
+];
+
 export const motionControls = [
   { key: 'modes', label: 'Смена режима', default: 520 },
   { key: 'catalog', label: 'Длительность перехода', default: 440 },
@@ -115,6 +120,7 @@ export function normalizeStandSettings(input) {
       appearances,
       emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',
     },
+    guides: numericOverrides(input?.guides, guideControls),
     motion: {
       profileCurve: normalizeCurve(input?.motion?.profileCurve),
       catalogCurve: normalizeCurve(input?.motion?.catalogCurve),
@@ -170,6 +176,14 @@ export function cameraProgressCurve() {
   if (active.motion.curve === 'soft') return t => t ** 3 * (t * (6 * t - 15) + 10);
   if (active.motion.curve === 'brisk') return t => 1 - (1 - t) ** 3;
   return t => t * t * (3 - 2 * t);
+}
+
+export function portraitGuides() {
+  return active.guides;
+}
+
+export function observePortraitGuides(redraw, signal) {
+  if (preview) window.addEventListener(changeEvent, redraw, { signal });
 }
 
 export function inspectDrop(listener) {
