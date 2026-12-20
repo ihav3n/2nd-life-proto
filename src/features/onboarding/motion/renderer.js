@@ -80,7 +80,7 @@ export function createIntroRenderer(canvas, overrides) {
     draw(position, elapsed, time, questionTime, fullScale) {
       const state = duet(position, elapsed, time, fullScale);
       state.palettes = palettes;
-      lastFrame = [position, time === 0 ? 0 : state.local, state, questionTime];
+      lastFrame = [position, time, state, questionTime];
       render(...lastFrame);
       return { depth: state.depth, scale: state.scale };
     },

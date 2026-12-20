@@ -2,8 +2,8 @@ import { modePalettes } from './mode-appearance.js';
 
 const sky = ['#86b7ee', '#9ec3ef', '#c0defc', '#3c78cb'];
 const pearl = ['#87a4de', '#c7b7fb', '#fff2f0', '#6277ad'];
-const question = ['#9a57ff', '#5482ff', '#f5cfff', '#341b91'];
-const answer = ['#1fafff', '#4566ff', '#baf9ff', '#0b3896'];
+const question = ['#9484ed', '#657fdc', '#fff1fd', '#393877'];
+const answer = ['#699ee5', '#8985e1', '#e4faff', '#253f80'];
 
 // Main colour, secondary colour, highlight and shadow, in display order.
 export const dropPalettes = {

@@ -1,4 +1,3 @@
-import { practiceMenuAppearance } from '../../../entity/mode-appearance.js';
 import { opalLightGLSL } from '../../../entity/opal-light.js';
 import { reflectionInteriorGLSL } from '../../../entity/reflection-interior.js';
 import { plasmaVolumeGLSL } from '../../../entity/plasma-volume.js';
@@ -40,12 +39,13 @@ void main(){
  float face=1.-smoothstep(.0,1.,abs(pos-1.));
  float mirror=smoothstep(3.,4.,pos);
  float opening=1.-smoothstep(.0,1.,pos);
- float gold=smoothstep(2.,3.,pos)*(1.-mirror);
+ float dialogue=smoothstep(1.,2.,pos);
  vec3 pigment=mix(mix(vec3(.27,.38,.67),uIntro[0],opening),uMind[0],face);
  vec3 light=mix(mix(vec3(1.,.89,.73),uIntro[2],opening),uMind[2],face);
  vec3 depth=mix(mix(vec3(.068,.11,.26),uIntro[3],opening),uMind[3],face);
- pigment=mix(pigment,vec3(.32,.19,.62),gold);
- light=mix(light,vec3(1.,.82,.76),gold);
+ pigment=mix(pigment,vec3(.26,.15,.61),dialogue);
+ light=mix(light,vec3(.98,.64,.46),dialogue);
+ depth=mix(depth,vec3(.04,.31,.64),dialogue);
  pigment=mix(pigment,vec3(.039,.38,.83),mirror);
  light=mix(light,vec3(.77,1.,1.),mirror);
  depth=mix(depth,vec3(.012,.07,.43),mirror);
@@ -63,8 +63,8 @@ const shape =
 uniform highp sampler2DArray atlas;
 uniform highp sampler2D cloud;
 uniform vec4 drift;
-uniform vec4 leftDrop,rightDrop,fx;
-uniform vec4 ghosts[5];
+uniform vec4 leftDrop,rightDrop;
+uniform vec2 voiceLight;
 uniform vec2 camera;
 float dist(vec2 p,float k){
  return texture(atlas,vec3(p,k)).r;
@@ -82,35 +82,31 @@ vec3 bubbleColor(int stop, float tone){
  return mix(start,end,smoothstep(2.,3.,pos));
 }
 
-// Follow the same light through the speech silhouettes and the two drops.
-// Signed distance gives the tails a thinner layer than the rounded centres.
-vec3 bubble(vec2 local, float depth, float side, float tone){
- float thickness=sqrt(depth*(2.-depth));
- float t=time+2.1*side;
- vec2 parallax=vec2(sin(.54*t),cos(.47*t));
- vec2 point=(local+.27*thickness*parallax)*vec2(.31,-.31)+.5;
- float angle=.32*sin(t*.48)+side*1.6;
- vec2 volume=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(point-.5)*2.28;
- vec3 ink=texture(cloud,.5+.5*volume).rgb;
- vec2 waves=opalWaves(point,t);
- vec3 tint=bubbleColor(0,tone);
- vec3 pearl=opalLight(point,t,ink,tint,waves.x,waves.y,1.);
- vec3 surface=opalSurface(pearl,local,volume,.68*t,thickness,parallax,
-   ${practiceMenuAppearance.settings.highlightBrightness / 100});
- float lum=dot(surface,vec3(.2126,.7152,.0722));
- vec3 shade=bubbleColor(3,tone);
- vec3 light=bubbleColor(2,tone);
- vec3 iridescence=bubbleColor(1,tone);
- vec3 dye=mix(tint,iridescence,.65*waves.y*(1.-waves.x));
- vec3 body=mix(shade,dye,smoothstep(.18,.74,lum));
- body=mix(body,light,smoothstep(.73,1.26,lum));
- return mix(opalCompress(mix(body,surface,.22)),tint,.29*(1.-thickness));
+// Sample the same transmitted light as the profile silhouette. The broad
+// fold crosses the entire shape, including the thin end of the speech tail.
+vec3 bubble(vec2 local, float side, float accent){
+ float t=time*.55+side*2.1;
+ float a=.86+.28*sin(.48*t)-1.4*side;
+ vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*local;
+ vec3 ink=texture(cloud,.5+.28*q).rgb;
+ vec2 waves=opalWaves(.5+.22*q,t);
+ float fold=.5+.5*sin(2.6*q.y+1.1*sin(2.1*q.x+t*.56)+t*.65);
+ vec3 tint=mix(bubbleColor(0,side),bubbleColor(1,side),waves.y);
+ vec3 light=bubbleColor(2,side);
+ vec3 shade=bubbleColor(3,side);
+ float energy=dot(ink,vec3(.25,.55,.20));
+ float facing=local.x*.78-local.y*.52+.20*sin(t+local.y*2.);
+ float grazing=smoothstep(.32,1.02,facing);
+ float level=energy*.73+fold*.42+.06*waves.x+.15*accent-.11;
+ vec3 body=mix(shade,tint,smoothstep(.18,.75,level));
+ body=mix(body,light,smoothstep(.65,1.08,level));
+ return opalCompress(body*.77+ink*.28+light*grazing*(.26+.2*fold));
 }
 
 float contour(vec2 v,float offset){
  float a=atan(v.y,v.x+.00001);
- float t=time*.82+offset;
- return .171*(1.-length(v)+.081*sin(3.*a+t)+.064*cos(2.*a-.78*t)+.031*sin(5.*a-.66*t));
+ float t=time*.39+offset;
+ return .171*(1.-length(v)+.052*sin(3.*a+t)+.043*cos(2.*a-.78*t)+.018*sin(5.*a-.66*t));
 }
 ${reflectionInteriorGLSL}
 float hash(vec2 p){
@@ -139,7 +135,7 @@ void main(){
 
  float a=atan(d.y,d.x+.00001);
  vec2 flow=vec2(sin(8.*p.y+t*.91)+cos(12.*p.x-t*.51),cos(10.*p.x+t*.7)+sin(7.*p.y-t*.61));
- p+=flow*(.002+.006*intro+.001*reflection+.016*morph*(1.-reply));
+ p+=flow*(.002+.006*intro+.001*reflection+.016*morph*(1.-dialog));
  p.y+=.009*sin(t*1.28+pos)*(.24+.76*(1.-dialog));
  p+=d*intro*(.048*sin(3.*a-t*.62)+.039*cos(2.*a+.61*t)+.025*cos(5.*a+t*.83)+.038*sin(1.39*t));
  vec2 pair=pos>=1.&&pos<3.?conversationFields(p):vec2(0.);
@@ -153,11 +149,10 @@ void main(){
  if(pos<1.)field=mix(dist(p,0.),dist(p,1.),pos);
  else if(pos<2.)field=mix(dist(p,1.),bubbles,pos-1.);
  else{
-   float bridge=max(0.,1.-abs(turn.y-turn.x)/.145);
-   field=max(turn.x,turn.y)+.046*bridge*bridge*fx.z;
+   field=max(turn.x,turn.y);
    if(pos>4.)field=mix(field,dist(p,0.),sunrise);
  }
- field+=.031*morph*(1.-reply);
+ field+=.031*morph*(1.-dialog);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
  // The dense body resolves separately from the soft ambient light.
@@ -194,37 +189,19 @@ void main(){
  body+=face*(.25*edgeLight*pearl+.36*uMind[1]*smoothstep(-.05,.06,-inner));
  vec3 bloom=base;
  if(dialog>0.){
-   float width=mix(.085+.21*morph,.026+.108*fx.z,reply);
+   float width=mix(.085,.04,reply);
    float side=smoothstep(-width,width,turn.y-turn.x);
    vec2 center=mix(vec2(.344,.332)+drift.xy,vec2(.678,.678)+drift.zw,side);
    vec2 radii=mix(vec2(.241,.218),vec2(.212,.191),side);
    vec2 local=mix((p-center)/radii,mix(l,r,side),reply);
-   float depth=clamp(field/mix(radii.y,.171,reply),0.,1.);
-   float sweep=.5+.5*sin(3.*local.y+local.x+.33*time);
-   float dye=smoothstep(.04,.96,fx.w*1.66-.55+.46*sweep-.28*abs(local.x));
-   float tone=mix(side,1.-side,dye*reply);
-   vec3 silk=bubble(local*vec2(1.-2.*side,-1.),depth,side,tone);
-   float contact=exp(-dot((p-.5)*vec2(9.,5.),(p-.5)*vec2(9.,5.)));
-   silk=mix(silk,pearl,.69*contact*fx.z*reply);
+   float accent=mix(voiceLight.x,voiceLight.y,side)*reply;
+   vec3 silk=bubble(local,side,accent);
    body=mix(body,silk,dialog);
-   bloom=mix(base,bubbleColor(0,tone),dialog);
+   bloom=mix(base,bubbleColor(0,side),dialog);
  }
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
  vec3 rim=shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48);
  vec3 col=body*skin+rim*(1.-focused)+bloom*halo*(1.-skin)*.21;
- if(fx.y>0.){
-   vec2 trail=vec2(0.);
-   for(int i=0;i<5;i++){
-     vec2 radii=vec2(length(p-ghosts[i].xy),length(p-ghosts[i].zw));
-     vec2 x=(radii-vec2(.17,.158))*44.;
-     trail+=exp(-x*x)*(.21-.036*float(i));
-   }
-   col+=fx.y*reply*(1.-skin)*(trail.x*uFirstDrop[0]+trail.y*uSecondDrop[0]);
- }
- if(fx.x>0.){
-   vec2 flash=(p-vec2(.55,.53))*vec2(13.,5.);
-   col+=reply*fx.x*exp(-dot(flash,flash))*.54*pearl;
- }
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
@@ -323,8 +300,7 @@ function createDraw(gl, source, display, fbo, resolution) {
   const drift = display.u('drift');
   const left = display.u('leftDrop'),
     right = display.u('rightDrop');
-  const fx = display.u('fx'),
-    ghosts = display.u('ghosts[0]'),
+  const voiceLight = display.u('voiceLight'),
     camera = display.u('camera');
   const rotate = source.u('uCloudRotation');
   function use(pass, buffer, w, h, t, p) {
@@ -362,8 +338,7 @@ function createDraw(gl, source, display, fbo, resolution) {
     use(display, null, gl.drawingBufferWidth, gl.drawingBufferHeight, t, p);
     gl.uniform4fv(left, state.left);
     gl.uniform4fv(right, state.right);
-    gl.uniform4fv(ghosts, state.ghosts);
-    gl.uniform4fv(fx, state.fx);
+    gl.uniform2fv(voiceLight, state.light);
     gl.uniform2f(camera, state.depth, state.scale);
     gl.uniform4f(drift, ...conversation(questionTime));
     gl.drawArrays(gl.TRIANGLES, 0, 3);

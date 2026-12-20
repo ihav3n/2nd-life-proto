@@ -2,6 +2,7 @@ import { cubicBezier } from '../../shared/cubic-bezier.js';
 import { createCardCarousel } from '../../shared/card-carousel.js';
 import { inspectDrop, motionTime } from '../../preview/preview-tuning.js';
 import { clamp, ease, mix } from './motion/math.js';
+import { exchangeDuration } from './motion/duet.js';
 import { createIntroRenderer } from './motion/renderer.js';
 
 const commitDistance = .22;
@@ -67,7 +68,7 @@ export function mountOnboarding({ onComplete }) {
     previous = now;
     clock += dt;
     bubbleTime = position > 1 && position < 3 ? bubbleTime + dt : 0;
-    // Start the two attempts only after the swipe has settled.
+    // Start each exchange after the swipe has settled.
     if (position <= 2) duetTime = 0;
     if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
 
@@ -78,7 +79,7 @@ export function mountOnboarding({ onComplete }) {
     }
     lastDraw = now;
     lastPosition = position;
-    const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
+    const scene = renderer.draw(position, reduced ? exchangeDuration : duetTime,
       reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
     const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
@@ -169,7 +170,7 @@ export function mountOnboarding({ onComplete }) {
     onChange: select,
     onMovingChange: moving => track.classList.toggle('is-dragging', moving),
     onTap() {
-      if (position === 3) duetTime = 0;
+      if (position === 3 && duetTime >= exchangeDuration) duetTime = 0;
     },
     commitDistance,
     lockAxis: true,

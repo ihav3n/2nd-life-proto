@@ -114,8 +114,10 @@ test('onboarding draws both sides of the conversation without WebGL', async ({ p
     for (let i = 0; i < data.length; i += 4) {
       const red = data[i], green = data[i + 1], blue = data[i + 2];
       if (blue < 120) continue;
-      if (i < data.length / 2 && red > green + 20 && blue > red + 30) violet++;
-      if (i > data.length / 2 && green > red + 40 && blue > green + 25) sky++;
+      // Read the two silhouettes separately, allowing for the broad pearly light.
+      const x = (i / 4) % width;
+      if (i < data.length / 2 && x < width / 2 && red > green + 4 && blue > red + 22) violet++;
+      if (i > data.length / 2 && x > width / 2 && green > red + 18 && blue > green + 25) sky++;
     }
     return Math.min(violet, sky) / (width * height);
   })).toBeGreaterThan(.01);
