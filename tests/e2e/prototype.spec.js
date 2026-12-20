@@ -199,6 +199,31 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(call.locator('.talk-send')).toHaveText('Отправить');
   await expect(call).toHaveAttribute('data-phase', 'user');
   await expect(call.locator('#mother-line')).toHaveText(line);
+
+  await call.locator('#hint-button').click();
+  const panel = dialog.locator('.dialog-layout');
+  await expect(panel).toHaveCSS('opacity', '1');
+  const box = await panel.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + 11;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 24, { steps: 4 });
+  await expect(panel).toHaveAttribute('data-dragging', '');
+  expect((await panel.boundingBox()).y).toBeGreaterThan(box.y + 16);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await expect(call).toHaveAttribute('data-paused', 'true');
+  await expect.poll(async () => (await panel.boundingBox()).y).toBeCloseTo(box.y, 0);
+
+  await page.mouse.down();
+  await page.mouse.move(x, y + box.height * .45, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog).toBeHidden();
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  await expect(call.locator('#practice-draft')).toHaveText(suggested);
 });
 
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {

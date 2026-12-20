@@ -46,13 +46,15 @@
   opacity: 0;
   transform: translateY(12px);
   transition: opacity var(--assistance-fade) ease-out,
-    transform var(--assistance-fade) var(--dialogue-ease);
+    transform var(--assistance-fade) var(--dialogue-ease),
+    translate var(--assistance-fade) var(--dialogue-ease);
 }
 .hint-dialog.is-active .dialog-layout {
   opacity: 1;
   transform: translateY(0);
-  transition-delay: var(--assistance-duration);
+  transition-delay: var(--assistance-duration), var(--assistance-duration), 0s;
 }
+.hint-dialog.is-active .dialog-layout[data-dragging] { transition: none; }
 .hint-dialog:not(.is-active) .dialog-layout { pointer-events: none; }
 .helper-identity {
   grid-area: 1 / 1;

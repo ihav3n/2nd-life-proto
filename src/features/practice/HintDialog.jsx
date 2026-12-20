@@ -1,6 +1,34 @@
+import { useSheetDrag } from '../../shared/use-sheet-drag.js';
 import { NavButton } from '../../shared/NavButton.jsx';
 
 export function HintDialog() {
+  const drag = useSheetDrag({
+    start(header) {
+      const panel = header.closest('.sheet-panel');
+      const dialog = panel.closest('dialog');
+      const style = getComputedStyle(panel);
+      if (!dialog.classList.contains('is-active') || style.opacity !== '1') return;
+      const offset = parseFloat(style.translate.split(' ')[1]) || 0;
+      const travel = panel.offsetHeight + parseFloat(style.bottom);
+      return { panel, offset, travel };
+    },
+    track({ panel, offset, travel }, delta) {
+      const y = Math.max(0, Math.min(travel, offset + delta));
+      panel.style.translate = `0 ${y}px`;
+    },
+    finish({ panel, travel }, closing) {
+      // Commit the last tracked position before starting the release transition.
+      void panel.getBoundingClientRect();
+      panel.removeAttribute('data-dragging');
+      if (closing) {
+        panel.style.translate = `0 ${travel}px`;
+        panel.querySelector('#close-hint-button').click();
+      } else {
+        panel.style.removeProperty('translate');
+      }
+    },
+  });
+
   return (
     <dialog
       className="hint-dialog"
@@ -9,7 +37,7 @@ export function HintDialog() {
       aria-describedby="hint-pause-status"
     >
       <div className="dialog-layout sheet-panel">
-        <header className="sheet-header">
+        <header className="sheet-header" {...drag}>
           <div className="helper-identity">
             <h1 id="hint-heading">Помощник</h1>
             <p id="hint-pause-status">Разговор на паузе</p>

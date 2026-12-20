@@ -20,7 +20,10 @@
   place-items: center;
   flex: none;
   padding: 19px 14px 4px;
+  touch-action: none;
+  cursor: grab;
 }
+.sheet-header:active { cursor: grabbing; }
 .sheet-header::before {
   content: '';
   position: absolute;

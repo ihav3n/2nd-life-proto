@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useSheetDrag } from '../../shared/use-sheet-drag.js';
 import { NavButton } from '../../shared/NavButton.jsx';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,45 +76,22 @@ function track(d, delta) {
 }
 
 export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action, keyboard, onClose }) {
-  const drag = useRef(null);
-
-  function begin(event) {
-    if (drag.current || event.button !== 0 || !event.isPrimary || event.target.closest('button')) return;
-    const header = event.currentTarget;
-    const dialog = header.closest('dialog');
-    const shell = dialog.closest('.space-shell');
-    const { offset, travel } = measure(dialog);
-    stopSlide(dialog);
-    dialog.removeAttribute('data-closing');
-    dialog.toggleAttribute('data-dragging', true);
-    shell.style.setProperty('--sheet-motion', '0ms');
-    header.setPointerCapture(event.pointerId);
-    drag.current = { dialog, shell, id: event.pointerId, start: event.clientY, offset, travel,
-      y: event.clientY, time: event.timeStamp, velocity: 0 };
-    track(drag.current, 0);
-  }
-
-  function move(event) {
-    const d = drag.current;
-    if (!d || d.id !== event.pointerId || !d.dialog.hasAttribute('data-dragging')) return;
-    track(d, event.clientY - d.start);
-    d.velocity = (event.clientY - d.y) / Math.max(1, event.timeStamp - d.time);
-    d.y = event.clientY;
-    d.time = event.timeStamp;
-  }
-
-  function end(event) {
-    const d = drag.current;
-    if (!d || d.id !== event.pointerId) return;
-    drag.current = null;
-    if (!d.dialog.hasAttribute('data-dragging')) return;
-    const velocity = event.type === 'pointerup' && event.timeStamp - d.time < 80 ? d.velocity : 0;
-    if (event.type === 'pointerup' && d.y - d.start + velocity * 155 > d.dialog.offsetHeight * .28) {
-      closeSheet(d.dialog, undefined, velocity);
-    } else {
-      settle(d.dialog, false, velocity);
-    }
-  }
+  const drag = useSheetDrag({
+    start(header) {
+      const dialog = header.closest('dialog');
+      const shell = dialog.closest('.space-shell');
+      const pose = measure(dialog);
+      stopSlide(dialog);
+      dialog.removeAttribute('data-closing');
+      shell.style.setProperty('--sheet-motion', '0ms');
+      return { panel: dialog, dialog, shell, ...pose };
+    },
+    track,
+    finish({ dialog }, closing, velocity) {
+      if (closing) closeSheet(dialog, undefined, velocity);
+      else settle(dialog, false, velocity);
+    },
+  });
 
   return (
     <dialog id={id} ref={sheetRef} className="profile-sheet" aria-labelledby={id + '-title'}
@@ -125,8 +102,7 @@ export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action
         // Keep the preview keyboard from moving the button before its click.
         if (keyboard && event.target.closest('button')) event.preventDefault();
       }}>
-        <header className="sheet-header" onPointerDown={begin} onPointerMove={move}
-          onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+        <header className="sheet-header" {...drag}>
           <h2 tabIndex="-1" id={id + '-title'}>{title}</h2>
           <NavButton icon="close" aria-label={closeLabel}
             onClick={event => closeSheet(event.currentTarget.closest('dialog'))} />

@@ -450,6 +450,9 @@ export function mountApp(model) {
     clearTimeout(hintCloseTimer);
     hintClosing = false;
     elements.hint.classList.remove('is-active');
+    const sheet = elements.hint.querySelector('.dialog-layout');
+    sheet.style.removeProperty('translate');
+    sheet.removeAttribute('data-dragging');
     elements.call.dataset.assistance = 'false';
     if (phase === 'idle') frozenSceneAnimations = [];
     else {

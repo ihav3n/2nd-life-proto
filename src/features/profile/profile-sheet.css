@@ -25,8 +25,6 @@
 .profile-sheet .sheet-panel {
   max-height: calc(var(--profile-visible-height, 100dvh - var(--sheet-lift)) - var(--safe-top) - 16px);
 }
-.profile-sheet .sheet-header { touch-action: none; cursor: grab; }
-.profile-sheet .sheet-header:active { cursor: grabbing; }
 .profile-sheet .sheet-header h2 { font-size: 12px; }
 .profile-sheet .sheet-header h2:focus { outline: none; }
 .sheet-body {
