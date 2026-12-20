@@ -6,8 +6,6 @@ import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
 import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
-import { axis, heatColor } from '../features/profile/volume/heat-field.js';
-import { previewAxes } from '../features/profile/volume/preview.js';
 import { mountPortrait } from '../features/profile/volume/volume.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
@@ -17,11 +15,6 @@ import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
 
 const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
-
-function smoothRange(start, end, value) {
-  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
-  return t * t * (3 - 2 * t);
-}
 
 export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
   const shell = byId('space-shell');
@@ -268,6 +261,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       options = { ...options, reset: true };
     }
     if (previous === destination && !options.item && !options.reset) return;
+    const profileSwitch = options.fromTab && (destination === 'profile' || previous === 'profile');
     const fromTab = options.fromTab && Boolean(travel);
     const landing = destination === 'chooser' && (previous === 'intro' || previous === 'quiz') && !reducedMotion.matches;
     const sourceArtwork = options.sourceArtwork;
@@ -280,6 +274,16 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (!options.fromTab) sectionWheel.reset(modeIndex(selectedMode));
     animateReflectionDepth(0, { duration: fromTab ? 0 : motionTime('retreat', 610) });
     render(destination, landing ? { ...options, background: previous } : options);
+    if (profileSwitch) {
+      // The profile owns its own artwork. Switch panels with no shared flight.
+      if (destination === 'chooser') {
+        paintModeArtwork(artwork.setMode, modeIndex('practice'));
+        followPractice();
+      } else {
+        stage.show(null, { animate: false });
+      }
+      return;
+    }
     if (fromTab) {
       if (destination === 'chooser') followPractice();
       else stage.show(artworkAnchor(destination), { animate: false });
@@ -378,10 +382,11 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   });
 
   function activateTab(space) {
-    if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
+    if (space === 'profile' || selectedMode === 'profile') {
+      show(selectedMode === 'profile' ? 'practice' : 'profile', { fromTab: true });
+    } else if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
     else if (space === 'practice') chooser.toStart();
     else if (space === 'reflection') reflection.activateTab();
-    else sectionWheel.moveTo(modeIndex('practice'));
   }
 
   function finishTravel(clear = true) {
@@ -389,14 +394,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     for (const panel of [travel.source, travel.destination]) {
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
-    }
-    if (travel.grid) {
-      travel.grid.style.removeProperty('transform');
-      profile.removeAttribute('data-forming');
-      profile.style.removeProperty('--profile-chrome');
-      const showingProfile = (clear ? travel.source : travel.destination) === profile;
-      profileView?.setFormation(1, 1, !showingProfile);
-      artwork.morphPortrait(0);
     }
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
@@ -406,15 +403,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function tabPose(index) {
     if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
-    if (!anchor) {
-      if (profileChart.hidden) {
-        return { rect: profileEmpty.querySelector('.quiz-chart').getBoundingClientRect(), opacity: 0 };
-      }
-      const rect = profileChart.getBoundingClientRect();
-      const size = rect.width * .75;
-      return { rect: { left: rect.left + (rect.width-size)/2, top: rect.top + (rect.height-size)/2,
-        width: size, height: size }, opacity: 0 };
-    }
     return { rect: anchor.getBoundingClientRect(), opacity: Number(getComputedStyle(anchor).opacity) };
   }
 
@@ -424,6 +412,15 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const position = Math.min(modes.length - 1, Math.max(0, index + phase));
     paintTabs(position);
     if (reducedMotion.matches) return;
+    // A profile swipe moves only the tab wheel until the gesture commits.
+    if (selectedMode === 'profile' || position < modeIndex('practice')) {
+      if (travel) {
+        finishTravel();
+        paintModeArtwork(artwork.setMode, modeIndex('practice'));
+        followPractice();
+      }
+      return;
+    }
     const offset = Math.max(-1, Math.min(1, position - modeIndex(selectedMode)));
     const amount = Math.abs(offset);
     if (amount === 0 && !travel) return;
@@ -440,48 +437,21 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         source: panels[from], destination: panels[to], direction,
         start,
         end: tabPose(to), depth: reflectionDepth,
-        grid: from === 0 || to === 0
-          ? profile.querySelector(profileChart.hidden ? '.portrait-preview' : '.volume-scene') : null,
       };
-      if (travel.grid) {
-        profile.setAttribute('data-forming', '');
-        if (to === 0) profileView?.setFormation(0, 0, true);
-      }
     }
-    const { source, destination, start, end, depth, grid } = travel;
+    const { source, destination, start, end, depth } = travel;
     source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
     destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
     source.style.translate = `${-direction * amount * 28}px 0`;
     destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
-    const profileWeight = Math.max(0, 1 - position);
     const practiceWeight = 1 - Math.abs(position - 1);
-    tabs.style.setProperty('--fade-opacity',
-      `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
+    tabs.style.setProperty('--fade-opacity', `calc(var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, position);
     if (depth) {
       setReflectionLight(depth * (1 - amount));
     }
     const rect = boxBetween(start.rect, end.rect, amount);
-    let opacity = start.opacity + (end.opacity - start.opacity) * amount;
-    if (grid) {
-      // Project both surfaces at the same centre. The shader changes shape
-      // first, then the relief tilts into place and its controls come into view.
-      const base = from === 0 ? start.rect : end.rect;
-      const x = rect.left - base.left + (rect.width - base.width) / 2 + (1 - profileWeight) * 28;
-      const y = rect.top - base.top + (rect.height - base.height) / 2;
-      const entering = from === 1;
-      const surface = entering ? smoothRange(.32, 1, profileWeight) : smoothRange(.2, .9, profileWeight);
-      const handoff = entering ? smoothRange(.24, 1, profileWeight) : smoothRange(.12, .94, profileWeight);
-      const chrome = smoothRange(.64, 1, profileWeight);
-      grid.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${rect.width / base.width})`;
-      profile.style.opacity = String(surface);
-      profile.style.setProperty('--profile-chrome', String(chrome));
-      profileView?.setFormation(smoothRange(entering ? .43 : .34, 1, profileWeight),
-        entering ? smoothRange(.84, 1, profileWeight) : chrome);
-      artwork.morphPortrait(entering ? smoothRange(.06, .94, profileWeight) : Math.min(1, profileWeight / .78));
-      const practice = from === 0 ? end : start;
-      opacity = practice.opacity * (1 - handoff);
-    }
+    const opacity = start.opacity + (end.opacity - start.opacity) * amount;
     stage.follow(rect, opacity);
     if (!amount) {
       finishTravel();
@@ -512,7 +482,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: (from, to) => motionTime('modes', from === 1 && to === 0 ? 550 : 420),
+    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 150 : 420),
     commitDistance: .26,
   });
 
@@ -549,12 +519,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);
-      // Match the heat sources of the current relief in the shared WebGL drop.
-      const points = previewAxes.map(([key, , example], index) => {
-        const [x, y] = axis(index);
-        return { x: .5 + x * .47, y: .5 + y * .4, score: (portrait?.metrics[key] ?? example) / 100 };
-      });
-      artwork.setPortraitField(points, Array.from({ length: 9 }, (_, i) => heatColor(i / 8)));
       profileView?.destroy();
       profileView = undefined;
       profilePronouns = saved?.pronouns;
