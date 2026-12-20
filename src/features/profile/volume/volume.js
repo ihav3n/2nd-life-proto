@@ -2,7 +2,8 @@ import { makeNavIcon } from '../../../shared/NavIcon.jsx';
 import { observePortraitGuides, portraitGuides } from '../../../preview/preview-tuning.js';
 import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { drawRelief } from './relief.js';
-import { profileAxes as axesData } from '../profile-chart.js';
+import { observeProfileSettings } from './observe-settings.js';
+import { profileAxes as axesData } from '../profile-axes.js';
 import { prepareWave, sweepDuration } from '../portrait-wave.js';
 import { createTerrain, axis, step } from './terrain.js';
 
@@ -114,6 +115,7 @@ export function mountPortrait(portrait, metrics, transition) {
   });
 
   let w,h,midY,radius,bottomReach,markerRadius,guideLimit;
+  let settingsOpen = false;
   let active = null, saved = 0, savedPitch = .73;
   let drag, blockClick = false, raf = 0, last = 0, phase = 0, drawTime = 0;
   function spring(value) {return {value, goal:value, velocity:0};}
@@ -354,7 +356,7 @@ export function mountPortrait(portrait, metrics, transition) {
   }
 
   function schedule() {
-    if (w && h && !raf && !signal.aborted && !document.hidden) raf=requestAnimationFrame(frame);
+    if (w && h && !raf && !settingsOpen && !signal.aborted && !document.hidden) raf=requestAnimationFrame(frame);
   }
   function frame(now) {
     raf=0;
@@ -520,12 +522,21 @@ export function mountPortrait(portrait, metrics, transition) {
     schedule();
   });
   listen(scene, 'wheel', event => event.stopPropagation());
+  const stopWatchingSettings = observeProfileSettings(portrait, open => {
+    settingsOpen = open;
+    last = 0;
+    if (open) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    } else schedule();
+  });
   portrait.inert = arriving;
   measure();
 
   function destroy() {
     events.abort();
     observer.disconnect();
+    stopWatchingSettings();
     cancelAnimationFrame(raf);
     finishWave();
     finish();

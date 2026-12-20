@@ -24,7 +24,7 @@ function makeLightField(sample) {
 // orthographic camera projects the base grid, the particles and the hit targets.
 export function createTerrain(axes, { transparent = false } = {}) {
   const { peak, sample, summit, radius } = createHeatField(axes);
-  const lighting = makeLightField(sample);
+  let lighting;
   let seed = 2137;
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const points = [];
@@ -139,6 +139,7 @@ export function createTerrain(axes, { transparent = false } = {}) {
     // Inside the cloud the grains are far apart. Scatter the same light
     // between them, then let the projected density take over as we leave.
     if (near > 0) {
+      lighting ??= makeLightField(sample);
       const haze = .89*smoothStep(near);
       for (let y=0; y<sh; y++) {
         const facing = ((y+.5)*h/sh-cy)/(scale*tilt);

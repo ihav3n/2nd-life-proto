@@ -1,7 +1,8 @@
 import { motionTime } from '../../../preview/preview-tuning.js';
 import { ease } from '../../onboarding/motion/math.js';
-import { profileAxes } from '../profile-chart.js';
+import { profileAxes } from '../profile-axes.js';
 import { drawRelief } from './relief.js';
+import { observeProfileSettings } from './observe-settings.js';
 import { createTerrain } from './terrain.js';
 
 // A sample relief for both invitations, independent of answers or saved scores.
@@ -19,6 +20,7 @@ export function mountPreview(canvas) {
   const invitation = canvas.closest('#quiz-offer');
   let started;
   let duration;
+  let settingsOpen = false;
 
   function draw(now) {
     if (now - last >= 32 || !last) {
@@ -35,7 +37,7 @@ export function mountPreview(canvas) {
         near: 0, zoom: 0, trace, fill,
       }, phase, 1, false);
     }
-    if (!reduced.matches) frame = requestAnimationFrame(draw);
+    if (!reduced.matches && !settingsOpen) frame = requestAnimationFrame(draw);
   }
 
   function sync() {
@@ -66,11 +68,20 @@ export function mountPreview(canvas) {
 
   const observer = new ResizeObserver(sync);
   observer.observe(canvas);
+  const stopWatchingSettings = observeProfileSettings(canvas, open => {
+    settingsOpen = open;
+    cancelAnimationFrame(frame);
+    if (!open && terrain && !document.hidden && !reduced.matches) {
+      last = 0;
+      frame = requestAnimationFrame(draw);
+    }
+  });
   reduced.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
+    stopWatchingSettings();
     reduced.removeEventListener('change', sync);
     document.removeEventListener('visibilitychange', sync);
   };

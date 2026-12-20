@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PROFILE_METRICS, QUIZ_SCENES, scoreProfile } from '../src/features/profile/profile-quiz-data.js';
-import { profilePoint } from '../src/features/profile/profile-chart.js';
+import { profilePoint } from '../design-plans/portrait/profile-chart.js';
 
 test('Each portrait score covers the same useful range across possible answers', () => {
   const ranges = Object.fromEntries(PROFILE_METRICS.map(key => [key, []]));

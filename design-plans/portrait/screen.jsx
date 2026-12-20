@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { makeProfileChart, profileAxes, profilePoint, renderProfileMetrics } from '/src/features/profile/profile-chart.js';
-import { ProfileMetrics } from '/src/features/profile/ProfileMetrics.jsx';
+import { makeProfileChart, profileAxes, profilePoint, renderProfileMetrics } from './profile-chart.js';
+import { ProfileMetrics } from './ProfileMetrics.jsx';
 import '/src/styles/index.css';
 import './screen.css';
 
