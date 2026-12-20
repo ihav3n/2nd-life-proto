@@ -19,6 +19,9 @@ test('guided replies, resume after reload and completion are scoped to a difficu
   await hints.tap();
   await start.tap();
   await expect(reply).toBeVisible();
+  const answers = page.locator('#practice-suggestions .case-phrase');
+  const heights = await answers.evaluateAll(buttons => buttons.map(button => button.offsetHeight));
+  expect(heights).toEqual([heights[0], heights[0]]);
   await expect(field).toBeHidden();
   await reply.tap();
   await expect(page.locator('#mother-line')).toContainText('доверять');

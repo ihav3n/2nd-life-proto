@@ -170,7 +170,7 @@ export function mountPortrait(portrait, metrics, transition) {
     markerRadius = $('.pin i').offsetWidth / 2;
     for(const b of buttons) {
       b.half=b.button.offsetWidth/2;
-      b.offset=b.button.offsetHeight*.5+6;
+      b.offset=b.button.offsetHeight*.5+4;
     }
     centerY = Math.max(98,detail.offsetTop*.5);
     if (title) {
@@ -276,11 +276,12 @@ export function mountPortrait(portrait, metrics, transition) {
       const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
       const pinRadius = dy > 0 ? 0 : markerRadius;
 
-      // Scale only the visible segment, then rotate it about the same pin.
+      // Aim at the caption's centre. The stand can move that anchor,
+      // subject to the room available beside the other captions.
       const span = labelReach - (edgeY - midY) * vertical - offset;
-      const run = (side ? .4 : .29) * Math.min(span, 46);
-      const angle = manualAngle ? incline : Math.atan2(run, span);
-      const vx = horizontal * Math.sin(angle), vy = vertical * Math.cos(angle);
+      const run = px - edgeX;
+      const angle = manualAngle ? horizontal * incline : Math.atan2(run, Math.max(0, span));
+      const vx = Math.sin(angle);
       const natural = Math.hypot(run, span);
       let extent = pinRadius + Math.max(0, natural - pinRadius) * lengthScale;
       let labelX = px;
@@ -292,7 +293,7 @@ export function mountPortrait(portrait, metrics, transition) {
         const maxX = vx === 0 ? Infinity : (vx > 0 ? w - edgeX - 8 : edgeX - 8) / Math.abs(vx);
         extent = Math.max(pinRadius, Math.min(extent, maxX, maxY));
         const bounds = vertical < 0 ? upper : lower;
-        const desiredX = px + extent * vx - horizontal * run;
+        const desiredX = edgeX + extent * vx;
         if (!side) labelX = clamp(desiredX, bounds.left + bounds.gap + half, bounds.right - bounds.gap - half);
         else if (dx < 0) labelX = clamp(desiredX, bounds.margin + half, bounds.left - half);
         else labelX = clamp(desiredX, bounds.right + half, w - bounds.margin - half);
@@ -304,12 +305,15 @@ export function mountPortrait(portrait, metrics, transition) {
       button.style.transform='translate3d('+labelX+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
 
-      const length = span - pinRadius;
-      if (alpha > 0 && length > 4 && extent > pinRadius) {
-        const startX = edgeX + pinRadius * vx;
-        const startY = edgeY + pinRadius * vy;
-        const endX = edgeX + extent * vx;
-        const endY = edgeY + extent * vy;
+      const endX = labelX;
+      const endY = py - vertical * offset;
+      const guideX = endX - edgeX;
+      const guideY = endY - edgeY;
+      const distanceToLabel = Math.hypot(guideX, guideY);
+      const length = distanceToLabel - pinRadius;
+      if (alpha > 0 && length > 4 && guideY * vertical > 0 && extent > pinRadius) {
+        const startX = edgeX + pinRadius * guideX / distanceToLabel;
+        const startY = edgeY + pinRadius * guideY / distanceToLabel;
         const opacity = alpha * clamp((length - 4) / 10, 0, 1);
         const stroke = ctx.createLinearGradient(startX, startY, endX, endY);
         stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');

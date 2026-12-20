@@ -48,7 +48,8 @@ export function softRenderer(canvas, fields, maxResolution) {
     const shift = sin(u * Math.PI);
     const [ax, ay, bx, by] = conversation(questionTime);
     const blend = mix(.085, .04, reply);
-    const warp = 1 - dialog * (1 - reply);
+    const speech = dialog * (1 - reply);
+    const warp = 1 - speech;
     const focused = dialog * (1 - ease(3, 4, pos));
     const { left, right, light, merge, depth, scale } = state;
     const colorMix = ease(0, .55, merge);
@@ -112,7 +113,7 @@ export function softRenderer(canvas, fields, maxResolution) {
           : skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
         const temp = .5 + .5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * .95 + cx * 5));
-        let tint = folds, glint = temp, shimmer = 0;
+        let tint = folds, glint = temp, shimmer = 0, shine = 0;
         if (dialog > 0 && d > -.2 && inside < 1) {
           const radius = mix(.218, .191, side);
           const lx = (cx - mix(.344 + ax, .678 + bx, side)) / mix(.241, .212, side);
@@ -127,6 +128,15 @@ export function softRenderer(canvas, fields, maxResolution) {
           tint = ease(.18, .75, lum);
           glint = ease(.65, 1.08, lum);
           shimmer = temp;
+          if (speech > 0) {
+            const offset = -.075 + .018 * sin(.65 * t + side * 2.4);
+            const inner = mix(sample(fields[2], cx + offset - ax, py + .052 - ay),
+              sample(fields[3], cx + offset - bx, py + .052 - by), side);
+            const ribbon = v + .64 * u + .22 * sin(2.4 * u + .67 * time) - .18 * sin(.71 * time);
+            const reflection = exp(-19 * ribbon * ribbon - 1.5 * (u + .12) ** 2);
+            shine = speech * (reflection * (.24 + .52 * tint)
+              + exp(-44 * Math.abs(inner)) * (.32 + .34 * grazing));
+          }
         }
         for (let channel = 0; channel < 3; channel++) {
           let color = channel === 0 ? 100 + 93 * folds + 53 * temp
@@ -143,6 +153,8 @@ export function softRenderer(canvas, fields, maxResolution) {
             const dark = mix(first[channel + 9], second[channel + 9], side);
             const bubble = mix(dark, mix(main, sheen, shimmer), tint);
             color = mix(color, mix(bubble, light, glint), dialog);
+            const lit = color + light * shine;
+            color = lit <= 212 ? lit : max(color, 212 + 43 * (1 - exp(-(lit - 212) / 43)));
           }
           data[j + channel] = fade * color;
         }
@@ -187,7 +199,7 @@ export function softRenderer(canvas, fields, maxResolution) {
       // foreground with the source paths so the tails stay crisp on retina.
       c.fillStyle = 'black';
       c.fillRect(0, 0, canvas.width, canvas.height);
-      c.globalAlpha = .16;
+      c.globalAlpha = .25;
       c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
       c.globalAlpha = 1;
       const mask = new Path2D();

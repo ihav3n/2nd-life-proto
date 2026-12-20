@@ -256,7 +256,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
 
   header(guides, 'Линии карты', 'guides');
   guideControls.forEach(field => range(guides, field, () => settings.guides));
-  guides.append(element('p', '100% — исходная длина. В режиме «Авто» у каждой линии свой угол. При 0° линии вертикальны.', 'stand-inspection'));
+  guides.append(element('p', '100% — исходная длина. В режиме «Авто» линии идут к подписям. При ручной настройке угол ограничен доступным местом.', 'stand-inspection'));
   const showMap = element('button', 'Открыть карту', 'stand-play');
   showMap.type = 'button';
   showMap.addEventListener('click', () => onScene('portrait'));

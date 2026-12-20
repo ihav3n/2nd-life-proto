@@ -78,6 +78,7 @@
 }
 .signup-stage:has(form) h1 {
   font: 400 clamp(17px, 5.4cqw, 21px)/1.3 var(--speaker-font);
+  text-transform: uppercase;
   letter-spacing: 0;
   color: var(--secondary);
 }

@@ -126,6 +126,7 @@
   background: transparent;
   text-align: left;
   font: 400 clamp(13px, 3.65vw, 15px)/1.4 var(--speaker-font);
+  text-transform: uppercase;
   cursor: pointer;
 }
 .profile-editor-form > .settings-row::before {
@@ -162,6 +163,7 @@
   color: var(--text);
   transform-origin: bottom right;
   font: 400 14px/1.35 var(--speaker-font);
+  text-transform: uppercase;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {

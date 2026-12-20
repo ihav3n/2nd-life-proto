@@ -32,10 +32,15 @@ test('guest settings use a custom picker and keep uncommitted choices local', as
   const sheet = page.locator('#profile-editor');
   const picker = pronounPicker(sheet);
   await expect(sheet.locator('.settings-name svg, select')).toHaveCount(0);
+  for (const row of await sheet.locator('.settings-row').all()) {
+    await expect(row).toHaveCSS('font-family', /JetBrains Mono/);
+    await expect(row).toHaveCSS('text-transform', 'uppercase');
+  }
   await expect(sheet.locator('.primary-button')).toHaveText('Войти в аккаунт');
   await picker.click();
   const group = sheet.getByRole('radiogroup');
   await expect(group).toBeInViewport({ ratio: 1 });
+  await expect(group).toHaveCSS('text-transform', 'uppercase');
   await expect(group.getByRole('radio', { name: 'Не указывать' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(group).toBeHidden();

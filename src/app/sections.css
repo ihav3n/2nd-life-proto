@@ -72,6 +72,7 @@
   margin: 0;
   color: #c5c5ca;
   font: 400 14px/1.3 var(--speaker-font);
+  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 .profile-screen[data-no-portrait] {
@@ -174,7 +175,7 @@
   .profile-screen { gap: 10px; }
 }
 
-.portrait-axis-label { font: 400 15px var(--speaker-font); }
+.portrait-axis-label { font: 400 15px var(--speaker-font); text-transform: uppercase; }
 
 /* The map turns independently. Text and controls share the tabs' perspective. */
 .profile-screen :is(.onboarding-card-copy, #profile-start-quiz, .profile-settings,

@@ -8,7 +8,7 @@ const choicesForAddress = [
   ['Она / её', 'она/её'],
   ['Не указывать', ''],
 ];
-const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
+const questionMotifs = ['address', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
 export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {

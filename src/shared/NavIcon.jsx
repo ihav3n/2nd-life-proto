@@ -1,6 +1,6 @@
 import {
   ArrowBigUp, Backspace, Checkmark, ChevronDown, ChevronLeft, ChevronRight,
-  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, Signal3, User,
+  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, User,
 } from 'iconoteka-react';
 
 const icons = {
@@ -16,14 +16,13 @@ const icons = {
   hint: LightBulb,
   email: Mail,
   plus: Plus,
-  difficulty: Signal3,
   backspace: Backspace,
   shift: ArrowBigUp,
 };
 
-export function NavIcon({ name, size = 20, filled = false, weight = size < 18 ? 'regular' : 'light' }) {
+export function NavIcon({ name, size = 20, filled = false }) {
   const Icon = icons[name];
-  return <Icon size={size} weight={weight} variant={filled ? 'fill' : 'stroke'}
+  return <Icon size={size} weight={size < 18 ? 'regular' : 'light'} variant={filled ? 'fill' : 'stroke'}
     data-icon={name} aria-hidden="true" focusable="false" />;
 }
 
@@ -33,7 +32,6 @@ export function IconTemplates() {
   return (
     <div id="icon-templates" hidden>
       <NavIcon name="plus" size={15} />
-      <NavIcon name="difficulty" size={20} weight="medium" />
       <NavIcon name="down" size={12} />
     </div>
   );

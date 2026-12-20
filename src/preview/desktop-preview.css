@@ -301,12 +301,14 @@
   color: #efefef;
   text-align: center;
   font: 12px var(--speaker-font);
+  text-transform: uppercase;
 }
 .stand-color input:disabled { opacity: .6; cursor: default; }
 .stand-inspection {
   min-height: 1em;
   color: #b6b6b6;
   font: 400 11px/1.45 var(--speaker-font);
+  text-transform: uppercase;
 }
 .stand-inspection:empty { display: none; }
 .stand-group summary {
@@ -325,6 +327,7 @@
 .stand-range output {
   color: #b6b6b6;
   font: 400 11px/1.3 var(--speaker-font);
+  text-transform: uppercase;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -373,5 +376,5 @@
 .curve-plot button:active { cursor: grabbing; z-index: 1; }
 .curve-plot button::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #b2c9d6; }
 .curve-plot button:last-child::before { background: #e6bf99; }
-.curve-values { font: 10px/1.5 var(--speaker-font); color: #b2c9d6; gap: 8px; }
+.curve-values { font: 10px/1.5 var(--speaker-font); text-transform: uppercase; color: #b2c9d6; gap: 8px; }
 .curve-values output:last-child { color: #e6bf99; text-align: right; }

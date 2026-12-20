@@ -48,8 +48,10 @@ export function Dialogue() {
       <footer className="call-footer talk-dock">
         <div id="practice-suggestions" role="group" aria-label="Готовые ответы" hidden>
           <p>Нажмите, чтобы отправить</p>
-          <button type="button" className="case-phrase" />
-          <button type="button" className="case-phrase" />
+          <div className="practice-phrases">
+            <button type="button" className="case-phrase" />
+            <button type="button" className="case-phrase" />
+          </div>
           <button type="button" className="text-button" id="custom-reply">Написать свой ответ</button>
         </div>
         <div className="talk-composer" id="practice-composer" hidden>

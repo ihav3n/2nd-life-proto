@@ -35,7 +35,7 @@ function caseOptions(item, startButton, syncPreview) {
   status.setAttribute('role', 'status');
   const levelButton = document.createElement('button');
   const levelLabel = document.createElement('span');
-  levelButton.append(makeNavIcon('difficulty'), levelLabel, makeNavIcon('down'));
+  levelButton.append(levelLabel, makeNavIcon('down'));
   levelButton.type = 'button';
   levelButton.className = 'case-level';
   levelButton.setAttribute('aria-haspopup', 'dialog');

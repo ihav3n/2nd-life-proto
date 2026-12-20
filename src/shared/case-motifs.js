@@ -16,9 +16,9 @@ export function makeCaseMotif(kind) {
 
   switch (kind) {
     case 'eye':
-      curve('M22 50 Q52 36 80 15 Q108 36 138 50 Q108 64 80 85 Q52 64 22 50Z');
-      rings(4, (i) => ellipse(80, 50, 12 + i * 4, 16 + i * 6));
-      node(22, 50); node(80, 50, 5); node(138, 50);
+      curve('M24 50 C43 31 62 22 80 22 S117 31 136 50 C117 69 98 78 80 78 S43 69 24 50Z');
+      ellipse(80, 50, 18, 19);
+      node(80, 50, 5);
       break;
     case 'folds':
       rings(10, (i) => ellipse(44 + i * 8, 50, 30, 35));
@@ -29,12 +29,20 @@ export function makeCaseMotif(kind) {
       curve('M41 74 121 23'); node(41, 74); node(121, 23); node(80, 50);
       break;
     case 'wave':
-      rings(5, (i) => curve(`M29 ${43 + i * 4}C51 ${-10 + i * 6} 66 ${28 + i * 3} 78 52S107 ${108 - i * 6} 116 49 132 30 136 ${49 + i * 3}`));
-      node(29, 51); node(78, 52); node(136, 55);
+      rings(5, (i) => {
+        const rise = 24 + i * 7;
+        curve(`M24 50 C43 ${50 - rise} 61 ${50 - rise} 80 50 S117 ${50 + rise} 136 50`);
+      });
+      node(24, 50); node(80, 50); node(136, 50);
       break;
     case 'rings':
       rings(5, (i) => ellipse(80, 70 - i * 4, 7 + i * 6, 8 + i * 8));
       curve('M34 77h92'); node(34, 77); node(80, 77); node(126, 77);
+      break;
+    case 'address':
+      curve('M36 21 H65 A14 14 0 0 1 79 35 V42 A14 14 0 0 1 65 56 H46 L34 65 V56 A14 14 0 0 1 22 42 V35 A14 14 0 0 1 36 21Z');
+      curve('M95 44 H124 A14 14 0 0 1 138 58 V65 A14 14 0 0 1 126 79 V88 L114 79 H95 A14 14 0 0 1 81 65 V58 A14 14 0 0 1 95 44Z');
+      curve('M36 38.5 H65 M95 61.5 H124');
       break;
     case 'overlap':
       ellipse(62, 50, 30, 29); ellipse(98, 50, 30, 29);

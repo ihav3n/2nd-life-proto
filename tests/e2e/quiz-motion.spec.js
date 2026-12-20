@@ -20,7 +20,7 @@ test('question steps crossfade in both directions with answers following the pro
     const chart = document.querySelector('#quiz-offer .quiz-chart');
     const slide = document.querySelector('#quiz-offer').getAnimations()[0].effect;
     const end = new DOMMatrix(slide.getKeyframes().at(-1).transform);
-    const draw = document.querySelector('#quiz-motif ellipse').getAnimations()[0].effect;
+    const draw = document.querySelector('#quiz-motif path').getAnimations()[0].effect;
     return {
       scale: end.a, x: end.m41,
       chartAnimations: chart.getAnimations().length,

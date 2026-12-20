@@ -1,12 +1,14 @@
 #call[data-guided] {
   --orb-space: clamp(68px, 42dvh - 166px, 220px);
+  --orb-display-size: min(65vw, calc(var(--orb-space) * 1.28));
 }
 #call[data-guided] .presence {
   grid-area: 1 / 1;
-  width: min(60vw, var(--orb-space));
-  height: var(--orb-space);
+  width: var(--orb-display-size);
+  height: var(--orb-display-size);
   align-self: start;
-  margin-top: calc(var(--scene-top) + 60px + max(0px, 8dvh - 48px));
+  margin-top: calc(var(--scene-top) + 60px + max(0px, 8dvh - 48px)
+    + (var(--orb-space) - var(--orb-display-size)) / 2);
   translate: none;
 }
 #call[data-guided] .talk-scroll {
@@ -18,8 +20,9 @@
 #call[data-guided] .talk-live .talk-message { translate: none; }
 #call[data-guided] .talk-dock { grid-row: 2; }
 #practice-suggestions {
+  --suggestion-gap: 8px;
   display: grid;
-  gap: 8px;
+  gap: var(--suggestion-gap);
   max-height: 53dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -32,6 +35,11 @@
   font: 400 10px/1.5 var(--speaker-font);
   letter-spacing: .06em;
   text-transform: uppercase;
+}
+.practice-phrases {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--suggestion-gap);
 }
 .case-phrase {
   min-height: 48px;
@@ -57,5 +65,5 @@
 }
 @media (max-height: 680px) {
   .case-phrase { padding: 10px 12px; }
-  #practice-suggestions { gap: 5px; }
+  #practice-suggestions { --suggestion-gap: 5px; }
 }

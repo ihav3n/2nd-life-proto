@@ -162,7 +162,6 @@
   padding: 0;
 }
 .case-options button:focus-visible { outline-offset: -2px; }
-.case-level [data-icon="difficulty"] { margin: -4px -4px 0 0; }
 .case-hints span {
   display: flex;
   align-items: center;
