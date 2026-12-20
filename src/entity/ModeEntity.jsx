@@ -4,14 +4,15 @@ import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
-import { modePalettes, practiceAppearance } from './mode-appearance.js';
+import { modePalettes, modeAppearance } from './mode-appearance.js';
 
 // Approximate the opening card's light when WebGL is unavailable.
 const opalFallback = [[135, 164, 222], [199, 183, 251], [255, 242, 240], [142, 175, 229]];
+const dropShape = [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ];
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
-  practice: [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ],
-  reflection: [ 12, .94, 1.13, 43, 57, 47, 53, 61, 45, 55, 39 ],
+  practice: dropShape,
+  reflection: dropShape,
 };
 const mix = (from, to, progress) => from.map((value, index) => value + (to[index] - value) * progress);
 
@@ -88,10 +89,10 @@ export function createModeArtwork(layer, model) {
       const key = mode === dialogueArtwork ? 'dialogue' : mode.id;
       const original = key === 'practice' && tuning?.originalPractice;
       const palette = original ? mode.colors : tuning?.palettes[key] ?? mode.colors;
-      const defaults = key === 'practice' ? practiceAppearance(original) : undefined;
+      const defaults = modeAppearance(key, original);
       const edited = original ? undefined : tuning?.appearances[key];
       const settings = {
-        surfaceFocus: 0, opal: 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
+        surfaceFocus: 0, opal: 0, paletteTint: 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
         ...preset.settings, ...defaults?.settings, ...edited?.settings,
       };
       const colors = palette.map((hex) => {
@@ -102,7 +103,7 @@ export function createModeArtwork(layer, model) {
         palette: colors.flatMap(rgbToOklab),
         colors: key === 'practice' ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
-        fallback: key === 'practice' ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
+        fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
         appearance: {
           settings,
           lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },

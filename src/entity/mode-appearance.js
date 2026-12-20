@@ -36,6 +36,13 @@ export const practiceMenuAppearance = {
   },
 };
 
-export function practiceAppearance(original) {
+const reflectionAppearance = {
+  ...practiceMenuAppearance,
+  settings: { ...practiceMenuAppearance.settings, paletteTint: 1 },
+};
+
+export function modeAppearance(mode, original = false) {
+  if (mode === 'reflection') return reflectionAppearance;
+  if (mode !== 'practice') return undefined;
   return original ? originalPractice : practiceMenuAppearance;
 }

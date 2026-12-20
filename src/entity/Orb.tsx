@@ -53,7 +53,7 @@ export interface OrbProps {
   camera?: { depth: number };
   appearance?: { current?: {
     settings: Partial<Pick<OrbProps, 'blobScale' | 'duration' | 'flow' | 'turbulence' | 'wobble' | 'softness' | 'chroma' | 'refraction' | 'glow' | 'surfaceFocus' | 'opal'>>
-      & { haloDensity?: number; haloBlur?: number; highlightBrightness?: number };
+      & { paletteTint?: number; haloDensity?: number; haloBlur?: number; highlightBrightness?: number };
     lighting: typeof defaultLighting;
     rotation: typeof defaultRotation;
   } };
@@ -186,6 +186,7 @@ uniform float uAberr;
 uniform float uGrain;
 uniform float uSoft;
 uniform float uOpal;
+uniform float uPaletteTint;
 uniform float uOpalTime;
 uniform float uHighlightBrightness;
 uniform float uWobble;
@@ -435,6 +436,16 @@ void main() {
       + uHighlightBrightness * (vec3(1.12,.84,.68) * flare + vec3(.54,.46,.58) * glint));
     pearl = mix(pearl, surface, uSurfaceFocus);
     float luminance = dot(pearl, vec3(.2126, .7152, .0722));
+    // Carry the same moving light through the swipe, tinting its shadows
+    // and highlights with the reflection palette.
+    if (uPaletteTint > 0.) {
+      vec3 shadow = mix(uLab[3], uLab[0], waves.y);
+      vec3 tint = mix(shadow, uLab[1], smoothstep(.3, .78, luminance));
+      tint = mix(tint, uLab[2], smoothstep(.75, 1.17, luminance));
+      tint.x = clamp(.15 + .79 * luminance, 0., 1.);
+      vec3 sky = linearToSrgb(max(vec3(0.), oklabToLinear(tint)));
+      pearl = mix(pearl, sky, uPaletteTint);
+    }
     pearl = mix(vec3(luminance), pearl, clamp(uChroma / .07, 0., 1.6));
     vec3 peak = max(pearl - .83, 0.);
     pearl = min(pearl, .83) + .17 * (1. - exp(-peak / .17));
@@ -455,7 +466,7 @@ void main() {
     // Limit coverage to the moving contour. Keep the original volume inside.
     float feather = max(.028, 1.05 * pixelWidth);
     float body = 1. - smoothstep(.94 - feather, .94 + feather, r);
-    fragColor *= mix(1., body, uSurfaceFocus);
+    fragColor *= mix(1., body, uSurfaceFocus * (1. - smoothstep(0., .55, uDive)));
   }
   if (daylight > 0.) fragColor = mix(fragColor, vec4(interior, 1.), daylight);
   if (morph > 0.) {
@@ -629,6 +640,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       soft: at("uSoft"),
       surfaceFocus: at("uSurfaceFocus"),
       opal: at("uOpal"),
+      paletteTint: at("uPaletteTint"),
       opalTime: at("uOpalTime"),
       highlightBrightness: at("uHighlightBrightness"),
       wobble: at("uWobble"),
@@ -686,6 +698,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.uniform1f(u.soft, c.softness);
       gl.uniform1f(u.surfaceFocus, c.surfaceFocus);
       gl.uniform1f(u.opal, c.opal);
+      gl.uniform1f(u.paletteTint, uploadedAppearance?.settings.paletteTint ?? 0);
       gl.uniform1f(u.highlightBrightness, (uploadedAppearance?.settings.highlightBrightness ?? 100) / 100);
       gl.uniform1f(u.wobble, c.wobble);
       gl.uniform1f(u.glow, c.glow);

@@ -1,6 +1,6 @@
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
-import { modePalettes, practiceAppearance } from '../entity/mode-appearance.js';
+import { modePalettes, modeAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { dropControls, highlightControls, motionControls, normalizeStandSettings, readStandSettings,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
@@ -46,7 +46,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const comparing = () => paletteTarget === 'practice' && settings.drop.originalPractice;
   const dropAppearance = () => comparing() ? { settings: {}, lighting: {}, rotation: {} } : settings.drop.appearances[paletteTarget];
   const dropDefault = (group, key, fallback) =>
-    (paletteTarget === 'practice' ? practiceAppearance(comparing())[group]?.[key] : undefined) ?? fallback;
+    modeAppearance(paletteTarget, comparing())?.[group]?.[key] ?? fallback;
   function showPalette(target) {
     paletteTarget = target;
     refreshers.forEach(refresh => refresh());
@@ -179,7 +179,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const editable = drop.querySelectorAll('.stand-group input, .stand-group select, .stand-swatches input');
   refreshers.push(() => {
     versionField.hidden = paletteTarget !== 'practice';
-    highlights.parentElement.hidden = paletteTarget !== 'practice' || comparing();
+    highlights.parentElement.hidden = paletteTarget === 'dialogue' || comparing();
     version.value = comparing() ? 'original' : 'current';
     editable.forEach(control => { control.disabled = comparing(); });
   });
