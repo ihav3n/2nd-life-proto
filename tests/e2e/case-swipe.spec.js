@@ -23,6 +23,8 @@ test('dragging from Start moves only visible cases and leaves the action usable'
   await page.mouse.move(90, y, { steps: 6 });
   expect(await distant.getAttribute('style')).toBe(before);
   expect(await blur()).toBe('none');
+  // A tilted card extends below the carousel while the finger is down.
+  await expect(stage).toHaveCSS('overflow-y', 'visible');
   await expect(active.locator('.case-motif')).toHaveCSS('will-change', /opacity/);
   await page.mouse.up();
   await expect(active.locator('h2')).toHaveText('«Я ухожу»');
