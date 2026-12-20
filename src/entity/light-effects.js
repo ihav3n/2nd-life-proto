@@ -188,7 +188,11 @@ void main() {
     int level = int(haloLod);
     vec2 haloUv = .5 + (uv - .5) * .89;
     vec3 halo = mix(smoothMip(haloUv, level), smoothMip(haloUv, min(level + 1, int(limit))), fract(haloLod));
-    halo *= min(1., strength * .88);
+    // A tighter, slightly lower reflection follows the same moving silhouette.
+    vec2 reflectedUv = .5 + (uv - .5) * .917 + vec2(.003, .014);
+    float reflectionLod = max(0., log2(nearest * .012));
+    vec3 reflection = textureLod(uScene, reflectedUv, reflectionLod).rgb;
+    halo = (halo * .48 + reflection * .52) * min(1., strength);
     bloom = mix(bloom, halo, uContour * (1. - green.a));
   }
   bloom *= support;
