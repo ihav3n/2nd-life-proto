@@ -7,27 +7,26 @@ export const modePalettes = {
   dialogue: preset.palette,
 };
 
-export const practiceMenuAppearance = {
+const originalPractice = {
   settings: {
     blobScale: 3.5,
     duration: 7,
     flow: .71,
     turbulence: 1,
     wobble: 2.7,
-    softness: .13,
-    surfaceFocus: 1,
+    softness: .34,
+    surfaceFocus: 0,
     chroma: .07,
     refraction: .85,
-    glow: .52,
+    glow: .8,
   },
-  lighting: { intensity: .24, size: .44, dispersion: .2 },
+  lighting: { intensity: .9, size: .35 },
   rotation: { speed: 18 },
 };
 
-const originalPractice = {
-  settings: { ...practiceMenuAppearance.settings, surfaceFocus: 0, softness: .34, glow: .8 },
-  lighting: { intensity: .9, size: .35 },
-  rotation: practiceMenuAppearance.rotation,
+export const practiceMenuAppearance = {
+  ...originalPractice,
+  settings: { ...originalPractice.settings, surfaceFocus: 1 },
 };
 
 export function practiceAppearance(original) {

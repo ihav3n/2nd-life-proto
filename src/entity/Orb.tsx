@@ -89,7 +89,7 @@ export interface OrbProps {
   size?: number | string;
   /** Edge feather. `0` still resolves to about 1.5 device pixels. */
   softness?: number;
-  /** Strength of the readable outer contour and the interior glint. */
+  /** Strength of the moving silhouette mask. */
   surfaceFocus?: number;
   /** Specular highlight strength. */
   specular?: number;
@@ -391,35 +391,6 @@ void main() {
   vec3 outCol=linearToSrgb(plasmaToneMap(volume.rgb));
   float alpha=max(volume.a,max(outCol.r,max(outCol.g,outCol.b)));
   outCol/=max(alpha,.0001);
-  if (uSurfaceFocus > 0.) {
-    // Use the warped surface for coverage, independent of the light inside.
-    float radius = .94;
-    float feather = max(.005 + uSoft * .025, .55 * pixelWidth);
-    float body = 1. - smoothstep(radius - feather, radius + feather, r);
-    vec2 surface = uv / radius;
-    float height = sqrt(max(0., 1. - dot(surface, surface)));
-    // Drift a broad pool of light beneath the rotating volume.
-    vec2 pool = surface - vec2(.37 * cos(uPhase), .42 * sin(uPhase));
-    pool.y += .18 * sin(3. * pool.x + uPhase);
-    float pearl = exp(-dot(pool * vec2(2.2, 4.), pool));
-    float mist = exp(-dot(pool, pool) * 1.4);
-    vec3 light = outCol * alpha;
-    float radiance = dot(light, vec3(.3, .6, .1));
-    float warmth = smoothstep(.47, .93, radiance + .16 * pearl);
-    vec3 tint = mix(vec3(.75, .83, 1.06), vec3(1.22, 1.01, .94), warmth);
-    vec3 lit = light * tint * (.82 + .23 * height);
-    lit += vec3(.08, .10, .16) + height * (vec3(.31, .19, .30) * pearl + vec3(.12, .15, .20) * mist);
-    // Compress only the brightest intersections to preserve the light's shape.
-    vec3 peak = max(lit - .82, 0.);
-    lit = min(lit, .82) + .18 * (1. - exp(-peak / .18));
-    // Keep a low-energy halo outside without amplifying thin, bright layers.
-    float surfaceAlpha = mix(alpha * .08, 1., body);
-    vec3 surfaceColor = mix(outCol * alpha * .08, lit, body);
-    vec3 color = mix(outCol * alpha, surfaceColor, uSurfaceFocus);
-    alpha = mix(alpha, surfaceAlpha, uSurfaceFocus);
-    outCol = color / max(alpha, .0001);
-  }
-
   // Grain plus an always-on deband dither, stepped to 24 frames per loop so it
   // animates without breaking the seam.
   int frame = int(uPhase / TAU * 24.0);
@@ -428,6 +399,12 @@ void main() {
 
   outCol = clamp(outCol, 0.0, 1.0);
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
+  if (uSurfaceFocus > 0.) {
+    // Limit coverage to the moving contour. Keep the original volume inside.
+    float feather = max(.00825, .55 * pixelWidth);
+    float body = 1. - smoothstep(.94 - feather, .94 + feather, r);
+    fragColor *= mix(1., body, uSurfaceFocus);
+  }
   if (daylight > 0.) fragColor = mix(fragColor, vec4(interior, 1.), daylight);
   if (morph > 0.) {
     fragColor = mix(fragColor, portraitColor(chartPoint, volume, coverage), smoothstep(.05, 1., morph));
@@ -703,7 +680,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      lens.end(light);
+      lens.end(light, live?.settings.surfaceFocus ?? 0);
     };
 
     let phase = 0;
