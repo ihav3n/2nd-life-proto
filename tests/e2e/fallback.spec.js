@@ -2,6 +2,24 @@ import { expect, test } from '@playwright/test';
 
 test.use({ launchOptions: { args: ['--disable-webgl'] } });
 
+test('the reflection replay shows the light contour without WebGL and respects reduced motion', async ({ page }) => {
+  await page.goto('/?desk=1&scene=reflection&replay=dive');
+  const phone = page.frameLocator('iframe');
+  const material = phone.locator('.mode-material');
+  await expect(phone.locator('#reflection-screen')).toHaveAttribute('data-state', 'chat');
+  await expect(material.locator('canvas')).toHaveCount(0);
+  const contour = () => material.evaluate(node => {
+    const style = getComputedStyle(node, '::after');
+    return [style.content !== 'none', style.animationName];
+  });
+  await expect.poll(contour).toEqual([true, 'none']);
+  await phone.locator('#reflection-composer .talk-keyboard').press('Escape');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(contour).toEqual([true, 'reflection-drift']);
+  await phone.locator('[data-space="reflection"]').click();
+  await expect.poll(contour).toEqual([false, 'none']);
+});
+
 test('the practice screen shows the CSS fallback', async ({ page }) => {
   await page.goto('/?desk=1&scene=home');
   const phone = page.frameLocator('iframe');

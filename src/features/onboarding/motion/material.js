@@ -1,3 +1,4 @@
+import { reflectionInteriorGLSL } from '../../../entity/reflection-interior.js';
 import { plasmaVolumeGLSL } from '../../../entity/plasma-volume.js';
 import { size, conversation } from './shapes.js';
 
@@ -121,27 +122,7 @@ vec3 pigment(vec2 v,float side,float field){
  return mix(color,pearl,clamp(.61*gleam+.41*rim+.25*fold,0.,1.));
 }
 
-// Successive sheets of refracted light drift at different depths.
-vec3 interior(vec2 v){
- float t=time*.41;
- vec2 q=v+vec2(.035*sin(t),.04*cos(.84*t));
- float glow=exp(-dot(q,q)*5.);
- vec3 color=mix(vec3(.72,.89,.98),vec3(.985,1.,1.),glow);
- for(int i=0;i<4;i++){
-   float n=float(i);
-   float angle=n*1.93+.32*sin(t*.61+n);
-   vec2 l=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*q;
-   l.y+=.12*cos(3.*l.x+t+n);
-   l.x+=.055*sin(4.2*l.y-t+n);
-   float shell=length(l*vec2(.81,1.24))-(.27+.092*n+.067*sin(t+n));
-   float strength=.28+.72*smoothstep(-.15,.4,l.x);
-   float blue=exp(-34.*shell*shell)*strength;
-   float white=exp(-144.*pow(abs(shell+.09),2.))*strength;
-   color=mix(color,vec3(.19,.63,.94),.58*blue);
-   color=mix(color,vec3(.98,1.,1.),.89*white);
- }
- return mix(color,vec3(.862,.937,.98),.86*smoothstep(.16,1.12,v.y));
-}
+${reflectionInteriorGLSL}
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -150,7 +131,7 @@ float hash(vec2 p){
 void main(){
  vec2 pt=vec2(uv.x,1.-uv.y);
  if(camera.x>=.999){
-   vec3 light=interior((pt-.5)*camera.y);
+   vec3 light=reflectionInterior((pt-.5)*camera.y,time);
    frag=vec4(light+(hash(gl_FragCoord.xy)-.5)*.009,1.);
    return;
  }
@@ -249,7 +230,7 @@ void main(){
  }
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
-   col=mix(col,interior((pt-.5)*camera.y*(1.92-.92*camera.x)),dive);
+   col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
  }
  vec3 opal=ink*(.76+.28*fold)+base*(.09+.22*mist)*skin;
  opal+=vec3(.28,.17,.065)*exp(-46.*pow(abs(p.y-.68+.2*sin(5.*p.x-.68*t)),2.))*skin;

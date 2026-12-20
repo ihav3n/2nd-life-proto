@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createColorTransition, defaultTransition, transitionGLSL } from './color-transition.js';
 import { defaultLighting, createLensPass } from './light-effects.js';
 import { createReactionUniforms, reactionsGLSL } from './entity-reactions.js';
+import { reflectionInteriorGLSL } from './reflection-interior.js';
 import { plasmaVolumeGLSL } from './plasma-volume.js';
 import { createPortraitUniforms, portraitFieldGLSL, type createPortraitField } from './portrait-field.js';
 import { defaultRotation, createCloudRotationUniforms, createCloudView } from './cloud-rotation.js';
@@ -156,6 +157,7 @@ precision highp int;   // the hash needs full 32-bit ints
 
 uniform vec2  uRes;
 uniform float uPhase;
+uniform float uReflectionTime;
 uniform vec3  uLab[4];
 uniform float uCount;
 uniform float uScaleN;
@@ -183,6 +185,7 @@ ${transitionGLSL}
 ${reactionsGLSL}
 ${plasmaVolumeGLSL}
 ${portraitFieldGLSL}
+${reflectionInteriorGLSL}
 
 const float TAU = 6.28318530718;
 const float RAD = 0.62;         // leave room for the more fluid, asymmetric silhouette
@@ -290,6 +293,18 @@ vec3 emotionalLinear(vec3 lab){return emotionalLinearLayer(lab,smoothstep(.56,.7
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
+  float daylight = smoothstep(.57, .90, uDive);
+  vec3 interior = vec3(0.);
+  if (daylight > 0.) {
+    // Match the fifth card's 46dvh artwork inside the 118dvh camera square.
+    // Keep the luminous center above the answer and the quieter edge below it.
+    vec2 point = reactToInput(uv) * vec2(1., -1.) * (1.18 / (.46 * 2.)) + vec2(0., .29);
+    interior = reactiveLight(reflectionInterior(point, uReflectionTime));
+    if (daylight == 1.) {
+      fragColor = vec4(interior, 1.);
+      return;
+    }
+  }
   vec2 chartPlane = uv;
   float morph = smoothstep(0., 1., uPortrait);
   vec2 chartUV = vec2(.5, -.5) * chartPlane + .5;
@@ -378,24 +393,7 @@ void main() {
 
   outCol = clamp(outCol, 0.0, 1.0);
   fragColor = vec4(reactiveLight(outCol) * alpha, alpha);
-  float daylight = smoothstep(.57, .90, uDive);
-  if (daylight > .001) {
-    // Inside the drop, transmitted daylight lights the medium from behind.
-    // The ray-marched folds still set where the light concentrates.
-    vec3 sky = mix(vec3(1.0), linearToSrgb(oklabToLinear(uLab[1])), .68);
-    vec3 pearl = vec3(1.0, .989, .958);
-    float radiance = dot(outCol * alpha, vec3(.2126, .7152, .0722));
-    float scattered = smoothstep(.07, .76, radiance);
-    vec2 fromCenter = (chartPlane - vec2(.02, .10)) * vec2(1.48, 1.0);
-    float reach = length(fromCenter);
-    float bearing = atan(fromCenter.y, fromCenter.x + .00001);
-    float lobe = .64 + .24 * cos(bearing * 3.0 - uPhase) + .12 * cos(bearing * 5.0 + uPhase * 2.0);
-    float outwardLight = exp(-reach * reach * 3.1) * (.58 + .42 * lobe);
-    float vignette = smoothstep(.43, .96, reach);
-    vec3 interior = mix(sky, pearl, clamp(.11 + .66 * scattered + .25 * outwardLight, 0.0, 1.0));
-    interior = mix(interior, sky * vec3(.92, .98, 1.0), vignette * .33);
-    fragColor = mix(fragColor, vec4(interior, 1.0), daylight);
-  }
+  if (daylight > 0.) fragColor = mix(fragColor, vec4(interior, 1.), daylight);
   if (morph > 0.) {
     fragColor = mix(fragColor, portraitColor(chartPoint, volume, coverage), smoothstep(.05, 1., morph));
   }
@@ -571,6 +569,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       colorMotion: at('uColorMotion'),
       portrait: at('uPortrait'),
       dive: at('uDive'),
+      reflectionTime: at('uReflectionTime'),
     };
     const portraitUniforms = createPortraitUniforms(gl, program);
 
@@ -625,6 +624,7 @@ export default function Orb({ className, size = 240, transition = defaultTransit
     let renderWidth = 0, renderHeight = 0;
     let hasSize = false;
     let lastDive = 0, lastPortrait = 0;
+    let reflectionTime = 0;
 
     const draw = () => {
       if (!hasSize) return;
@@ -632,7 +632,11 @@ export default function Orb({ className, size = 240, transition = defaultTransit
       const live = appearanceRef.current?.current;
       const map = portraitRef.current;
       const lighting = live?.lighting ?? lightingRef.current;
-      const light = map?.amount ? { ...lighting, intensity: lighting.intensity * (1 - map.amount) } : lighting;
+      lastDive = cameraRef.current?.depth ?? 0;
+      lastPortrait = map?.amount ?? 0;
+      // The interior already carries its own highlights. Fade out the exterior bloom.
+      const fade = Math.max(lastPortrait, lastDive);
+      const light = fade ? { ...lighting, intensity: lighting.intensity * (1 - fade) } : lighting;
       lens.begin(light, renderWidth, renderHeight);
       if (live !== uploadedAppearance) pushConfig();
       pushReactions(time, reduce.matches, reactionsRef.current);
@@ -647,9 +651,8 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         gl.uniform3fv(u.lab, new Float32Array(lab));
         gl.uniform4fv(u.colorMotion, frame.motion);
       }
-      lastDive = cameraRef.current?.depth ?? 0;
-      lastPortrait = map?.amount ?? 0;
       gl.uniform1f(u.dive, lastDive);
+      if (lastDive > 0) gl.uniform1f(u.reflectionTime, reflectionTime);
       gl.uniform1f(u.portrait, lastPortrait);
       if (map?.field && map.amount > 0) portraitUniforms.upload(map.field);
       gl.clearColor(0, 0, 0, 0);
@@ -685,6 +688,10 @@ export default function Orb({ className, size = 240, transition = defaultTransit
         return;
       }
       const duration = appearanceRef.current?.current?.settings.duration ?? config.current.duration;
+      // The refracted layers drift continuously across the orb's phase wrap.
+      if (!reduce.matches && cameraRef.current?.depth) {
+        reflectionTime += pending / 1000 * config.current.duration / duration;
+      }
       phase = reduce.matches ? 0 : (phase + pending / 1000 / duration) % 1;
       pending = 0;
       gl.uniform1f(u.phase, phase * TAU);

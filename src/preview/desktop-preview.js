@@ -36,6 +36,7 @@ export function mountDesktopPreview() {
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
   let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
   if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) scene = 'home';
+  const initialReplay = standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
@@ -117,6 +118,7 @@ export function mountDesktopPreview() {
     url.searchParams.set('device', device);
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
+    if (scene !== initialReplay?.scene) url.searchParams.delete('replay');
     if (zoom === null) url.searchParams.delete('zoom');
     else url.searchParams.set('zoom', String(zoom));
     if (tool === 'view') url.searchParams.delete('tool');
@@ -213,7 +215,7 @@ export function mountDesktopPreview() {
   zoomPicker.value = zoom === null ? 'fit' : String(zoom);
   frame.addEventListener('load', connectFrameStatus);
   layout();
-  loadScene();
+  loadScene(initialReplay?.id);
   new ResizeObserver(layout).observe(scroll);
 
   devicePicker.addEventListener('change', () => {
