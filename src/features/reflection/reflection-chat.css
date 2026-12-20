@@ -81,7 +81,7 @@
   top: var(--talk-focus-y);
   left: 50%;
   width: calc(100% - var(--scene-gutter) * 2);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) var(--tab-copy-pose, );
 }
 .reflection-welcome-copy .talk-line {
   font-size: var(--talk-focus-size);
@@ -91,7 +91,10 @@
   position: absolute;
   top: var(--talk-reply-y);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) var(--tab-copy-pose, );
+}
+.reflection-transcript .talk-exchange {
+  transform: var(--tab-copy-pose, none);
 }
 .reflection-screen:focus { outline: none; }
 .reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {

@@ -468,6 +468,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     tabs.style.setProperty('--fade-opacity',
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, Math.max(modeIndex('practice'), position));
+    tiltTabCopy(source, -offset);
+    tiltTabCopy(destination, direction - offset);
     if (map) {
       // Viewed from outside, the inner edges of the two faces are nearer.
       // Keep both visible around the midpoint, even on a narrow phone.
@@ -479,8 +481,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practiceScreen.style.translate = `${78 * profileWeight}% 0`;
       profile.style.opacity = String(1 - practiceWeight ** 2);
       practiceScreen.style.opacity = String(1 - profileWeight ** 2);
-      tiltTabCopy(profile, -practiceWeight);
-      tiltTabCopy(practiceScreen, profileWeight);
       map.style.transform = `translateX(${-22 * practiceWeight + 100 * arc}%) perspective(900px)
         translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${mapTilt}deg)`;
 

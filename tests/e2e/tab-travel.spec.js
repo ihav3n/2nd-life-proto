@@ -97,15 +97,24 @@ test('the shelf follows tab swipes, including cancellation and a return from ref
   expect(opacity).toBeLessThan(1);
   expect(await fadeOpacity(tabs)).toBeLessThan(shelfFade);
   await expect(page.locator('#reflection-screen')).toHaveJSProperty('inert', true);
+  const reflectionCopySlopes = () => shell.evaluate(node =>
+    ['#reflection-welcome-copy', '#reflection-start', '[data-space="reflection"] span']
+      .map(selector => new DOMMatrix(getComputedStyle(node.querySelector(selector)).transform).m13));
+  const [copyDuringDrag, buttonDuringDrag, tabDuringDrag] = await reflectionCopySlopes();
+  expect(Math.abs(tabDuringDrag)).toBeGreaterThan(.1);
+  expect(copyDuringDrag).toBeCloseTo(tabDuringDrag, 4);
+  expect(buttonDuringDrag).toBeCloseTo(tabDuringDrag, 4);
   await page.mouse.move(196, y, { steps: 5 });
   await page.mouse.up();
   await expect(page.locator('#reflection-screen')).toBeHidden();
+  expect((await reflectionCopySlopes()).slice(0, 2)).toEqual([0, 0]);
   await expect(practice).toHaveCSS('opacity', '1');
   await expect.poll(() => fadeOpacity(tabs)).toBe(shelfFade);
   await page.mouse.down();
   await page.mouse.move(70, y, { steps: 6 });
   await page.mouse.up();
   await expect(shell).toHaveAttribute('data-view', 'reflection');
+  expect(await reflectionCopySlopes()).toEqual([0, 0, 0]);
   expect(await fadeOpacity(tabs)).toBe(0);
   await page.locator('[data-space="practice"]').click();
   await expect(shell).toHaveAttribute('data-view', 'chooser');
