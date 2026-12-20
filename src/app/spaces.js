@@ -394,6 +394,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
     }
+    travel.map?.style.removeProperty('transform');
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
     travel = null;
@@ -423,36 +424,52 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       scene.preview(panels[to].dataset.scenePanel);
       if (to === 1) chooser.show(false, true);
       if (to === 2) reflection.show(false);
-      const practice = chooser.artworkPose(boxBetween);
-      // The drop exits to the right as the profile enters from the left.
-      // Anchor both directions to the same point, including a scrolled shelf.
-      const offscreen = {
-        rect: { ...practice.rect, left: shell.getBoundingClientRect().right },
-        opacity: 0,
-      };
-      travel = {
-        source: panels[from], destination: panels[to], direction,
-        start: from === 0 ? offscreen : origin ?? tabPose(from),
-        end: to === 0 ? offscreen : tabPose(to),
-        depth: reflectionDepth,
-      };
+      if (from === 0 || to === 0) {
+        const map = profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart.querySelector('.volume-scene');
+        travel = {
+          source: panels[from], destination: panels[to], direction, map,
+          practice: from === 1 && origin ? origin : tabPose(1),
+          width: shell.clientWidth,
+        };
+      } else {
+        travel = {
+          source: panels[from], destination: panels[to], direction,
+          start: origin ?? tabPose(from), end: tabPose(to), depth: reflectionDepth,
+        };
+      }
     }
-    const { source, destination, start, end, depth } = travel;
-    source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
-    destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
-    source.style.translate = `${-direction * amount * 28}px 0`;
-    destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
+    const { source, destination, start, end, depth, map } = travel;
     const practiceWeight = 1 - Math.abs(position - 1);
     const profileWeight = Math.max(0, 1 - position);
     tabs.style.setProperty('--fade-opacity',
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
     paintModeArtwork(artwork.setMode, Math.max(modeIndex('practice'), position));
-    if (depth) {
-      setReflectionLight(depth * (1 - amount));
+    if (map) {
+      // Both directions use the same positions, even when the swipe reverses.
+      // Text travels a shorter distance than the two foreground objects.
+      profile.style.translate = `${-78 * practiceWeight}% 0`;
+      practiceScreen.style.translate = `${78 * profileWeight}% 0`;
+      profile.style.opacity = String(1 - practiceWeight ** 2);
+      practiceScreen.style.opacity = String(1 - profileWeight ** 2);
+      map.style.transform = `translateX(${-22 * practiceWeight}%) perspective(900px)
+        translateZ(${-190 * practiceWeight}px) rotateY(${26 * practiceWeight}deg)`;
+
+      const { rect, opacity } = travel.practice;
+      const inset = rect.width * .1 * profileWeight;
+      stage.follow({
+        left: rect.left + travel.width * profileWeight + inset,
+        top: rect.top + inset,
+        width: rect.width - 2 * inset,
+        height: rect.height - 2 * inset,
+      }, opacity * (1 - profileWeight ** 2));
+    } else {
+      source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
+      destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
+      source.style.translate = `${-direction * amount * 28}px 0`;
+      destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
+      if (depth) setReflectionLight(depth * (1 - amount));
+      stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
     }
-    const rect = boxBetween(start.rect, end.rect, amount);
-    const opacity = start.opacity + (end.opacity - start.opacity) * amount;
-    stage.follow(rect, opacity);
     if (!amount) {
       finishTravel();
       stage.show(artworkAnchor(scene.current), { animate: false });

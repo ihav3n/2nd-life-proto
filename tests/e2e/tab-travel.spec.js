@@ -134,8 +134,13 @@ async function expectFlyingDrop(page) {
   const drop = page.locator('.mode-material');
   const box = await drop.boundingBox();
   const anchor = await page.locator('.mode-art').boundingBox();
-  expect(box.x).toBeGreaterThan(anchor.x + 50);
-  expect(Math.abs(box.width - anchor.width)).toBeLessThan(1);
+  const chart = page.locator('#profile-screen :is(.volume-scene, .quiz-chart):visible').first();
+  const map = await chart.boundingBox();
+  const center = page.viewportSize().width / 2;
+  expect(map.x + map.width / 2).toBeLessThan(center - 30);
+  expect(box.x + box.width / 2).toBeGreaterThan(center + 50);
+  expect(box.width).toBeLessThan(anchor.width);
+  await expect(chart).not.toHaveCSS('transform', 'none');
   await expect(drop).toHaveAttribute('data-mode', 'practice');
   expect(Number(await drop.getAttribute('data-portrait-plane'))).toBe(0);
   const opacity = await drop.evaluate(node => Number(getComputedStyle(node).opacity));
