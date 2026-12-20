@@ -451,11 +451,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       practiceScreen.style.translate = `${78 * profileWeight}% 0`;
       profile.style.opacity = String(1 - practiceWeight ** 2);
       practiceScreen.style.opacity = String(1 - profileWeight ** 2);
+      // Flatten the perspective gently as the map settles into view.
+      const tilt = practiceWeight * (2 - practiceWeight);
       map.style.transform = `translateX(${-22 * practiceWeight}%) perspective(900px)
-        translateZ(${-190 * practiceWeight}px) rotateY(${26 * practiceWeight}deg)`;
+        translateZ(${-190 * practiceWeight ** 2}px) rotateY(${26 * tilt}deg)`;
 
       const { rect, opacity } = travel.practice;
-      const inset = rect.width * .1 * profileWeight;
+      const inset = rect.width * .1 * profileWeight ** 2;
       stage.follow({
         left: rect.left + travel.width * profileWeight + inset,
         top: rect.top + inset,
@@ -499,7 +501,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: (from, to) => motionTime('modes', from === 1 && to === 0 ? 550 : 420),
+    glidePower: (from, to, phase) => from === 0 || to === 0 || from + phase < 1 ? 3.6 : 2,
+    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
     commitDistance: .26,
   });
 

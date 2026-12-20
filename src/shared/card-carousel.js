@@ -31,6 +31,7 @@ export function createCardCarousel({
   getWidth,
   getDragDuration,
   glideDuration = 0,
+  glidePower,
   animateGlide,
   wheel = false,
   lockAxis = false,
@@ -124,11 +125,14 @@ export function createCardCarousel({
     const start = performance.now();
     glideTarget = targetIndex;
 
-    // Hermite interpolation keeps the finger's release velocity and lands at rest.
-    const position = t => from + delta * (t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
+    // Power 2 is the cubic Hermite glide. Higher powers move the peak
+    // earlier while preserving release velocity and a stationary landing.
+    const power = glidePower?.(index, targetIndex, from) ?? 2;
+    const slope = power - momentum;
+    const position = t => from + delta * (1 - (1 - t) ** power * (1 + slope * t));
     function sample(t) {
       phase = position(t);
-      speed = velocityFactor * (1 - t) * (6 * t + momentum * (1 - 3 * t));
+      speed = velocityFactor * (1 - t) ** (power - 1) * (momentum + (power + 1) * slope * t);
     }
     const animations = animateGlide?.(index, position, duration);
     if (animations?.length) {
