@@ -1,3 +1,4 @@
+import { makeNavIcon } from '../../../shared/NavIcon.jsx';
 import { observePortraitGuides, portraitGuides } from '../../../preview/preview-tuning.js';
 import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { drawRelief } from './relief.js';
@@ -100,7 +101,9 @@ export function mountPortrait(portrait, metrics, transition) {
     button.setAttribute('aria-controls',detail.id);
     const pin = document.createElement('button');
     pin.className = 'pin';
-    pin.innerHTML = '<i></i>';
+    const marker = document.createElement('i');
+    marker.append(makeNavIcon('plus'));
+    pin.append(marker);
     pin.tabIndex = -1;
     pin.setAttribute('aria-hidden','true');
     const select = () => open(i);

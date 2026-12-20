@@ -85,6 +85,7 @@ npm run dev
 - [src/main.jsx](src/main.jsx) выбирает приложение или стенд. [App.jsx](src/app/App.jsx) собирает экраны React.
 - [src/features](src/features) содержит знакомство, практику, рефлексию, профиль и регистрацию. [src/shared](src/shared) содержит общие элементы диалога, карусель и работу с графикой.
 - [src/entity](src/entity) отвечает за Color Drop в приложении. [src/preview](src/preview) содержит стенд и его настройки.
+- Иконки интерфейса подключены через [NavIcon](src/shared/NavIcon.jsx) из [Iconoteka](https://github.com/iconoteka/iconoteka) ([лицензия MIT](public/licenses/iconoteka-react.txt)).
 - [public](public) содержит шрифты и изображения. [tests](tests) содержит тесты и их данные.
 - [tools/entity-editor](tools/entity-editor) — отдельная лаборатория Color Drop. Для настройки материалов, эмоций и звука запустите `npm run dev:editor`. Откройте адрес, который напечатает Vite.
 - [tools/legacy-dialogue](tools/legacy-dialogue) — ранний диалог без React. Команда `npm run dev:legacy` открывает сервер на порту 4174.

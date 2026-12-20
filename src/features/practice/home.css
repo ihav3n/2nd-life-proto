@@ -162,21 +162,7 @@
   padding: 0;
 }
 .case-options button:focus-visible { outline-offset: -2px; }
-.case-level::before {
-  content: '';
-  width: 14px;
-  height: 12px;
-  background: currentColor;
-  clip-path: polygon(0 70%, 20% 70%, 20% 100%, 40% 100%, 40% 35%, 60% 35%, 60% 100%, 80% 100%, 80% 0, 100% 0, 100% 100%, 0 100%);
-}
-.case-level::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
+.case-level [data-icon="difficulty"] { margin: -4px -4px 0 0; }
 .case-hints span {
   display: flex;
   align-items: center;

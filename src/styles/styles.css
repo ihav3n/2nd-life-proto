@@ -193,7 +193,7 @@ dialog::backdrop { background: #000; }
 .checkpoint { margin-top: 12px; }
 .checkpoint > summary { display: flex; align-items: center; gap: 12px; list-style: none; cursor: pointer; min-height: 36px; font-size: .875rem; line-height: 1.45; color: var(--text); }
 .checkpoint > summary::-webkit-details-marker { display: none; }
-.checkpoint-toggle { margin-left: auto; color: var(--secondary); font-size: 19px; line-height: 1; transition: transform 180ms ease-out; }
+.checkpoint-toggle { flex: none; margin-left: auto; color: var(--secondary); transition: transform 180ms ease-out; }
 .checkpoint[open] .checkpoint-toggle { transform: rotate(45deg); }
 .checkpoint-note { padding: 6px 0 4px; }
 .checkpoint-note p { font-size: .9375rem; line-height: 1.55; color: #b6b6bd; }

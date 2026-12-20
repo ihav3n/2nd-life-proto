@@ -167,21 +167,12 @@
   font-size: 11px;
   letter-spacing: .06em;
 }
-.reflection-history-link::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
 .reflection-turn > .reflection-history-link {
   position: absolute;
   top: var(--scene-top);
   justify-self: center;
   z-index: 2;
 }
-.reflection-turn > .reflection-history-link::before { transform: translateY(2px) rotate(225deg); }
 @container (height < 380px) {
   .reflection-turn > .reflection-history-link { top: 0; }
 }

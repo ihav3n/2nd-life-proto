@@ -88,15 +88,6 @@
       backdrop-filter: blur(8px) saturate(125%);
     }
   }
-  .pin i::before, .pin i::after {
-    content: '';
-    grid-area: 1/1;
-    width: 11px;
-    height: 1.5px;
-    border-radius: 2px;
-    background: currentColor;
-  }
-  .pin i::after { transform: rotate(90deg); }
   .axis:focus-visible + .pin i { outline: 2px solid white; outline-offset: 4px; }
   @media (hover: hover) and (pointer: fine) {
     .axis:hover + .pin i, .pin:hover i { background-color: rgb(68 68 75 / 68%); scale: 1.06; }

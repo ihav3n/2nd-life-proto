@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { NavIcon } from '../../shared/NavIcon.jsx';
 import { isTestFrame } from '../../preview/preview-environment.js';
 import './preview-keyboard.css';
 
@@ -78,16 +79,8 @@ function Keyboard({ step, inputRef }) {
   }
 
   const lettersKey = language === 'ru' ? 'АБВ' : 'ABC';
-  const remove = button('delete', 'Удалить символ', (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 4H20Q22 4 22 6V18Q22 20 20 20H9L2 12Z M11 9L17 15M17 9L11 15" />
-    </svg>
-  ));
-  const enter = button('enter', 'Ввод', (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <path d="M9 5L15 12L9 19" />
-    </svg>
-  ));
+  const remove = button('delete', 'Удалить символ', <NavIcon name="backspace" size={22} />);
+  const enter = button('enter', 'Ввод', <NavIcon name="next" size={22} />);
 
   return (
     <div className="preview-keyboard" role="group" aria-label="Экранная клавиатура"
@@ -103,10 +96,7 @@ function Keyboard({ step, inputRef }) {
         {rows.map((row, index) => (
           <div className="preview-keyboard-row" key={row}>
             {index === 2 && !symbols && button('shift', 'Верхний регистр', (
-              <svg viewBox="0 0 24 24" fill={shift ? 'currentColor' : 'none'} stroke="currentColor"
-                strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 3L2 13H7V21H17V13H22Z" />
-              </svg>
+              <NavIcon name="shift" size={22} filled={shift} />
             ), shift)}
             {[...row].map(char => button(shift ? char.toUpperCase() : char))}
             {index === 2 && remove}

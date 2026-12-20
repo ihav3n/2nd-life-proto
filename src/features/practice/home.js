@@ -1,3 +1,4 @@
+import { makeNavIcon } from '../../shared/NavIcon.jsx';
 import { isTestFrame } from '../../preview/preview-environment.js';
 import { caseSession, levels, previewCase, progressLabel } from './case-session.js';
 import { interfaceCopy } from '../../shared/interface-copy.js';
@@ -33,6 +34,8 @@ function caseOptions(item, startButton, syncPreview) {
   status.className = 'case-progress';
   status.setAttribute('role', 'status');
   const levelButton = document.createElement('button');
+  const levelLabel = document.createElement('span');
+  levelButton.append(makeNavIcon('difficulty'), levelLabel, makeNavIcon('down'));
   levelButton.type = 'button';
   levelButton.className = 'case-level';
   levelButton.setAttribute('aria-haspopup', 'dialog');
@@ -66,7 +69,7 @@ function caseOptions(item, startButton, syncPreview) {
     const last = count || completed ? level : levels.find(({ id }) => progress[id].count || progress[id].completed);
     status.hidden = !last;
     status.textContent = last ? progressLabel(session, last) + ' · ' + last.title + ' уровень' : '';
-    levelButton.textContent = level.title;
+    levelLabel.textContent = level.title;
     levelButton.setAttribute('aria-label', 'Сложность. ' + level.title + ' уровень');
     hints.setAttribute('aria-checked', String(session.hints));
     startButton.textContent = count ? 'Продолжить' : completed ? 'Пройти ещё раз' : 'Начать разговор';

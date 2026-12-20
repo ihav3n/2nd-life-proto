@@ -1,3 +1,4 @@
+import { makeNavIcon } from '../shared/NavIcon.jsx';
 import { caseSession, caseTurns } from '../features/practice/case-session.js';
 import { introScenes } from '../preview/drop-scenes.js';
 import { interfaceCopy } from '../shared/interface-copy.js';
@@ -328,10 +329,8 @@ export function mountApp(model) {
         const summary = document.createElement('summary');
         const label = document.createElement('span');
         label.textContent = checkpoint.label;
-        const toggle = document.createElement('span');
-        toggle.className = 'checkpoint-toggle';
-        toggle.textContent = '+';
-        toggle.setAttribute('aria-hidden', 'true');
+        const toggle = makeNavIcon('plus');
+        toggle.classList.add('checkpoint-toggle');
         summary.append(label, toggle);
         const note = document.createElement('div');
         note.className = 'checkpoint-note';
