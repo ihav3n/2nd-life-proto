@@ -1,6 +1,6 @@
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets } from '../entity/light-effects.js';
-import { modePalettes, practiceMenuAppearance } from '../entity/mode-appearance.js';
+import { modePalettes, practiceAppearance } from '../entity/mode-appearance.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { dropControls, motionControls, normalizeStandSettings, readStandSettings,
   standLightControls, standReplays, writeStandSettings } from './preview-tuning.js';
@@ -43,9 +43,10 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   panel.append(drop, motion);
 
   const save = () => writeStandSettings(settings, frame);
-  const dropAppearance = () => settings.drop.appearances[paletteTarget];
+  const comparing = () => paletteTarget === 'practice' && settings.drop.originalPractice;
+  const dropAppearance = () => comparing() ? { settings: {}, lighting: {}, rotation: {} } : settings.drop.appearances[paletteTarget];
   const dropDefault = (group, key, fallback) =>
-    (paletteTarget === 'practice' ? practiceMenuAppearance[group]?.[key] : undefined) ?? fallback;
+    (paletteTarget === 'practice' ? practiceAppearance(comparing())[group]?.[key] : undefined) ?? fallback;
   function showPalette(target) {
     paletteTarget = target;
     refreshers.forEach(refresh => refresh());
@@ -120,7 +121,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     return input;
   });
   const refreshPalette = () => {
-    const palette = settings.drop.palettes[paletteTarget] ?? modePalettes[paletteTarget];
+    const palette = comparing() ? modePalettes.practice : settings.drop.palettes[paletteTarget] ?? modePalettes[paletteTarget];
     colors.forEach((input, index) => { input.value = palette[index]; });
     paletteSelect.value = paletteTarget;
   };
@@ -167,6 +168,23 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
     }
   });
   drop.insertBefore(emotionField, material.parentElement);
+
+  const [versionField, version] = labeledSelect('Капля', [
+    { id: 'current', label: 'Текущая' },
+    { id: 'original', label: 'Исходная' },
+  ]);
+  drop.insertBefore(versionField, swatches);
+  const editable = drop.querySelectorAll('.stand-group input, .stand-group select, .stand-swatches input');
+  refreshers.push(() => {
+    versionField.hidden = paletteTarget !== 'practice';
+    version.value = comparing() ? 'original' : 'current';
+    editable.forEach(control => { control.disabled = comparing(); });
+  });
+  version.addEventListener('change', () => {
+    settings.drop.originalPractice = version.value === 'original';
+    save();
+    showPalette(paletteTarget);
+  });
 
   header(motion, 'Анимации', 'motion');
   const [replayField, replaySelect] = labeledSelect('Повтор перехода', standReplays);

@@ -79,6 +79,7 @@ export function normalizeStandSettings(input) {
   }
   return {
     drop: {
+      originalPractice: input?.drop?.originalPractice === true,
       palettes,
       appearances,
       emotion: emotionCatalog.some(entry => entry.id === input?.drop?.emotion) ? input.drop.emotion : '',

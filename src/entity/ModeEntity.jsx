@@ -4,7 +4,7 @@ import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
-import { modePalettes, practiceMenuAppearance } from './mode-appearance.js';
+import { modePalettes, practiceAppearance } from './mode-appearance.js';
 
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
@@ -84,9 +84,10 @@ export function createModeArtwork(layer, model) {
   function pose(mode) {
     if (!poses.has(mode)) {
       const key = mode === dialogueArtwork ? 'dialogue' : mode.id;
-      const palette = tuning?.palettes[key] ?? mode.colors;
-      const defaults = key === 'practice' ? practiceMenuAppearance : undefined;
-      const edited = tuning?.appearances[key];
+      const original = key === 'practice' && tuning?.originalPractice;
+      const palette = original ? mode.colors : tuning?.palettes[key] ?? mode.colors;
+      const defaults = key === 'practice' ? practiceAppearance(original) : undefined;
+      const edited = original ? undefined : tuning?.appearances[key];
       const settings = { surfaceFocus: 0, ...preset.settings, ...defaults?.settings, ...edited?.settings };
       const colors = palette.map((hex) => {
         const value = Number.parseInt(hex.slice(1), 16);

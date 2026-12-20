@@ -23,3 +23,13 @@ export const practiceMenuAppearance = {
   lighting: { intensity: .24, size: .44, dispersion: .2 },
   rotation: { speed: 18 },
 };
+
+const originalPractice = {
+  settings: { ...practiceMenuAppearance.settings, surfaceFocus: 0, softness: .34, glow: .8 },
+  lighting: { intensity: .9, size: .35 },
+  rotation: practiceMenuAppearance.rotation,
+};
+
+export function practiceAppearance(original) {
+  return original ? originalPractice : practiceMenuAppearance;
+}

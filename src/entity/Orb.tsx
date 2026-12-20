@@ -398,13 +398,20 @@ void main() {
     float body = 1. - smoothstep(radius - feather, radius + feather, r);
     vec2 surface = uv / radius;
     float height = sqrt(max(0., 1. - dot(surface, surface)));
-    vec3 normal = normalize(vec3(surface, height));
-    vec3 key = normalize(vec3(.18, .86, .55));
-    float diffuse = max(0., dot(normal, key));
-    float glint = pow(max(0., dot(normal, normalize(vec3(.23, .62, .75)))), 68.);
-    vec3 silver = vec3(.55, .60, .69) * (.19 + .51 * diffuse);
-    vec3 lit = silver + outCol * alpha * (.35 + .26 * height);
-    lit += vec3(.18, .19, .21) * glint;
+    // Two drifting folds at different depths refract the volumetric light.
+    vec2 fold = surface + .17 * sin(surface.yx * 3.2 + vec2(uPhase, -uPhase));
+    float nearLayer = fold.x + .46 * fold.y + .28 * sin(3.1 * fold.y + uPhase) - .36 * cos(uPhase);
+    float farLayer = fold.y - .38 * fold.x + .24 * cos(3.7 * fold.x - uPhase) + .4 * sin(uPhase);
+    float pearl = exp(-nearLayer * nearLayer * 9.);
+    float mist = exp(-farLayer * farLayer * 5.);
+    float sheen = exp(-nearLayer * nearLayer * 86.) * mist;
+    vec3 light = outCol * alpha;
+    vec3 lit = light * (.53 + .22 * height) + vec3(.10, .12, .16);
+    lit += height * (vec3(.35, .31, .26) * pearl + vec3(.10, .16, .23) * mist);
+    lit += vec3(.17, .17, .18) * sheen * height;
+    // Roll the peaks off smoothly when the folds overlap.
+    vec3 peak = max(lit - .75, 0.);
+    lit = min(lit, .75) + .25 * (1. - exp(-4. * peak));
     // Keep a low-energy halo outside without amplifying thin, bright layers.
     float surfaceAlpha = mix(alpha * .08, 1., body);
     vec3 surfaceColor = mix(outCol * alpha * .08, lit, body);
