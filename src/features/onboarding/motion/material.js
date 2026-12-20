@@ -172,7 +172,9 @@ void main(){
  field+=.031*morph*(1.-reply);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
- float feather=mix(.023+.075*intro+.023*morph+.007*dialog+.007*exchange,.029+.014*reflection+.009*sunrise,reply);
+ // The dense body resolves separately from the soft ambient light.
+ float feather=max(.75*fwidth(field),mix(.013+.010*intro+.015*morph+.006*dialog+.005*exchange,
+   .018+.012*reflection+.007*sunrise,reply));
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
  float edge=smoothstep(0.,.045+.05*camera.x,min(min(pt.x,1.-pt.x),min(pt.y,1.-pt.y)));
@@ -216,7 +218,7 @@ void main(){
  body=mix(body,silk,dialog);
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
  vec3 bloom=mix(base,tint,dialog);
- vec3 col=body*skin+shine*mix(.09+.18*fold,.085,dialog)*mix(pearl,bloom,.48)+bloom*halo*(1.-skin)*.21;
+ vec3 col=body*skin+shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48)+bloom*halo*(1.-skin)*.21;
  if(fx.y>0.){
    vec2 trail=vec2(0.);
    for(int i=0;i<5;i++){
@@ -235,7 +237,8 @@ void main(){
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
  }
  vec3 opal=opalLight(p,t,ink,base,fold,mist,skin);
- col=mix(col,opal*(.2+.8*skin),intro*.80);
+ vec3 opalHalo=mix(ink,base,.26)*halo*(1.-skin)*.24;
+ col=mix(col,opal*skin+opalHalo,intro*.80);
  col=mix(col,col*(.82+.23*fold),face*.82);
  float grain=hash(gl_FragCoord.xy)-.5;
  col+=grain*mix(.026,.009,camera.x)*smoothstep(.02,.2,length(col));

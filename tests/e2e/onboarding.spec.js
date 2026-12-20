@@ -24,12 +24,14 @@ async function drag(page, distance, reverse = false) {
     await expect.poll(() => current.evaluate(card => Number(getComputedStyle(card).opacity)))
       .toBeLessThan(1);
     expect(await current.evaluate(card => Number(getComputedStyle(card).opacity))).toBeGreaterThan(0);
-    await expect(current).toHaveCSS('transform', 'none');
+    const shift = await current.evaluate(card => new DOMMatrix(getComputedStyle(card).transform).m41);
+    expect(shift * Math.sign(distance)).toBeLessThan(0);
     await page.mouse.move(x, y, { steps: 6 });
   }
   await page.mouse.up();
   await expect(track).not.toHaveClass(/is-dragging/);
   await expect(current).toHaveCSS('opacity', '1');
+  await expect(current).toHaveCSS('transform', 'none');
 }
 
 for (const width of [320, 390]) {

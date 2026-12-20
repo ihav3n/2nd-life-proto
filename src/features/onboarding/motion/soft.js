@@ -119,11 +119,12 @@ export function softRenderer(canvas, fields, maxResolution) {
         }
         d += 0.031 * shift * (1 - reply);
         const soft = mix(
-          0.023 + 0.075 * start + 0.023 * shift + 0.007 * dialog + 0.007 * exchange,
-          0.029 + 0.014 * depth,
+          0.013 + 0.010 * start + 0.015 * shift + 0.006 * dialog + 0.005 * exchange,
+          0.018 + 0.012 * depth,
           reply,
         );
-        fade *= ease(-soft, soft, d) + exp(-abs(d) * 30) * 0.14;
+        const skin = ease(-soft, soft, d);
+        fade *= skin + (1 - skin) * exp(-max(0, -d) * 19) * 0.16;
         const folds = 0.5 + 0.5 * sin(10 * cx + 3 * cos(cy * 7 + 0.81 * t) - t * 0.63);
         const temp = 0.5 + 0.5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * 0.95 + cx * 5));
         let red = mix(mix(89 + 129 * front, 35 + 33 * front, cold) + 33 * folds, 255 - 73 * cold, shine);

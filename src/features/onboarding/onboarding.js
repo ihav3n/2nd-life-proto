@@ -1,10 +1,14 @@
+import { cubicBezier } from '../../shared/cubic-bezier.js';
 import { createCardCarousel } from '../../shared/card-carousel.js';
 import { motionTime } from '../../preview/preview-tuning.js';
 import { clamp, ease, mix } from './motion/math.js';
 import { createIntroRenderer } from './motion/renderer.js';
 
 const commitDistance = .22;
-const durations = [830, 830, 1080, 1510];
+const durations = [710, 720, 940, 1360];
+const curve = [.30, .06, .23, 1];
+const editorialEase = cubicBezier(...curve);
+const editorialEasing = `cubic-bezier(${curve.join(',')})`;
 const ambientFrameMs = 1000 / 30;
 
 export function mountOnboarding({ onComplete }) {
@@ -70,11 +74,14 @@ export function mountOnboarding({ onComplete }) {
     lastPosition = position;
     const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
       reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
-    const intro = reduced ? 1 : ease(0, .86, clock);
+    const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
     if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
     const scale = scene.scale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
-    renderer.canvas.style.transform = `scale(${scale})`;
+    const betweenCards = !reduced && position < 3 ? position % 1 : 0;
+    const turn = Math.sin(2 * Math.PI * betweenCards);
+    const retreat = Math.sin(Math.PI * betweenCards);
+    renderer.canvas.style.transform = `perspective(760px) rotateY(${7 * turn}deg) scale(${scale * (1 - .07 * retreat)})`;
     renderer.canvas.style.opacity = String(ease(0, .76, intro) * (1 - ease(.28, .92, exit)));
     screen.toggleAttribute('data-inside', scene.depth > .51);
     if (!reduced) requestDraw();
@@ -128,6 +135,8 @@ export function mountOnboarding({ onComplete }) {
         : 1 - ease(.04, .55, Math.abs(position - order));
       card.style.opacity = String(opacity);
       card.style.visibility = opacity > .001 ? 'visible' : 'hidden';
+      const offset = reduceMotion.matches ? 0 : clamp(order - position, -1, 1);
+      card.style.transform = offset ? `translate3d(${offset * 36}px, ${Math.abs(offset) * 8}px, 0)` : '';
       segments[order].style.setProperty('--progress', clamp(position + 1 - order));
     });
     progress.style.opacity = String(1 - ease(0, .5, exit));
@@ -143,6 +152,7 @@ export function mountOnboarding({ onComplete }) {
   const carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
+    glideEasing: () => editorialEase,
     glideDuration: (from, to) => motionTime('intro', durations[Math.min(from, to)] ?? 830),
     getCount: () => cards.length,
     getWidth: stride,
@@ -190,7 +200,7 @@ export function mountOnboarding({ onComplete }) {
     const reveal = (element, delay, distance, scale = 1) => element.animate([
       { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
       { opacity: 1, transform: 'none' },
-    ], { delay, duration: motionTime('intro', 820), easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
+    ], { delay, duration: motionTime('intro', 820), easing: editorialEasing, fill: 'backwards' });
     return [
       reveal(quizCard.querySelector('.quiz-chart'), travel * .32, 0, .81),
       reveal(quizCard.querySelector('h1'), travel * .48, 14),
@@ -210,7 +220,7 @@ export function mountOnboarding({ onComplete }) {
       await new Promise(resolve => {
         function tick(now) {
           const t = duration ? clamp((now - start) / duration) : 1;
-          offerProgress = mix(from, to, ease(0, 1, t));
+          offerProgress = mix(from, to, editorialEase(t));
           carousel.repaint();
           if (t < 1) requestAnimationFrame(tick);
           else resolve();
