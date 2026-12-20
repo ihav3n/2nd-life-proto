@@ -551,7 +551,7 @@ export function mountApp(model) {
   } else if (preview === 'first-practice') {
     spaces.show('case');
     restart();
-  } else if (onboardingProgress) {
+  } else if (onboardingProgress && !window.location.hostname.endsWith('.chatgpt.site')) {
     spaces.show(undefined, { focus: false });
   } else {
     spaces.show('intro');

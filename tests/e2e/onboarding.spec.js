@@ -225,6 +225,22 @@ test('five quiet segments track the cards in both directions without skip or glo
   await expect(reached).toHaveCount(1);
 });
 
+test('the public demo starts on card one even after completing onboarding', async ({ page, baseURL }) => {
+  const site = 'http://demo.chatgpt.site';
+  await page.route(site + '/**', route => {
+    const { pathname, search } = new URL(route.request().url());
+    return route.continue({ url: new URL(pathname + search, baseURL).href });
+  });
+  await page.goto(site);
+  await expect(page.locator('#onboarding')).toBeVisible();
+  const progress = JSON.stringify({ status: 'complete', step: 4 });
+  await page.evaluate(value => localStorage.setItem('uptou-onboarding-progress', value), progress);
+  await page.reload();
+  await expect(page.locator('#onboarding')).toBeVisible();
+  await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '1');
+  expect(await page.evaluate(() => localStorage.getItem('uptou-onboarding-progress'))).toBe(progress);
+});
+
 test('the intro link replays the cards without resetting existing progress', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() =>
