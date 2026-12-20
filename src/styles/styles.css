@@ -124,7 +124,7 @@ h1, h2, p { margin: 0; }
 .stream-character { visibility: hidden; }
 .stream-character.is-visible { visibility: visible; }
 .hint-note:empty { display: none; }
-.primary-button, .talk-send, .signup-providers > button {
+.primary-button, .talk-send, .signup-providers > button, .pause-resume-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -213,6 +213,14 @@ dialog::backdrop { background: #000; }
 .pause-dialog::backdrop { background: rgb(0 0 0 / 94%); }
 .pause-content { padding: 32px 0; text-align: center; }
 .pause-content h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 32px; }
+.pause-resume-button {
+  margin-top: 10px;
+  border: 1px solid rgb(255 255 255 / 38%);
+  /* Match the primary button's content box with the border included. */
+  padding: 11px 19px;
+  background: transparent;
+  color: var(--text);
+}
 .pause-content > .text-button { display: block; width: 100%; margin-top: 10px; font-size: 13px; }
 .review-actions { display: grid; gap: 6px; }
 .review-actions .text-button { font-size: 13px; }

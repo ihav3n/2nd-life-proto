@@ -6,7 +6,7 @@ export function PauseDialog() {
         <button className="primary-button" id="pause-home-button" type="button">
           Выйти
         </button>
-        <button className="text-button" id="resume-button" type="button">
+        <button className="pause-resume-button" id="resume-button" type="button">
           Продолжить разговор
         </button>
         <button className="text-button" id="reset-button" type="button">
