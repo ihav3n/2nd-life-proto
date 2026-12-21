@@ -205,7 +205,6 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     onLayout(change, before) {
       if (change === 'open') stage.present(draft, latest, { before });
       else if (change === 'close') stage.present(latest, null, { before });
-      else stage.align();
     },
   });
 

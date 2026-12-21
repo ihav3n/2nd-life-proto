@@ -81,7 +81,7 @@ export function prepareTypedLine(line, text) {
   };
 }
 
-export function playTypedLine(line, text, { role, maxDuration = Infinity, onFinish } = {}) {
+export function playTypedLine(line, text, { role, maxDuration = Infinity, onProgress, onFinish } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     line.textContent = text;
     onFinish?.();
@@ -96,8 +96,10 @@ export function playTypedLine(line, text, { role, maxDuration = Infinity, onFini
   let position = 0;
   function frame(now) {
     const elapsed = (now - start) * speed;
+    const previous = position;
     while (position < timings.length && timings[position] <= elapsed) position += 1;
     typed.revealThrough(position);
+    if (previous !== position) onProgress?.(typed.characters.slice(0, position).join(''));
     if (position < timings.length) frameId = requestAnimationFrame(frame);
     else {
       typed.finish();
