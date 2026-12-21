@@ -22,7 +22,7 @@
   --reflection-ink: #143649;
 }
 .space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
-  background: linear-gradient(#b8e3fa, #dceffa 78%);
+  background: linear-gradient(var(--sky-0, #86b7ee), var(--sky-1, #9ec3ef) 78%);
 }
 /* Keep a soft, moving outline when the shared WebGL canvas is unavailable. */
 .space-shell[data-reflection-lit] .mode-material:not(:has(canvas)) {
@@ -33,9 +33,9 @@
   position: absolute;
   inset: 22% 33% 45%;
   border-radius: 42% 58% 64% 36% / 64% 56% 44% 36%;
-  border: 4cqw solid #f2fcff;
-  background: radial-gradient(ellipse, #fafefe, #87cbf8);
-  box-shadow: 0 0 0 4cqw #73bef3, inset 0 0 0 4cqw #91cff8;
+  border: 4cqw solid var(--sky-2, #c0defc);
+  background: radial-gradient(ellipse, var(--sky-2, #c0defc), var(--sky-0, #82b0eb));
+  box-shadow: 0 0 0 4cqw var(--sky-3, #649ade), inset 0 0 0 4cqw var(--sky-3, #75a9e8);
   filter: blur(1.65cqw);
   transform: rotate(26deg);
 }
@@ -54,7 +54,7 @@
   color-scheme: light;
   color: var(--reflection-ink);
   --text: var(--reflection-ink);
-  --quiet: #2d5063;
+  --quiet: #183854;
   --secondary: var(--quiet);
   --action-fill: var(--reflection-ink);
   --action-hover: #214d64;
@@ -81,7 +81,7 @@
   top: var(--talk-focus-y);
   left: 50%;
   width: calc(100% - var(--scene-gutter) * 2);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) var(--tab-copy-pose, );
 }
 .reflection-welcome-copy .talk-line {
   font-size: var(--talk-focus-size);
@@ -91,7 +91,10 @@
   position: absolute;
   top: var(--talk-reply-y);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) var(--tab-copy-pose, );
+}
+.reflection-transcript .talk-exchange {
+  transform: var(--tab-copy-pose, none);
 }
 .reflection-screen:focus { outline: none; }
 .reflection-screen[data-state='chat'] :is(.reflection-transcript, .reflection-footer) {
@@ -127,6 +130,12 @@
   scrollbar-width: none;
   overflow-anchor: none;
 }
+.reflection-stream[data-long-history] { scroll-snap-type: none; }
+/* With no archive, a swipe on the empty chat must not pan the page. */
+.reflection-screen[data-talk-keyboard] .reflection-stream:has(.reflection-archive[hidden]) {
+  overflow: clip;
+  touch-action: pinch-zoom;
+}
 /* Keep scrolling text clear of the tabs without painting over the shared background. */
 .reflection-screen:not([data-composing], [data-talk-keyboard]) .reflection-stream {
   mask-image: linear-gradient(transparent, black 24px, black calc(100% - var(--talk-bottom)),
@@ -159,21 +168,12 @@
   font-size: 11px;
   letter-spacing: .06em;
 }
-.reflection-history-link::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
 .reflection-turn > .reflection-history-link {
   position: absolute;
   top: var(--scene-top);
   justify-self: center;
   z-index: 2;
 }
-.reflection-turn > .reflection-history-link::before { transform: translateY(2px) rotate(225deg); }
 @container (height < 380px) {
   .reflection-turn > .reflection-history-link { top: 0; }
 }

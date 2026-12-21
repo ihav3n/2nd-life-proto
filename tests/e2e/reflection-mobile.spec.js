@@ -95,6 +95,48 @@ test('reflection focuses on the opening tap, sends a typed message and returns t
   await expect(input).toBeFocused();
 });
 
+test('reopening the keyboard keeps the draft and send action inside the final visible area', async ({ page }) => {
+  await page.locator('[data-space="reflection"]').tap();
+  await page.locator('#reflection-start').tap();
+  const screen = page.locator('#reflection-screen');
+  const input = screen.locator('textarea');
+  const send = screen.locator('.talk-send');
+  const bottom = () => send.evaluate(node => node.getBoundingClientRect().bottom);
+  await input.fill('Хочу поговорить');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bottom).toBeCloseTo(400, 0);
+  await input.blur();
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(screen).not.toHaveAttribute('data-talk-keyboard');
+  await input.tap();
+  // Safari can finish panning after its last resize, with no viewport scroll event.
+  await page.evaluate(async () => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 410 });
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 178 });
+    visualViewport.dispatchEvent(new Event('resize'));
+    await new Promise(requestAnimationFrame);
+    Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 0 });
+  });
+  await expect.poll(bottom, { timeout: 2000 }).toBeCloseTo(400, 0);
+  await expectBalancedTurn(screen);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'scale', { configurable: true, value: 1.00001 });
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: 390 });
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bottom).toBeCloseTo(380, 0);
+  await expect(input).toHaveValue('Хочу поговорить');
+  await send.tap();
+  await expect(screen.locator('#reflection-archive-open')).toBeVisible();
+  await expect(screen.locator('.talk-live')).toContainText('Кому вам было трудно отказать');
+});
+
 test('reflection dives through the drop and returns to the dark greeting', async ({ page }) => {
   const tab = page.locator('[data-space="reflection"]');
   await tab.tap();
@@ -127,13 +169,31 @@ test('practice accepts a native keyboard reply and continues the scenario', asyn
   await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
   await input.fill('Спроси меня в следующий раз.');
   await page.locator('#practice-composer .talk-send').tap();
+  await expect(page.locator('#call > .talk-input-flight')).toHaveCount(0);
   await expect(page.locator('#call .talk-live')).not.toContainText('Спроси меня в следующий раз.');
   await expect(page.locator('#mother-line')).toContainText('Она уже успела послушать');
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('');
   await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await input.fill('Не пересылай, пожалуйста.');
   await page.locator('#hint-button').tap();
   await expect(page.locator('#history-list')).toContainText('Спроси меня в следующий раз.');
+  await page.locator('#close-hint-button').tap();
+  await expect(page.locator('#hint-dialog')).toBeHidden();
+  await expect(input).toHaveValue('Не пересылай, пожалуйста.');
+  await page.locator('#hint-button').tap();
+  const suggestion = page.locator('#hint-dialog .hint-reply').first();
+  const suggested = (await suggestion.textContent()).trim();
+  await suggestion.tap();
+  await expect(page.locator('#hint-dialog')).toBeHidden();
+  await expect(input).toHaveValue(suggested);
+  await expect(page.locator('#mother-line')).toContainText('Она уже успела послушать');
+  const edited = 'Попроси её удалить, пожалуйста.';
+  await input.fill(edited);
+  await page.locator('#practice-composer .talk-send').tap();
+  await expect(page.locator('#mother-line')).toContainText('захочется спросить у неё совета');
+  await page.locator('#hint-button').tap();
+  await expect(page.locator('#history-list')).toContainText(edited);
   await page.locator('#close-hint-button').tap();
   await expect(page.locator('#hint-dialog')).toBeHidden();
   await page.locator('#exit-practice').tap();
@@ -167,7 +227,10 @@ for (const mode of ['reflection', 'practice']) {
     const orb = page.locator('.mode-material');
     async function expectConversationArt() {
       if (mode === 'practice') {
-        await expect.poll(async () => (await orb.boundingBox()).width).toBeCloseTo(320, 0);
+        const anchor = page.locator('#presence');
+        await expect.poll(async () => (await anchor.boundingBox()).width).toBeCloseTo(320 * 1.24, 0);
+        await expect.poll(async () => Math.abs((await orb.boundingBox()).width
+          - (await anchor.boundingBox()).width)).toBeLessThan(1);
         return expectGlowAtSend(orb, send);
       }
       await expect(page.locator('#space-shell')).toHaveAttribute('data-reflection-lit');
@@ -177,6 +240,7 @@ for (const mode of ['reflection', 'practice']) {
       expect(rect.height + rect.y).toBeGreaterThan(568);
     }
     await expectConversationArt();
+    if (mode === 'practice') await expect(input).not.toHaveCSS('text-shadow', 'none');
     if (mode === 'reflection') await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
     else await expect(input).not.toHaveAttribute('placeholder');
     await expect(send).toBeEnabled();
@@ -266,7 +330,32 @@ for (const mode of ['practice', 'reflection']) {
     await field.fill('Мне важно, чтобы ты сначала спрашивал, можно ли переслать мои сообщения.');
     await expect.poll(size).toBeLessThan(initial);
     await expectBalancedTurn(screen);
-    await send.tap();
+    if (practice) {
+      const flight = await send.evaluate(button => {
+        const panel = button.closest('#call');
+        const input = panel.querySelector('textarea');
+        const source = input.getBoundingClientRect();
+        button.click();
+        const text = panel.querySelector('.talk-input-flight');
+        const animation = text.getAnimations()[0];
+        animation.currentTime = 0;
+        const origin = text.getBoundingClientRect();
+        animation.currentTime = animation.effect.getTiming().duration * .7;
+        return {
+          text: text.textContent,
+          dx: origin.x - source.x,
+          dy: origin.y - source.y,
+          widthRatio: text.getBoundingClientRect().width / origin.width,
+          opacity: Number(getComputedStyle(text).opacity),
+        };
+      });
+      expect(flight.text).toContain('Мне важно, чтобы ты сначала спрашивал');
+      expect(flight.dx).toBeCloseTo(0, 0);
+      expect(flight.dy).toBeCloseTo(0, 0);
+      expect(flight.widthRatio).toBeLessThan(.7);
+      expect(flight.opacity).toBeLessThan(.7);
+      await expect(screen.locator('.talk-input-flight')).toHaveCount(0);
+    } else await send.tap();
     await expect(screen.locator('.talk-live')).not.toContainText('Мне важно');
     await expect(screen.locator('.talk-live .stream-character.is-visible').first()).toBeVisible();
   });

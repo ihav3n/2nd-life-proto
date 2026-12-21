@@ -1,6 +1,8 @@
 .space-shell {
   --mode-art-center: 40%;
   --mode-art-width: min(96%, 378px, 45dvh);
+  --tab-radius: min(49vw, 215.6px);
+  --tab-perspective: 560px;
   --space-tab-bottom: max(12px, env(safe-area-inset-bottom));
   position: relative;
   width: min(100%, 440px);
@@ -63,9 +65,6 @@
 .scene-art > .mode-portrait-bridge { opacity: 0; }
 .mode-portrait-bridge { display: grid; place-items: center; }
 .mode-portrait-bridge > canvas { position: absolute; width: 100%; height: auto; }
-.portrait-model { position: relative; width: 100%; isolation: isolate; }
-.portrait-model emsi-thermal { position: absolute; pointer-events: none; }
-.portrait-model svg { position: relative; display: block; width: 100%; overflow: visible; }
 .mode-material canvas, .mode-material::before {
   display: block;
   transform: var(--orb-shape);
@@ -75,11 +74,18 @@
   position: absolute;
   inset: 18%;
   border-radius: var(--orb-outline);
-  background: linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
-    var(--orb-color-3) 50%, var(--orb-color-1) 76%);
-  filter: blur(clamp(7px, 2.2vw, 14px)) saturate(var(--orb-fallback-saturation, 1))
+  background: radial-gradient(ellipse at 34% 26%, rgb(245 249 255 / calc(.52 * var(--orb-fallback-focus, 0))), transparent 37%),
+    linear-gradient(140deg, var(--orb-color-4) 9%, var(--orb-color-2) 32%,
+      var(--orb-color-3) 50%, var(--orb-color-1) 76%);
+  filter: blur(calc(clamp(7px, 2.2vw, 14px) * (1 - .66 * var(--orb-fallback-focus, 0))))
+    saturate(var(--orb-fallback-saturation, 1))
     brightness(var(--orb-fallback-brightness, 1));
   opacity: calc((1 - var(--portrait-morph, 0)) * (1 - var(--reflection-depth, 0)));
+}
+.space-shell[data-view="case"] .mode-material:not(:has(canvas))::before {
+  background-color: var(--speaker-tint, transparent);
+  background-blend-mode: normal, luminosity;
+  transition: background-color .48s ease;
 }
 .mode-copy {
   position: absolute;
@@ -89,6 +95,7 @@
   inset-inline: var(--scene-gutter);
   display: grid;
   gap: var(--practice-heading-gap);
+  transform: translate3d(0, var(--practice-heading-shift, 0px), 0) var(--tab-copy-pose, );
   text-align: center;
   pointer-events: none;
 }
@@ -117,7 +124,7 @@
   left: 50%;
   min-height: 44px;
   padding-inline: 12px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) var(--tab-copy-pose, );
   color: #b6b6bd;
   font-size: 12px;
   white-space: nowrap;
@@ -135,17 +142,15 @@
 }
 .mode-open { top: 18%; width: 82%; height: 62%; border-radius: 20px; }
 .mode-open:focus-visible { outline-offset: -4px; }
-.space-shell[data-pointer-navigation] :is(.mode-open, .case-carousel):focus-visible { outline: none; }
 
 .space-tabs {
-  --tab-radius: min(49vw, 215.6px);
   position: absolute;
   z-index: 5;
   right: 0;
   bottom: var(--space-tab-bottom);
   left: 0;
   height: 44px;
-  perspective: 560px;
+  perspective: var(--tab-perspective);
   perspective-origin: center;
   touch-action: pan-y;
   user-select: none;
@@ -215,21 +220,24 @@
 .practice-scroll {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
+  /* Scroll positions are driven by the pager, including on touch. */
+  overflow: hidden;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
   touch-action: pinch-zoom;
 }
-.practice-scroll:focus-visible { outline-offset: -2px; }
+.practice-scroll:focus { outline: none; }
+.space-shell:not([data-pointer-navigation]) .practice-scroll:focus-visible + .mode-copy h1 {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
+}
 .practice-scroll > :is(.mode-stage, .home-screen) {
   position: relative;
   min-height: 100%;
   height: 100%;
 }
 
-/* The live canvas stays in the shared layer under the SVG. Without WebGL
-   the chart's own static rendering takes its place. */
-.space-shell:has(.mode-material canvas) .profile-screen emsi-thermal { display: none; }
 .mode-material[data-portrait-plane]:not([data-portrait-plane='0']) canvas {
   filter: blur(calc(var(--portrait-morph) * 2.5px));
 }

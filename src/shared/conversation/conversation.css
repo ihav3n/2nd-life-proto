@@ -7,7 +7,7 @@
 .talk-screen {
   --talk-bottom: var(--action-bottom);
   --talk-focus-y: 47.5%;
-  --talk-focus-size: clamp(15px, 4.2vw, 18px);
+  --talk-focus-size: clamp(14px, 3.9vw, 17px);
   --talk-reply-y: 60%;
   --talk-keyboard-height: min(72.14vw, 318px, 40dvh);
   display: grid;
@@ -79,8 +79,23 @@
 }
 .talk-screen:not([data-composing]) .talk-live .talk-message { margin-bottom: 18px; }
 .talk-live .talk-author { margin-bottom: 4px; }
+.stream-measure { display: none; }
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] {
+  display: grid;
+}
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] > span {
+  grid-area: 1 / 1;
+  align-self: start;
+}
 /* A trailing space must not shift the visible letters by half a character. */
-.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] { white-space: pre-line; }
+.talk-live .talk-message:not(.talk-draft) .talk-line[aria-busy='true'] > span:not(.stream-measure) {
+  white-space: pre-line;
+}
+.talk-live .talk-message:not(.talk-draft) .stream-measure {
+  display: block;
+  visibility: hidden;
+}
+.stream-measure::before { content: attr(data-text); }
 .talk-live .talk-message:not(.talk-draft) .stream-character:not(.is-visible) { display: none; }
 /* The preview keyboard has a toolbar above the keys. Include it in the visible area. */
 .talk-screen[data-composing] .talk-scroll {
@@ -114,6 +129,7 @@
   overflow: hidden;
 }
 .talk-flight { position: absolute; z-index: 4; pointer-events: none; }
+.talk-input-flight { overflow: hidden; }
 .talk-draft .talk-line:empty::before { content: ''; display: inline-block; height: .9em; border-inline-start: 1px solid currentColor; }
 .talk-live .talk-draft .talk-line[data-placeholder]:empty::after { content: attr(data-placeholder); }
 .talk-draft .talk-line[data-placeholder]:empty::after,
@@ -128,7 +144,6 @@
   letter-spacing: .075em;
   text-transform: uppercase;
 }
-.talk-author--brand { text-transform: none; }
 .talk-line {
   max-width: 35ch;
   margin-inline: auto;
@@ -201,6 +216,17 @@
   .talk-keyboard-toolbar { padding-block: 8px; }
 }
 
+/* Keep the document stationary while Safari pans to the focused reply.
+   The transcript and the textarea retain their own vertical scrolling. */
+:root:has(.talk-native textarea:focus, .talk-screen[data-talk-keyboard]) {
+  overflow: hidden;
+  overscroll-behavior-y: none;
+}
+.space-shell:has(.talk-native textarea:focus, .talk-screen[data-talk-keyboard]) {
+  position: fixed;
+  inset: 0;
+}
+
 /* Bound both turns independently so long messages scroll on short screens. */
 .talk-screen:has(.talk-native) {
   --answer-band: clamp(48px, 100cqh - 270px, min(24cqh, 126px));
@@ -245,7 +271,7 @@
 .talk-screen:not([data-phase='user']) .talk-native .talk-send { visibility: hidden; }
 .talk-screen:has(.talk-native) .talk-author { color: var(--text); }
 .talk-screen:has(.talk-native) .talk-message .talk-line {
-  font-size: clamp(11px, min(4vw, 19cqh), 17px);
+  font-size: clamp(11px, min(3.8vw, 19cqh), 16px);
   line-height: 1.32;
 }
 @container (height < 80px) {
@@ -298,11 +324,6 @@
   user-select: text;
   -webkit-user-select: text;
   -webkit-touch-callout: default;
-}
-@supports (field-sizing: content) {
-  @media (prefers-reduced-motion: no-preference) {
-    .talk-answer textarea { transition: font-size 160ms var(--dialogue-ease); }
-  }
 }
 .talk-screen[data-talk-keyboard] .talk-header { margin-top: 0; }
 .talk-screen[data-talk-keyboard] {

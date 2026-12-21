@@ -39,4 +39,8 @@ export function fadeAway(element, scene, duration = 190) {
     { opacity: 0 },
   ], { duration: motionTime('fade', duration), easing: 'ease-out', fill: 'both' });
   fade.finished.then(() => copy.remove(), () => copy.remove());
+  return () => {
+    fade.cancel();
+    copy.remove();
+  };
 }

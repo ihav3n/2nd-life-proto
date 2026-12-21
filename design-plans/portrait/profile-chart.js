@@ -1,10 +1,8 @@
-import { svgElement } from '../../shared/case-motifs.js';
+import { svgElement } from '../../src/shared/case-motifs.js';
+import { profileAxes as liveAxes } from '../../src/features/profile/profile-axes.js';
 
-// The same clockwise order is used by the live shape and the readable radar.
-export const profileAxes = [
-  ['u', 'Уверенность', 83], ['eq', 'EQ', 74], ['sg', 'Гибкость', 69],
-  ['tp', 'Креативность', 58], ['sm', 'Стратегия', 71], ['au', 'Аутентичность', 87],
-];
+const sampleScores = [83, 74, 69, 58, 71, 87];
+export const profileAxes = liveAxes.map(([key, name], i) => [key, name, sampleScores[i]]);
 const center = 152;
 const axisRadius = 129;
 
@@ -105,17 +103,4 @@ export function makeProfileChart(metrics) {
   }
   chart.append(field, svg);
   return chart;
-}
-
-export function revealProfileChart(chart, start = 0) {
-  const animations = [];
-  function fade(element, delay, duration) {
-    animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }], {
-      delay: start + delay, duration, easing: 'ease-out', fill: 'backwards',
-    }));
-  }
-  fade(chart.querySelector('emsi-thermal'), 0, 620);
-  fade(chart.querySelector('svg'), 120, 440);
-  chart.querySelectorAll('[data-portrait-point]').forEach((point, index) => fade(point, 220 + index * 75, 280));
-  return animations;
 }

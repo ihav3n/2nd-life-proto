@@ -34,6 +34,14 @@ export function createDialoguePresence(personality, wallClock = () => performanc
     return logicalTime;
   };
 
+  function sampleFrame(time, settleEmotion) {
+    if (state.paused && cachedFrame) return cachedFrame;
+    cachedFrame = reactions.sample(time, settleEmotion);
+    frames += 1;
+    frameListeners.forEach(listener => listener({ frame: frames, time, emotion: reactions.getEmotion() }));
+    return cachedFrame;
+  }
+
   return {
     now,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
@@ -62,13 +70,8 @@ export function createDialoguePresence(personality, wallClock = () => performanc
       cachedFrame = null;
       configureEmotion();
     },
-    sample(time = now()) {
-      if (state.paused && cachedFrame) return cachedFrame;
-      cachedFrame = reactions.sample(time);
-      frames += 1;
-      frameListeners.forEach(listener => listener({ frame: frames, time, emotion: reactions.getEmotion() }));
-      return cachedFrame;
-    },
+    sample: (time = now()) => sampleFrame(time, false),
+    sampleReduced: (time = now()) => sampleFrame(time, true),
     tap(x, y) { return !state.paused && reactions.tap(x, y, now()); },
     press(x, y) { return !state.paused && reactions.press(x, y, now()); },
     move(x, y) { if (!state.paused) reactions.move(x, y); },

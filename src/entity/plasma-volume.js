@@ -4,6 +4,7 @@ export const plasmaVolumeGLSL=`
 uniform vec3 uCloudRotation;
 uniform mat3 uCloudView;
 uniform float uDive;
+uniform float uSurfaceFocus;
 
 vec3 plasmaDecode(vec3 rgb){
   return mix(rgb/12.92,pow((rgb+.055)/1.055,vec3(2.4)),step(vec3(.04045),rgb));
@@ -124,6 +125,18 @@ vec4 plasmaVolume(vec2 xy,vec3 pigment,vec3 hot,vec3 deep,float phase,float comp
     vec3 source=emission*(.65+illumination*(.2+lighting.x*.2));
     source+=hot*illumination*sheetA*lighting.w*.12/total;
     float density=medium.x;
+    if(uSurfaceFocus>0.){
+      // A dense cool fold in front absorbs the light of the deeper warm fold.
+      // Both travel through the rotating medium and share its transmission.
+      float z=nearPlane-(float(i)+.5)*stepLength;
+      float front=smoothstep(-.21,.54,z);
+      float veil=front*layerB*uSurfaceFocus;
+      float backlight=(1.-front)*layerA*uSurfaceFocus;
+      density*=1.+1.8*veil;
+      source*=1.-.63*veil;
+      source+=vec3(.84,.58,.52)*backlight;
+      source+=vec3(.25,.32,.56)*front*sheetA*illumination*uSurfaceFocus;
+    }
     if(inside>.001){
       // These illuminated folds occupy different depths in the medium. Near
       // material occludes the farther light and shifts faster as the camera drifts.

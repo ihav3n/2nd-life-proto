@@ -86,6 +86,40 @@ test('the preview follows the active palette without touching phone progress', a
   await expect(page.locator('#onboarding')).toBeVisible();
 });
 
+test('bubble palettes update independently and follow the exchange until overridden', async ({ page }) => {
+  await page.goto('/?desk=1&tool=drop&scene=bubbles');
+  const phone = page.frameLocator('iframe');
+  const palette = page.getByLabel('Палитра', { exact: true });
+  const upper = page.getByLabel('HEX · Верхнее облачко · Основной');
+  const lower = page.getByLabel('HEX · Нижнее облачко · Основной');
+  const first = page.getByLabel('HEX · Первая капля · Основной');
+  await expect(phone.locator('#onboarding')).toHaveAttribute('data-step', '2');
+  const original = await upper.inputValue();
+  const other = await lower.inputValue();
+  await upper.fill('#EF9812');
+  await expect(lower).toHaveValue(other);
+  await page.getByLabel('Нижнее облачко · Основной', { exact: true }).fill('#42d985');
+  await expect(lower).toHaveValue('#42D985');
+  await phone.locator('#onboarding-next').click();
+  await expect(palette).toHaveValue('exchange');
+  await expect(first).toHaveValue('#EF9812');
+  await first.fill('#CA16E0');
+  await palette.selectOption('bubbles');
+  await expect(phone.locator('#onboarding')).toHaveAttribute('data-step', '2');
+  await expect(upper).toHaveValue('#EF9812');
+  await page.reload();
+  await expect(upper).toHaveValue('#EF9812');
+  await page.getByRole('button', { name: 'Сбросить палитру · Верхнее облачко' }).click();
+  await expect(upper).toHaveValue(original);
+  await expect(lower).toHaveValue('#42D985');
+  await palette.selectOption('exchange');
+  await expect(first).toHaveValue('#CA16E0');
+  await page.getByRole('button', { name: 'Сбросить палитру · Первая капля' }).click();
+  await expect(first).toHaveValue(original);
+  await page.getByRole('button', { name: 'Сбросить настройки Color Drop' }).click();
+  await expect(page.getByLabel('HEX · Вторая капля · Основной')).toHaveValue(other);
+});
+
 test('the quiz produces a six-axis portrait', async ({ page }) => {
   await page.goto('/?desk=1&scene=quiz');
   const phone = page.frameLocator('iframe');
@@ -121,17 +155,151 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await expect(phone.locator('#history-list')).toContainText('Я записал это для тебя');
 });
 
-test('the catalog opens the selected case and returns from a hint', async ({ page }) => {
-  await page.goto('/?desk=1&scene=cases');
-  const phone = page.frameLocator('iframe');
-  const activeCard = phone.locator('.case-card[aria-hidden="false"]');
+test('the hint shrinks the frozen scene and opens history on the latest turn', async ({ page }) => {
+  await page.goto('/?desk=1&scene=cases&device=se');
+  const app = page.frameLocator('iframe');
+  const activeCard = app.locator('.case-card[aria-hidden="false"]');
+  await activeCard.locator('.case-hints').click();
   await activeCard.locator('.case-start').press('Enter');
-  await expect(phone.locator('#call')).toBeVisible();
-  await phone.locator('#hint-button').click();
-  await expect(phone.locator('#hint-dialog')).toBeVisible();
+  const call = app.locator('#call');
+  const choice = app.locator('#practice-suggestions .case-phrase').first();
+  for (let turn = 0; turn < 2; turn++) {
+    await choice.click();
+    await expect(call).toHaveAttribute('data-phase', 'speaking');
+  }
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  const line = await call.locator('#mother-line').textContent();
+  const width = (await call.boundingBox()).width;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await call.locator('#hint-button').click();
+  const dialog = app.locator('#hint-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(call).toHaveAttribute('data-paused', 'true');
+  await expect(call.locator('.talk-header')).toBeVisible();
+  await expect(dialog.locator('.dialog-layout')).toHaveCSS('opacity', '1');
+  expect((await call.boundingBox()).width).toBeLessThan(width / 2);
+  await expect(dialog.locator('#history-list li').last()).toContainText(line);
+  await expect(dialog.locator('#direction-heading')).toHaveText('Варианты ответа');
+  const history = dialog.getByRole('region', { name: 'История и подсказки' });
+  expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect(history).toHaveAttribute('data-scrolled', '');
+  await history.press('Home');
+  await expect.poll(() => history.evaluate(node => node.scrollTop)).toBe(0);
+  await expect(history).not.toHaveAttribute('data-scrolled');
   await page.keyboard.press('Escape');
-  await expect(phone.locator('#hint-dialog')).toBeHidden();
-  await expect(phone.locator('#call')).toHaveAttribute('data-paused', 'false');
+  await expect(dialog).toBeHidden();
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(call.locator('#mother-line')).toHaveText(line);
+  expect((await call.boundingBox()).width).toBeCloseTo(width);
+
+  await call.locator('#hint-button').click();
+  const reply = dialog.locator('.hint-reply').first();
+  const suggested = (await reply.textContent()).trim();
+  await reply.click();
+  await expect(dialog).toBeHidden();
+  await expect(call.locator('#practice-draft')).toHaveText(suggested);
+  await expect(call.locator('.talk-send')).toHaveText('Отправить');
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  await expect(call.locator('#mother-line')).toHaveText(line);
+
+  await call.locator('#hint-button').click();
+  const panel = dialog.locator('.dialog-layout');
+  await expect(panel).toHaveCSS('opacity', '1');
+  const box = await panel.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + 11;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 24, { steps: 4 });
+  await expect(panel).toHaveAttribute('data-dragging', '');
+  expect((await panel.boundingBox()).y).toBeGreaterThan(box.y + 16);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await expect(call).toHaveAttribute('data-paused', 'true');
+  await expect.poll(async () => (await panel.boundingBox()).y).toBeCloseTo(box.y, 0);
+
+  await page.mouse.down();
+  await page.mouse.move(x, y + box.height * .45, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog).toBeHidden();
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  await expect(call.locator('#practice-draft')).toHaveText(suggested);
+});
+
+test('pausing after sending freezes the reply flight until resume', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue');
+  const app = page.frameLocator('iframe');
+  const call = app.locator('#call');
+  const send = app.locator('#practice-composer .talk-send');
+  await app.locator('#practice-composer .talk-keyboard').click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await send.evaluate(button => {
+    button.click();
+    document.getElementById('exit-practice').click();
+  });
+  const replyFlight = call.locator('.talk-flight.talk-draft');
+  const flightState = () => replyFlight.evaluate(node => node.getAnimations()[0].playState);
+  await expect.poll(flightState).toBe('paused');
+  await expect(call).toHaveAttribute('data-phase', 'responding');
+  await app.locator('#resume-button').click();
+  await expect(replyFlight).toHaveCount(0);
+  await expect(call).toHaveAttribute('data-phase', 'speaking');
+});
+
+test('restarting an animation on the stand keeps its replay parameters', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&replay=send');
+  const app = page.frameLocator('iframe');
+  await expect(app.locator('#space-shell')).toHaveAttribute('data-stand-replay', 'done');
+  const prior = await app.locator('#space-shell').evaluate(node => node.ownerDocument.location.search);
+  await page.getByLabel('Другие действия').click();
+  await page.getByRole('button', { name: 'Перезапустить сцену' }).click();
+  await expect.poll(() => app.locator('#space-shell').evaluate(node => node.ownerDocument.location.search)).not.toBe(prior);
+  await expect(app.locator('#space-shell')).toHaveAttribute('data-stand-replay', 'done');
+  await expect(page).toHaveURL(/[?&]replay=send/);
+});
+
+test('the helper backdrop fades with the practice scene in both directions', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&device=se');
+  const app = page.frameLocator('iframe');
+  const call = app.locator('#call');
+  const backdrop = app.locator('.hint-atmosphere');
+  await expect(call).toBeVisible();
+  await expect(backdrop).toHaveCSS('opacity', '0');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  const midpoint = button => button.evaluate(node => {
+    const scene = document.getElementById('call');
+    const backdrop = document.querySelector('.hint-atmosphere');
+    node.click();
+    // Resolve the new styles and sample both transitions at the same time.
+    void scene.getBoundingClientRect();
+    const transform = scene.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    const fade = backdrop.getAnimations().find(animation => animation.transitionProperty === 'opacity');
+    const duration = transform.effect.getTiming().duration;
+    const fadeDuration = fade.effect.getTiming().duration;
+    transform.currentTime = duration / 2;
+    fade.currentTime = fadeDuration / 2;
+    const matrix = new DOMMatrix(getComputedStyle(scene).transform);
+    const targetScale = Number(getComputedStyle(scene).getPropertyValue('--hint-scale'));
+    const sceneProgress = (1 - matrix.a) / (1 - targetScale);
+    const opacity = Number(getComputedStyle(backdrop).opacity);
+    transform.currentTime = 0;
+    fade.currentTime = 0;
+    return { duration, fadeDuration, sceneProgress, opacity };
+  });
+  const dialog = app.locator('#hint-dialog');
+  for (const [button, opening] of [[call.locator('#hint-button'), true], [dialog.locator('#close-hint-button'), false]]) {
+    const { duration, fadeDuration, sceneProgress, opacity } = await midpoint(button);
+    expect(fadeDuration).toBe(duration);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+    expect(opacity).toBeCloseTo(sceneProgress, 2);
+    if (opening) await expect(dialog.locator('.dialog-layout')).toHaveCSS('opacity', '1');
+  }
+  await expect(dialog).toBeHidden();
+  await expect(backdrop).toHaveCSS('opacity', '0');
 });
 
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {

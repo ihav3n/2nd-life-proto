@@ -16,6 +16,9 @@
   margin-inline: -4px;
 }
 .signup > header .icon-button:last-child { margin-left: auto; }
+.signup:is([data-step='welcome'], [data-step='done']) > header .icon-button {
+  background: rgb(0 0 0 / 68%);
+}
 .signup-background {
   position: absolute;
   inset: 0 0 auto;
@@ -66,24 +69,26 @@
   overflow-wrap: anywhere;
   outline: none;
 }
-.signup[data-step='welcome'] h1 { font-size: clamp(44px, 7cqh, 58px); }
+.signup[data-step='welcome'] h1 { font-size: clamp(35px, 6cqh, 48px); }
 .signup-copy > p {
   margin: 12px auto 0;
   max-width: 248px;
   color: var(--secondary);
-  font-size: 18px;
-  line-height: 1.35;
+  font: 400 var(--interface-copy)/1.55 var(--speaker-font);
+  text-transform: uppercase;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .signup-stage:has(form) h1 {
   font: 400 clamp(17px, 5.4cqw, 21px)/1.3 var(--speaker-font);
+  text-transform: uppercase;
   letter-spacing: 0;
   color: var(--secondary);
 }
 #signup-code-hint {
   max-width: 100%;
-  font-size: 15px;
+  font: 400 var(--interface-copy)/1.5 var(--speaker-font);
+  text-transform: uppercase;
   margin-top: 6px;
   color: var(--quiet);
 }
@@ -103,7 +108,7 @@
   -webkit-touch-callout: default;
 }
 .signup input:focus { outline: none; }
-.signup input::placeholder { color: rgb(255 255 255 / 20%); opacity: 1; }
+.signup input::placeholder { color: var(--secondary); opacity: 1; }
 .signup input[inputmode='email'] { font-size: clamp(26px, 9cqw, 34px); }
 .signup input[autocomplete='one-time-code'] { font-variant-numeric: tabular-nums; }
 #signup-error { min-height: 20px; color: #ffaea0; font-size: 14px; }
@@ -134,15 +139,14 @@
 .signup-consent > button:is(:hover, :active) { color: var(--text); }
 .signup-consent .settings-sheet { text-align: left; text-wrap: pretty; }
 .signup-consent .settings-sheet h2 { overflow-wrap: anywhere; font-size: 21px; }
-.signup-consent .icon-button { flex: none; }
 .signup-consent p { margin: 16px 4px 0; font-size: 16px; line-height: 1.45; color: var(--secondary); }
 @container (height < 550px) {
   .signup-providers { gap: 8px; }
 }
 @container stage (height < 320px) {
-  .signup[data-step='welcome'] h1 { font-size: 38px; }
-  .signup-copy > p { margin-top: 6px; font-size: 16px; }
-  #signup-code-hint, #signup-error { font-size: 13px; }
+  .signup[data-step='welcome'] h1 { font-size: 32px; }
+  .signup-copy > p { margin-top: 6px; }
+  #signup-error { font-size: 13px; }
   .signup-answer { margin-block: clamp(18px, 8cqh, 24px) 4px; }
 }
 @container stage (height < 240px) {
@@ -168,7 +172,7 @@
 .settings-sheet h2 { padding-left: 4px; font-size: 24px; }
 @media (prefers-reduced-motion: no-preference) {
   /* Keep interpolating if the last keyboard resize arrives after form removal. */
-  .signup { transition: height 240ms var(--dialogue-ease), padding 240ms var(--dialogue-ease); }
+  .signup[data-step='done'] { transition: height 240ms var(--dialogue-ease), padding 240ms var(--dialogue-ease); }
   .signup:not([data-step='done']) .signup-copy > :is(h1, p) { animation: signup-enter 240ms var(--dialogue-ease); }
   .account-settings[open] { animation: signup-enter 280ms var(--dialogue-ease); }
   @keyframes signup-enter {

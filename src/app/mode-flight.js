@@ -48,6 +48,8 @@ export function createArtworkStage(layer, material) {
 
   function sync(animate = false, resizedAnchor) {
     if (!showingOrb || !anchor?.offsetWidth || (motion && resizedAnchor !== anchor)) return;
+    // The paused scene and artwork already share a CSS transform.
+    if (anchor.closest('[data-assistance]:not([data-assistance="false"])')) return;
     const rect = anchor.getBoundingClientRect();
     const transform = pose(rect);
     // The keyboard can change the destination before the opening flight lands.
@@ -150,13 +152,14 @@ export function createArtworkStage(layer, material) {
     }, () => {});
   }
 
-  function follow(rect, opacity = 1) {
+  function follow(rect, opacity = 1, yaw = 0) {
     if (!rect?.width) return;
     stop();
     anchor = null;
     showingOrb = true;
     material.hidden = false;
-    material.style.transform = pose(rect);
+    const turn = yaw ? ` perspective(900px) rotateY(${yaw}deg)` : '';
+    material.style.transform = pose(rect) + turn;
     material.style.opacity = String(opacity);
   }
 

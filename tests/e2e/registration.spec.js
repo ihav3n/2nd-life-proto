@@ -32,10 +32,15 @@ test('guest settings use a custom picker and keep uncommitted choices local', as
   const sheet = page.locator('#profile-editor');
   const picker = pronounPicker(sheet);
   await expect(sheet.locator('.settings-name svg, select')).toHaveCount(0);
+  for (const row of await sheet.locator('.settings-row').all()) {
+    await expect(row).toHaveCSS('font-family', /JetBrains Mono/);
+    await expect(row).toHaveCSS('text-transform', 'uppercase');
+  }
   await expect(sheet.locator('.primary-button')).toHaveText('Войти в аккаунт');
   await picker.click();
   const group = sheet.getByRole('radiogroup');
   await expect(group).toBeInViewport({ ratio: 1 });
+  await expect(group).toHaveCSS('text-transform', 'uppercase');
   await expect(group.getByRole('radio', { name: 'Не указывать' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(group).toBeHidden();
@@ -49,6 +54,36 @@ test('guest settings use a custom picker and keep uncommitted choices local', as
   await page.keyboard.press('Escape');
   await settings.click();
   await expect(picker).toHaveAccessibleName('Местоимения Не указывать');
+});
+
+test('settings focus is visible for keyboard navigation and suppressed after touch', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openPractice(page);
+    await page.locator('[data-space="profile"]').tap();
+    const settings = page.locator('#profile-edit-button');
+    const sheet = page.locator('#profile-editor');
+    await settings.tap();
+    await sheet.getByRole('button', { name: 'Закрыть настройки' }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(settings).toHaveCSS('outline-style', 'none');
+
+    await page.locator('#profile-screen').focus();
+    await page.keyboard.press('Tab');
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+    // Simulate a browser that keeps :focus-visible after switching to touch.
+    await settings.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+    expect(await settings.evaluate(button => button.matches(':focus-visible'))).toBe(true);
+    await expect(settings).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+  } finally {
+    await page.close();
+  }
 });
 
 test('email, retry, profile details, practice, saved settings and sign out', async ({ page }) => {
@@ -228,7 +263,7 @@ test('one settings sheet keeps edits above the keyboard and discards a cancelled
   await settings.click();
   await expect(pronounPicker(sheet)).toHaveAccessibleName('Местоимения Она / её');
   await expect(sheet.getByText('Пройти тест заново')).toBeVisible();
-  await sheet.getByText('Знакомство с э́мси').click();
+  await sheet.getByText('Знакомство с Э́мси').click();
   await expect(sheet).toBeHidden();
   await expect(page.locator('#onboarding-position')).toHaveAttribute('aria-valuenow', '1');
 });

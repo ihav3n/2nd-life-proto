@@ -1,10 +1,16 @@
+import { cubicBezier } from '../../shared/cubic-bezier.js';
 import { createCardCarousel } from '../../shared/card-carousel.js';
-import { motionTime } from '../../preview/preview-tuning.js';
+import { inspectDrop, motionTime } from '../../preview/preview-tuning.js';
 import { clamp, ease, mix } from './motion/math.js';
+import { exchangeDuration } from './motion/duet.js';
 import { createIntroRenderer } from './motion/renderer.js';
 
 const commitDistance = .22;
-const durations = [830, 830, 1080, 1510];
+const durations = [710, 720, 940, 1360];
+const curve = [.30, .06, .23, 1];
+const editorialEase = cubicBezier(...curve);
+const editorialEasing = `cubic-bezier(${curve.join(',')})`;
+const ambientFrameMs = 1000 / 30;
 
 export function mountOnboarding({ onComplete }) {
   const screen = document.getElementById('onboarding');
@@ -21,10 +27,18 @@ export function mountOnboarding({ onComplete }) {
   const quizCard = document.getElementById('quiz-offer-card');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let renderer;
+  let palettes;
+  inspectDrop(settings => {
+    palettes = settings.palettes;
+    renderer?.setPalettes(palettes);
+    if (renderer) requestDraw();
+  });
   let position = 0;
   let fullScale = 1;
   let frame = 0;
   let previous = 0;
+  let lastDraw = 0;
+  let lastPosition;
   let clock = 0;
   let duetTime = 0;
   let bubbleTime = 0;
@@ -54,17 +68,30 @@ export function mountOnboarding({ onComplete }) {
     previous = now;
     clock += dt;
     bubbleTime = position > 1 && position < 3 ? bubbleTime + dt : 0;
-    // Start the two attempts only after the swipe has settled.
+    // Start each exchange after the swipe has settled.
     if (position <= 2) duetTime = 0;
     if (position === 3 && !track.classList.contains('is-dragging')) duetTime += dt;
 
-    const scene = renderer.draw(position, reduced ? 5.2 : duetTime,
+    // Keep swipes responsive while limiting the background shader to 30 fps.
+    if (!reduced && position === lastPosition && now - lastDraw < ambientFrameMs - dt * 500) {
+      requestDraw();
+      return;
+    }
+    lastDraw = now;
+    lastPosition = position;
+    const scene = renderer.draw(position, reduced ? exchangeDuration : duetTime,
       reduced ? 0 : clock, reduced ? 0 : bubbleTime, fullScale);
-    const intro = reduced ? 1 : ease(0, .86, clock);
+    const intro = reduced ? 1 : editorialEase(clamp(clock / .86));
     const exit = position - last;
     if (intro < 1 || story.style.opacity !== '1') story.style.opacity = String(ease(.12, .85, intro));
-    const scale = scene.scale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
-    renderer.canvas.style.transform = `scale(${scale})`;
+    // Match the opening drop to the scale of the Practice hero. Blend to
+    // full size as the artwork transforms into the next illustration.
+    const heroScale = .78 + .22 * ease(0, 1, position);
+    const scale = scene.scale * heroScale * (.84 + .16 * intro - .17 * ease(.24, 1, exit));
+    const betweenCards = !reduced && position < 3 ? position % 1 : 0;
+    const turn = Math.sin(2 * Math.PI * betweenCards);
+    const retreat = Math.sin(Math.PI * betweenCards);
+    renderer.canvas.style.transform = `perspective(760px) rotateY(${7 * turn}deg) scale(${scale * (1 - .07 * retreat)})`;
     renderer.canvas.style.opacity = String(ease(0, .76, intro) * (1 - ease(.28, .92, exit)));
     screen.toggleAttribute('data-inside', scene.depth > .51);
     if (!reduced) requestDraw();
@@ -89,11 +116,12 @@ export function mountOnboarding({ onComplete }) {
       const canvas = document.createElement('canvas');
       canvas.id = 'onboarding-entity';
       visual.append(canvas);
-      renderer = createIntroRenderer(canvas);
+      renderer = createIntroRenderer(canvas, palettes);
       observer.observe(stage);
       observer.observe(visual);
     }
-    previous = 0;
+    previous = lastDraw = 0;
+    lastPosition = undefined;
     measure();
   }
 
@@ -117,6 +145,8 @@ export function mountOnboarding({ onComplete }) {
         : 1 - ease(.04, .55, Math.abs(position - order));
       card.style.opacity = String(opacity);
       card.style.visibility = opacity > .001 ? 'visible' : 'hidden';
+      const offset = reduceMotion.matches ? 0 : clamp(order - position, -1, 1);
+      card.style.transform = offset ? `translate3d(${offset * 36}px, ${Math.abs(offset) * 8}px, 0)` : '';
       segments[order].style.setProperty('--progress', clamp(position + 1 - order));
     });
     progress.style.opacity = String(1 - ease(0, .5, exit));
@@ -132,6 +162,7 @@ export function mountOnboarding({ onComplete }) {
   const carousel = createCardCarousel({
     stage,
     keyboardTarget: track,
+    glideEasing: () => editorialEase,
     glideDuration: (from, to) => motionTime('intro', durations[Math.min(from, to)] ?? 830),
     getCount: () => cards.length,
     getWidth: stride,
@@ -139,7 +170,7 @@ export function mountOnboarding({ onComplete }) {
     onChange: select,
     onMovingChange: moving => track.classList.toggle('is-dragging', moving),
     onTap() {
-      if (position === 3) duetTime = 0;
+      if (position === 3 && duetTime >= exchangeDuration) duetTime = 0;
     },
     commitDistance,
     lockAxis: true,
@@ -179,7 +210,7 @@ export function mountOnboarding({ onComplete }) {
     const reveal = (element, delay, distance, scale = 1) => element.animate([
       { opacity: 0, transform: `translateY(${distance}px) scale(${scale})` },
       { opacity: 1, transform: 'none' },
-    ], { delay, duration: motionTime('intro', 820), easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
+    ], { delay, duration: motionTime('intro', 820), easing: editorialEasing, fill: 'backwards' });
     return [
       reveal(quizCard.querySelector('.quiz-chart'), travel * .32, 0, .81),
       reveal(quizCard.querySelector('h1'), travel * .48, 14),
@@ -199,7 +230,7 @@ export function mountOnboarding({ onComplete }) {
       await new Promise(resolve => {
         function tick(now) {
           const t = duration ? clamp((now - start) / duration) : 1;
-          offerProgress = mix(from, to, ease(0, 1, t));
+          offerProgress = mix(from, to, editorialEase(t));
           carousel.repaint();
           if (t < 1) requestAnimationFrame(tick);
           else resolve();

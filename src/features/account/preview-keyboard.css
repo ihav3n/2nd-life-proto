@@ -43,7 +43,6 @@
 .preview-keyboard button[aria-pressed='true'] { background: #eee; color: #111; }
 .preview-keyboard button[data-action='space'] { flex: 5; background: var(--key-fill); }
 .preview-keyboard button[data-action='enter'] { flex: 2; }
-.preview-keyboard svg { width: 22px; height: 22px; }
 .preview-keyboard[data-numeric] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--key-gap);

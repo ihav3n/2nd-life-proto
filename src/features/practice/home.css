@@ -6,9 +6,9 @@
 }
 .practice-glow {
   position: absolute;
-  top: max(0px, calc(var(--safe-top) - 42px));
+  top: max(calc(var(--safe-top) + 10px), calc(var(--practice-shelf-y) - 30px));
   left: 50%;
-  width: min(49%, 184px, 24dvh);
+  width: min(26%, 92px, 13dvh);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -38,7 +38,8 @@
   width: 100%;
   height: min(100%, 510px);
   align-self: center;
-  overflow: hidden;
+  /* The near corner extends below the carousel during a 3D turn. */
+  overflow: clip visible;
   perspective: 920px;
   opacity: 0;
   touch-action: pan-y pinch-zoom;
@@ -46,9 +47,9 @@
   -webkit-user-select: none;
 }
 .case-carousel:focus-visible { outline: 1px solid #777; outline-offset: -2px; }
-/* Keep the tab gradient without sampling the moving cards twice per frame. */
-.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::before,
-.mode-selection:has(#case-carousel[data-swiping]) ~ .space-tabs::after {
+/* Avoid two backdrop samples while the catalogue is moving. */
+.mode-selection:is([data-paging], :has(#case-carousel[data-swiping])) ~ .space-tabs::before,
+.mode-selection:is([data-paging], :has(#case-carousel[data-swiping])) ~ .space-tabs::after {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -93,13 +94,14 @@
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pinch-zoom;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   text-align: center;
 }
+.case-copy[data-scrollable] { touch-action: pan-y pinch-zoom; }
 .case-copy h2 {
-  font: 400 clamp(19px, 5.65vw, 24px)/1.12 var(--font);
+  font: 400 clamp(18px, 5.25vw, 22px)/1.15 var(--font);
   letter-spacing: -.019em;
   text-wrap: balance;
   max-width: 23ch;
@@ -108,7 +110,7 @@
 .case-copy p {
   margin-top: 10px;
   color: var(--secondary);
-  font: 400 12px/1.55 var(--speaker-font);
+  font: 400 var(--interface-copy)/1.55 var(--speaker-font);
   text-transform: uppercase;
   text-wrap: pretty;
   max-width: 34ch;
@@ -122,4 +124,114 @@
   }
   .case-card-content { gap: 12px; }
   .case-copy p { margin-top: 7px; }
+}
+
+.case-card:not([data-locked]) {
+  grid-template-rows: clamp(44px, 29%, 134px) minmax(0, 1fr);
+}
+.case-card:not([data-locked]) .case-card-content { gap: clamp(6px, 1.7dvh, 16px); }
+.case-card:not([data-locked]) .case-copy { margin-block: auto; }
+.case-options {
+  flex: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.case-options button, .case-progress, #case-levels small {
+  color: var(--secondary);
+  font: 400 var(--interface-copy)/1.45 var(--speaker-font);
+  text-transform: uppercase;
+}
+.case-progress {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 10px;
+  color: var(--text);
+  letter-spacing: .04em;
+}
+.case-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  border: none;
+  border-radius: 22px;
+  background: none;
+  padding: 0;
+}
+.case-options button:focus-visible { outline-offset: -2px; }
+.case-hints span {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  width: 34px;
+  height: 20px;
+  background: #37373b;
+  border-radius: 12px;
+}
+.case-hints span::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--text);
+  border-radius: 50%;
+}
+.case-hints[aria-checked=true] span { background: var(--text); }
+.case-hints[aria-checked=true] span::before { translate: 14px; background: #101013; }
+@media (prefers-reduced-motion: no-preference) {
+  .case-hints span::before, .case-hints span { transition: translate 220ms var(--dialogue-ease), background-color 180ms; }
+  #case-levels[open] { animation: level-enter 260ms var(--dialogue-ease); }
+  @keyframes level-enter { from { opacity: 0; translate: 0 24px; } }
+}
+#case-levels {
+  width: min(100% - 16px, 424px);
+  max-width: none;
+  max-height: calc(100dvh - var(--safe-top) - 16px);
+  margin: auto auto max(8px, env(safe-area-inset-bottom));
+  background: transparent;
+  border-radius: 38px;
+}
+#case-levels::backdrop { background: rgb(0 0 0 / 74%); }
+#case-levels .sheet-panel { max-height: inherit; }
+.case-level-options {
+  padding: 0 var(--scene-gutter) 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#case-levels [data-level] {
+  display: grid;
+  position: relative;
+  width: 100%;
+  padding: 16px 32px 16px 0;
+  gap: 5px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: 400 18px/1.2 var(--font);
+  text-align: left;
+}
+#case-levels small { font-size: 11px; }
+#case-levels .level-progress { color: #b6d6ee; }
+#case-levels [data-level]::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 10px);
+  width: 18px;
+  height: 18px;
+  border: 1px solid #67676b;
+  border-radius: 50%;
+}
+#case-levels [aria-pressed=true]::after {
+  background: var(--text);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 4px #121214;
+}
+@media (max-height: 680px) {
+  .case-card:not([data-locked]) { grid-template-rows: 18% minmax(0, 1fr); gap: 5px; }
+  .case-card:not([data-locked]) .case-card-content { gap: 5px; }
+  .case-progress { letter-spacing: 0; }
 }

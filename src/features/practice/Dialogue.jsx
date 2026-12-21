@@ -1,4 +1,4 @@
-import { NavIcon } from '../../shared/NavIcon.jsx';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { DemoReply } from '../../shared/conversation/DemoReply.jsx';
 
 export function Dialogue() {
@@ -13,18 +13,16 @@ export function Dialogue() {
       hidden
     >
       <header className="call-header talk-header">
-        <button className="icon-button talk-exit" id="exit-practice" aria-label="Выйти из разговора" type="button" aria-haspopup="dialog">
-          <NavIcon name="close" />
-        </button>
+        <NavButton icon="close" className="talk-exit" id="exit-practice"
+          aria-label="Выйти из разговора" aria-haspopup="dialog" />
         <div className="talk-identity">
           <h1 id="call-speaker">Практика</h1>
           <p id="turn-status" role="status" aria-live="polite">
             Говорит
           </p>
+          <button type="button" className="text-button" id="show-phrases" hidden>К подсказкам</button>
         </div>
-        <button className="icon-button hint-button" id="hint-button" type="button" aria-label="Подсказка">
-          <NavIcon name="hint" />
-        </button>
+        <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка" />
       </header>
       <div id="presence" className="presence" aria-hidden="true"></div>
       <div
@@ -48,6 +46,14 @@ export function Dialogue() {
         </div>
       </div>
       <footer className="call-footer talk-dock">
+        <div id="practice-suggestions" role="group" aria-label="Готовые ответы" hidden>
+          <p>Нажмите, чтобы отправить</p>
+          <div className="practice-phrases">
+            <button type="button" className="case-phrase" />
+            <button type="button" className="case-phrase" />
+          </div>
+          <button type="button" className="text-button" id="custom-reply">Написать свой ответ</button>
+        </div>
         <div className="talk-composer" id="practice-composer" hidden>
           <DemoReply />
         </div>

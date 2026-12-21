@@ -1,5 +1,7 @@
+import { brandName } from '../shared/interface-copy.js';
+import { activeDropScene, dropScenes, introScenes } from './drop-scenes.js';
 import { clearTestProgress } from './preview-environment.js';
-import { mountStandTuning } from './desktop-tuning.js';
+import { hasVisiblePortrait, mountStandTuning } from './desktop-tuning.js';
 import { standReplays } from './preview-tuning.js';
 import './desktop-preview.css';
 
@@ -17,16 +19,68 @@ const deviceAliases = new Map([['compact', 'se'], ['standard', '12'], ['large', 
 const scenes = [
   ['flow', 'Обычный запуск'],
   ['intro', 'Знакомство'],
+  ...dropScenes.filter(item => item.scene !== 'intro' && introScenes.includes(item.scene)).map(item => [item.scene, item.label]),
   ['quiz', 'Входной тест'],
   ['home', 'Выбор режима'],
   ['cases', 'Каталог кейсов'],
   ['dialogue', 'Диалог в практике'],
+  ['review', 'Разбор практики'],
   ['reflection', 'Рефлексия'],
+  ['reflection-chat', 'Рефлексия · чат'],
   ['profile', 'Профиль'],
   ['signup', 'Регистрация'],
+  ['signup-done', 'Регистрация · финал'],
   ['portrait', 'Пример портрета'],
 ];
 const stagePadding = 14;
+
+function showTouches(frame, toggle) {
+  const active = new Map();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function move(event) {
+    const dot = active.get(event.pointerId);
+    if (dot) dot.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+  }
+
+  function release(event) {
+    const dot = active.get(event.pointerId);
+    if (!dot) return;
+    active.delete(event.pointerId);
+    const fade = dot.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: reduced.matches ? 0 : 210, delay: 75, fill: 'forwards',
+    });
+    fade.onfinish = () => dot.remove();
+  }
+
+  function clear() {
+    active.forEach(dot => dot.remove());
+    active.clear();
+  }
+
+  toggle.addEventListener('change', clear);
+  frame.addEventListener('load', () => {
+    clear();
+    const view = frame.contentWindow;
+    const listen = { capture: true, passive: true };
+    view.addEventListener('pointerdown', event => {
+      if (!toggle.checked || event.button !== 0) return;
+      const dot = document.createElement('span');
+      dot.className = 'preview-touch';
+      dot.setAttribute('aria-hidden', 'true');
+      active.get(event.pointerId)?.remove();
+      active.set(event.pointerId, dot);
+      frame.parentElement.append(dot);
+      move(event);
+    }, listen);
+    view.addEventListener('pointermove', move, listen);
+    view.addEventListener('pointerup', release, listen);
+    view.addEventListener('pointercancel', release, listen);
+    view.document.addEventListener('pointerleave', release);
+    view.addEventListener('blur', clear);
+    view.addEventListener('pagehide', clear);
+  });
+}
 
 export function mountDesktopPreview() {
   const params = new URLSearchParams(location.search);
@@ -34,14 +88,18 @@ export function mountDesktopPreview() {
   const initialScene = params.get('scene');
   let device = devices.has(initialDevice) ? initialDevice : deviceAliases.get(initialDevice) ?? '16pro';
   let scene = scenes.some(([id]) => id === initialScene) ? initialScene : 'flow';
-  let tool = ['drop', 'motion'].includes(params.get('tool')) ? params.get('tool') : 'view';
-  if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) scene = 'home';
-  const initialReplay = standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
+  let casePreview = scene === 'cases' ? {
+    caseState: params.get('caseState'), caseId: params.get('caseId'), caseLevel: params.get('caseLevel'),
+  } : {};
+  let tool = ['drop', 'motion', 'guides'].includes(params.get('tool')) ? params.get('tool') : 'view';
+  if (tool === 'drop' && !dropScenes.some(item => item.scene === scene)) scene = 'home';
+  if (tool === 'guides') scene = 'portrait';
+  let replay = tool === 'guides' ? undefined : standReplays.find(item => item.scene === scene && item.id === params.get('replay'));
   const requestedZoom = Number(params.get('zoom'));
   let zoom = requestedZoom >= 30 && requestedZoom <= 125 ? requestedZoom : null;
   const zoomOptions = [...new Set([50, 75, 100, 125, ...(zoom === null ? [] : [zoom])])].sort((a, b) => a - b);
 
-  document.title = 'э́мси · Стенд';
+  document.title = `${brandName} · Стенд`;
   document.body.classList.add('preview-page');
   const desk = document.createElement('main');
   desk.className = 'preview-desk';
@@ -55,6 +113,14 @@ export function mountDesktopPreview() {
       </div>
       <label class="sr-only" for="preview-scene">Точка входа</label>
       <select id="preview-scene">${scenes.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+      <label class="preview-case-control" hidden>Кейс
+        <select id="preview-case-state" aria-label="Состояние кейса">
+          <option value="">Мой прогресс</option>
+          <option value="new">Не начат</option>
+          <option value="partial">Частично пройден</option>
+          <option value="completed">Пройден</option>
+        </select>
+      </label>
       <label class="sr-only" for="preview-zoom">Масштаб</label>
       <select id="preview-zoom">
         <option value="fit">Авто</option>
@@ -65,10 +131,12 @@ export function mountDesktopPreview() {
         <option value="view">Просмотр</option>
         <option value="drop">Color Drop</option>
         <option value="motion">Анимации</option>
+        <option value="guides">Линии карты</option>
       </select>
       <details class="preview-options">
         <summary aria-label="Другие действия">···</summary>
         <div class="preview-menu">
+          <label class="preview-touch-toggle">Показывать касания<input type="checkbox" id="preview-touches"></label>
           <button type="button" class="preview-reload">Перезапустить сцену</button>
           <button type="button" class="preview-fresh">Сбросить тестовый прогресс</button>
           <button type="button" class="preview-copy">Скопировать ссылку</button>
@@ -81,7 +149,7 @@ export function mountDesktopPreview() {
       <div class="preview-mat">
         <div class="preview-device">
           <div class="preview-frame">
-            <iframe class="preview-app" title="Интерактивный прототип э́мси"></iframe>
+            <iframe class="preview-app" title="Интерактивный прототип ${brandName}"></iframe>
             <div class="preview-phone-status" aria-hidden="true">
               <img class="preview-clock" src="/preview/clock.png" width="35" height="14" alt="">
               <div class="preview-levels">
@@ -105,34 +173,51 @@ export function mountDesktopPreview() {
   const phone = get('.preview-device');
   const frame = get('.preview-app');
   const status = get('.preview-status');
+  const touches = get('#preview-touches');
+  touches.checked = params.get('touches') === '1';
+  showTouches(frame, touches);
+  touches.addEventListener('change', updateUrl);
   const devicePicker = get('#preview-device');
   const scenePicker = get('#preview-scene');
+  const casePicker = get('#preview-case-state');
   const zoomPicker = get('#preview-zoom');
   const toolPicker = get('#preview-tool');
   const fitOption = zoomPicker.options[0];
   const options = get('.preview-options');
 
+  function setCaseParams(url) {
+    for (const key of ['caseState', 'caseId', 'caseLevel']) {
+      if (scene === 'cases' && casePreview.caseState && casePreview[key]) url.searchParams.set(key, casePreview[key]);
+      else url.searchParams.delete(key);
+    }
+  }
+
   function updateUrl() {
     const url = new URL(location.href);
     url.searchParams.set('desk', '1');
     url.searchParams.set('device', device);
+    if (touches.checked) url.searchParams.set('touches', '1');
+    else url.searchParams.delete('touches');
     if (scene === 'flow') url.searchParams.delete('scene');
     else url.searchParams.set('scene', scene);
-    if (scene !== initialReplay?.scene) url.searchParams.delete('replay');
+    if (replay?.scene === scene) url.searchParams.set('replay', replay.id);
+    else url.searchParams.delete('replay');
     if (zoom === null) url.searchParams.delete('zoom');
     else url.searchParams.set('zoom', String(zoom));
     if (tool === 'view') url.searchParams.delete('tool');
     else url.searchParams.set('tool', tool);
-    history.replaceState(null, '', url);
+    setCaseParams(url);
+    if (url.href !== location.href) history.replaceState(null, '', url);
   }
 
   let replaySequence = 0;
-  function loadScene(replay) {
+  function loadScene() {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('frame', '1');
+    setCaseParams(url);
     if (scene !== 'flow') url.searchParams.set('scene', scene);
-    if (typeof replay === 'string') {
-      url.searchParams.set('replay', replay);
+    if (replay?.scene === scene) {
+      url.searchParams.set('replay', replay.id);
       url.searchParams.set('run', String(++replaySequence));
     }
     // Replace the child location so scene changes do not add browser history entries.
@@ -152,7 +237,27 @@ export function mountDesktopPreview() {
   function syncFrameStatus() {
     const shell = frame.contentDocument?.getElementById('space-shell');
     phone.toggleAttribute('data-light-status', Boolean(shell?.hasAttribute('data-reflection-lit')));
-    tuning.syncScene(shell?.dataset.view);
+    const activeScene = activeDropScene(shell);
+    const carousel = shell?.querySelector('#case-carousel');
+    casePicker.parentElement.hidden = activeScene !== 'cases';
+    if (activeScene === 'cases' && carousel?.dataset.caseId) {
+      const { caseId, caseState, caseLevel } = carousel.dataset;
+      casePicker.value = caseState;
+      casePreview = { caseId, caseState, caseLevel };
+      if (caseState) {
+        scene = 'cases';
+        scenePicker.value = scene;
+      }
+      updateUrl();
+    }
+    if (tool === 'drop') {
+      tuning.syncScene(activeScene);
+      if (activeScene && activeScene !== scene && frame.contentDocument.readyState === 'complete') {
+        scene = activeScene;
+        scenePicker.value = scene;
+        updateUrl();
+      }
+    }
   }
 
   // The frame can finish loading before React commits the screen tree.
@@ -163,7 +268,14 @@ export function mountDesktopPreview() {
     statusAppearance.disconnect();
     const shell = frame.contentDocument?.getElementById('space-shell');
     if (shell) {
+      statusAppearance.observe(shell.querySelector('#case-carousel'), {
+        attributeFilter: ['data-case-id', 'data-case-state', 'data-case-level'],
+      });
       statusAppearance.observe(shell, { attributeFilter: ['data-reflection-lit', 'data-view'] });
+      for (const [selector, attribute] of [['#onboarding', 'data-step'], ['#signup', 'data-step'],
+        ['#reflection-screen', 'data-state'], ['#practice-categories', 'inert']]) {
+        statusAppearance.observe(shell.querySelector(selector), { attributeFilter: [attribute] });
+      }
     } else {
       const root = frame.contentDocument?.getElementById('root');
       if (root) screenReady.observe(root, { childList: true });
@@ -191,12 +303,14 @@ export function mountDesktopPreview() {
     syncFrameInsets();
   }
 
-  function navigate(next, replay, force = false) {
-    if (scene === next && !replay && !force) return;
+  function navigate(next, nextReplay, force = false) {
+    if (scene === next && !nextReplay && !force) return;
+    if (next !== 'cases') casePreview = {};
     scene = next;
+    replay = nextReplay;
     scenePicker.value = scene;
     tuning.show(tool, scene);
-    loadScene(replay);
+    loadScene();
     updateUrl();
   }
 
@@ -204,7 +318,7 @@ export function mountDesktopPreview() {
     onScene: (next) => navigate(next, undefined, true),
     onReplay(id) {
       const replay = standReplays.find(item => item.id === id);
-      if (replay) navigate(replay.scene, replay.id);
+      if (replay) navigate(replay.scene, replay);
     },
   });
   desk.dataset.tool = tool;
@@ -215,7 +329,7 @@ export function mountDesktopPreview() {
   zoomPicker.value = zoom === null ? 'fit' : String(zoom);
   frame.addEventListener('load', connectFrameStatus);
   layout();
-  loadScene(initialReplay?.id);
+  loadScene();
   new ResizeObserver(layout).observe(scroll);
 
   devicePicker.addEventListener('change', () => {
@@ -223,11 +337,19 @@ export function mountDesktopPreview() {
     layout();
     updateUrl();
   });
+  casePicker.addEventListener('change', () => {
+    frame.contentDocument?.getElementById('case-carousel')?.dispatchEvent(
+      new CustomEvent('preview:case', { detail: casePicker.value }),
+    );
+  });
   scenePicker.addEventListener('change', () => navigate(scenePicker.value));
   toolPicker.addEventListener('change', () => {
     tool = toolPicker.value;
     desk.dataset.tool = tool;
-    if (tool === 'drop' && !['home', 'cases', 'reflection', 'dialogue'].includes(scene)) navigate('home');
+    const shell = frame.contentDocument?.getElementById('space-shell');
+    if (tool === 'guides' && !hasVisiblePortrait(shell)) {
+      navigate('portrait', undefined, true);
+    } else if (tool === 'drop' && !activeDropScene(shell)) navigate('home');
     else {
       tuning.show(tool, scene);
       syncFrameStatus();
@@ -247,10 +369,15 @@ export function mountDesktopPreview() {
     options.open = false;
     options.querySelector('summary').focus();
   });
-  options.querySelector('.preview-menu').addEventListener('click', () => { options.open = false; });
+  options.querySelector('.preview-menu').addEventListener('click', event => {
+    if (!event.target.closest('.preview-touch-toggle')) options.open = false;
+  });
+  touches.addEventListener('change', () => { options.open = false; });
   get('.preview-reload').addEventListener('click', loadScene);
   get('.preview-fresh').addEventListener('click', () => {
     const cleared = clearTestProgress();
+    casePreview = {};
+    replay = undefined;
     scene = 'intro';
     scenePicker.value = scene;
     tuning.show(tool, scene);

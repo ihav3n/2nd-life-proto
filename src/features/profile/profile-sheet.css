@@ -22,56 +22,11 @@
 .space-shell:has(.profile-sheet[open]:not([data-closing])) #profile-start-quiz {
   opacity: calc(1 - .92 * var(--sheet-depth, 1));
 }
-.sheet-panel {
-  display: flex;
-  flex-direction: column;
-  border-radius: inherit;
-  overflow: hidden;
+.profile-sheet .sheet-panel {
   max-height: calc(var(--profile-visible-height, 100dvh - var(--sheet-lift)) - var(--safe-top) - 16px);
-  background: #19191c;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), 0 16px 60px rgb(0 0 0 / 38%);
 }
-/* The live relief supplies the light. Keep its colour near the name, with
-   a denser base for the actions. Blur the panel, not the keyboard container. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .sheet-panel {
-    background: linear-gradient(173deg, rgb(35 35 41 / 47%), rgb(21 21 25 / 79%) 64%, rgb(21 21 25 / 94%));
-    -webkit-backdrop-filter: blur(36px) saturate(1.65);
-    backdrop-filter: blur(36px) saturate(1.65);
-  }
-}
-.sheet-header {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  padding: 19px 14px 4px;
-  touch-action: none;
-  cursor: grab;
-}
-.sheet-header:active { cursor: grabbing; }
-.sheet-header::before {
-  content: '';
-  position: absolute;
-  top: 9px;
-  width: 36px;
-  height: 4px;
-  background: rgb(255 255 255 / 24%);
-  border-radius: 4px;
-}
-.sheet-header h2 {
-  grid-area: 1 / 1;
-  font: 400 13px/1.2 var(--speaker-font);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-.sheet-header h2:focus { outline: none; }
-.sheet-header .icon-button {
-  grid-area: 1 / 1;
-  justify-self: end;
-  background-clip: content-box;
-  padding: 6px;
-}
+.profile-sheet .sheet-header h2 { font-size: 12px; }
+.profile-sheet .sheet-header h2:focus { outline: none; }
 .sheet-body {
   overflow: auto;
   overscroll-behavior: contain;
@@ -99,7 +54,7 @@
   background: transparent;
   color: #fff;
   text-align: center;
-  font: 400 clamp(27px, 8.2vw, 36px)/1.2 var(--heading-font);
+  font: 400 clamp(23px, 7vw, 29px)/1.2 var(--heading-font);
   letter-spacing: -.035em;
   border: 0;
   border-radius: 0;
@@ -109,7 +64,7 @@
 }
 .settings-name input::placeholder { color: rgb(255 255 255 / 74%); }
 .settings-identity p {
-  font: 400 15px/1.45 var(--font);
+  font: 400 13px/1.45 var(--font);
   color: rgb(255 255 255 / 74%);
   overflow-wrap: anywhere;
 }
@@ -126,7 +81,8 @@
   border: 0;
   background: transparent;
   text-align: left;
-  font: 400 clamp(16px, 4.4vw, 18px)/1.2 var(--font);
+  font: 400 clamp(11px, 3.2vw, 12px)/1.4 var(--speaker-font);
+  text-transform: uppercase;
   cursor: pointer;
 }
 .profile-editor-form > .settings-row::before {
@@ -136,13 +92,13 @@
   height: 1px;
   background: rgb(255 255 255 / 9%);
 }
-.settings-row svg { flex: none; stroke-width: 1.55; }
+.settings-row svg { flex: none; }
 .settings-row svg:last-child { margin-left: auto; color: var(--secondary); }
 .settings-pronouns svg:last-child { margin-left: 0; }
 .pronoun-value {
   display: none;
   margin-left: auto;
-  font-size: 15px;
+  font-size: 11px;
   color: #cfccd1;
 }
 .settings-pronouns:has(label:nth-child(1) :checked) .pronoun-value:nth-of-type(1),
@@ -162,7 +118,8 @@
   box-shadow: 0 12px 36px #0006, inset 0 0 0 1px #ffffff17;
   color: var(--text);
   transform-origin: bottom right;
-  font: 400 16px/1.25 var(--font);
+  font: 400 12px/1.35 var(--speaker-font);
+  text-transform: uppercase;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {
@@ -204,14 +161,15 @@
     from { opacity: 0; transform: scale(.94); }
   }
 }
-.sheet-panel footer {
+.profile-sheet .sheet-panel footer {
   flex: none;
   display: grid;
   padding: clamp(14px, 2.8dvh, 26px) 16px max(16px, env(safe-area-inset-bottom) - 8px);
 }
+.profile-sheet footer .primary-button { font-size: 12px; }
 .profile-sheet .settings-account {
   min-height: 52px;
-  font: 400 16px var(--font);
+  font: 400 14px var(--font);
   text-transform: none;
   letter-spacing: 0;
   color: #d3cfd6;
@@ -225,10 +183,6 @@
 #profile-editor > .preview-keyboard { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin: auto; }
 @media (max-width: 350px) {
   .profile-editor-form { --row-gap: 8px; }
-  .pronoun-value { font-size: 14px; }
-}
-@media (max-height: 360px) {
-  .sheet-header { padding-block: 10px 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .space-shell:has(.profile-sheet[open]) .profile-screen {
@@ -250,7 +204,4 @@
   @keyframes sheet-name-in {
     from { opacity: 0; transform: translateY(10px); }
   }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .sheet-panel { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

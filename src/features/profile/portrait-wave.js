@@ -1,6 +1,5 @@
 import { heatColor } from './volume/heat-field.js';
-import { WaveController } from 'distortion-waves';
-import { successWaveOptions } from '../../shared/success-wave.js';
+import { WaveController, successWaveOptions } from '../../shared/success-wave.js';
 
 // The quiz and the live surface share one clock. The lens clears before
 // the camera lands, so the last part of the flight needs no WebGL overlay.
@@ -22,13 +21,15 @@ export async function prepareWave(stage, question, portrait, origin) {
       pull: 7, inhale: 16, aberration: .025, particleCount: 10, particleLife: 1.65,
     },
   };
-  const wave = new WaveController(stage, question, portrait);
+  const wave = WaveController ? new WaveController(stage, question, portrait) : null;
   let lens = false;
   try {
-    wave.update(options);
-    await wave.prepare();
-    const { webgl, content, revealed } = wave.debug;
-    lens = webgl && content.ready && revealed.ready;
+    if (wave) {
+      wave.update(options);
+      await wave.prepare();
+      const { webgl, content, revealed } = wave.debug;
+      lens = webgl && content.ready && revealed.ready;
+    }
   } catch {
     // A failed snapshot must not block the last answer. Use the mask below.
   }
@@ -46,7 +47,7 @@ export async function prepareWave(stage, question, portrait, origin) {
     question.style.maskImage = `radial-gradient(circle farthest-corner at 50% ${origin*100}%, transparent ${edge}%, black ${edge+23}%)`;
   }
   function releaseLens() {
-    wave.destroy();
+    wave?.destroy();
     portrait.style.opacity = '';
     portrait.style.pointerEvents = '';
     portrait.removeAttribute('aria-hidden');

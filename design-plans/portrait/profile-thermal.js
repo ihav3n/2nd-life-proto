@@ -1,6 +1,6 @@
-import { reactionsGLSL } from '../../entity/entity-reactions.js';
-import { plasmaVolumeGLSL } from '../../entity/plasma-volume.js';
-import { createPortraitField, createPortraitUniforms, palette, portraitFieldGLSL, size } from '../../entity/portrait-field.js';
+import { reactionsGLSL } from '../../src/entity/entity-reactions.js';
+import { plasmaVolumeGLSL } from '../../src/entity/plasma-volume.js';
+import { createPortraitField, createPortraitUniforms, palette, portraitFieldGLSL, size } from '../../src/entity/portrait-field.js';
 
 const vertex = `#version 300 es
 out vec2 uv;

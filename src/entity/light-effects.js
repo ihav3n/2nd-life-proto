@@ -50,6 +50,8 @@ void main() {
 const lensFragment = `#version 300 es
 precision highp float;
 uniform highp sampler2D uScene;
+uniform float uContour;
+uniform vec2 uHalo;
 uniform vec2 uLensResolution;
 uniform vec4 uLightEffects;
 uniform float uLightEffectsAngle;
@@ -117,6 +119,11 @@ void main() {
   vec4 red = source(uv + aberration), green = source(uv), blue = source(uv - aberration);
   vec3 base = vec3(red.r, green.g, blue.b);
   float alpha = max(red.a, max(green.a, blue.a));
+  // Keep the lens dispersion inside the drop. At the cut edge all three
+  // channels must follow the same coverage to avoid a coloured fringe.
+  float edge = uContour * smoothstep(.015, .12, abs(red.a - blue.a));
+  base = mix(base, green.rgb, edge);
+  alpha = mix(alpha, green.a, edge);
   // Only the base image survives outside the halo. Skip the disk and mip taps.
   float radius = length(p);
   if (radius >= .98) {
@@ -174,6 +181,17 @@ void main() {
   // break where light meets black without filtering the entity image.
   float fade=clamp((radius-.83)/(.98-.83),0.0,1.0);
   float support=1.0-fade*fade*fade*(fade*(fade*6.0-15.0)+10.0);
+  if (uContour > 0.) {
+    // Enlarge only the defocused image behind the drop. The material and
+    // its coverage still use the original coordinates.
+    float limit = floor(log2(nearest));
+    float haloLod = clamp(log2(max(1., nearest * .095 * uHalo.y)), 0., limit);
+    int level = int(haloLod);
+    vec2 haloUv = .5 + (uv - .5) * .89;
+    vec3 halo = mix(smoothMip(haloUv, level), smoothMip(haloUv, min(level + 1, int(limit))), fract(haloLod));
+    halo *= min(1.25, strength * 1.18) * uHalo.x;
+    bloom = mix(bloom, halo, uContour * (1. - green.a));
+  }
   bloom *= support;
   vec3 color = 1.0 - (1.0 - base) * (1.0 - bloom);
   float coverage = max(bloom.r, max(bloom.g, bloom.b));
@@ -259,10 +277,12 @@ export function createLensPass(gl, materialProgram) {
   const push=createLightEffectsUniforms(gl,program);
   const resolution=gl.getUniformLocation(program,'uLensResolution');
   const scene=gl.getUniformLocation(program,'uScene');
+  const contour=gl.getUniformLocation(program,'uContour');
+  const halo=gl.getUniformLocation(program,'uHalo');
   const image=gl.getUniformLocation(presentation,'uImage');
   const output=gl.getUniformLocation(presentation,'uOutputResolution');
   const dither=gl.getUniformLocation(presentation,'uDither');
-  let width=0,height=0,enabled=false;
+  let width=0,height=0,enabled=false,samplingMipmaps=true;
   return {
     begin(settings,w,h){
       enabled=settings.style!=='off'&&settings.intensity>0;
@@ -270,13 +290,19 @@ export function createLensPass(gl, materialProgram) {
       gl.useProgram(materialProgram);
       target.bind(w,h);gl.viewport(0,0,w,h);
     },
-    end(settings){
+    end(settings,focus=0,density=1,blur=1){
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,target.texture);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      if (samplingMipmaps !== enabled) {
+        samplingMipmaps = enabled;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, enabled ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      }
       if(enabled){
+        gl.generateMipmap(gl.TEXTURE_2D);
         processed.bind(width,height);
         gl.viewport(0,0,width,height);gl.useProgram(program);
         gl.bindTexture(gl.TEXTURE_2D,target.texture);
+        gl.uniform1f(contour,focus);
+        gl.uniform2f(halo,density,blur);
         gl.uniform1i(scene,0);gl.uniform2f(resolution,width,height);push(settings);
         gl.drawArrays(gl.TRIANGLES,0,3);
       }

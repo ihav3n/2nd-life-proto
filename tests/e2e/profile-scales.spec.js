@@ -85,7 +85,7 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     await expect(detail.locator('h2')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.meaning')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.score')).toHaveText(scores.at(-1));
-    await chart.locator('.switch button').last().click();
+    await chart.getByRole('button', { name: 'Предыдущее качество' }).click();
     await expect(detail.locator('.score')).toHaveText(scores[0]);
     await chart.locator('.back').click();
     await expect(detail).toHaveCount(0);
@@ -93,6 +93,24 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     if (settingsBox) expect(await settings.boundingBox()).toEqual(settingsBox);
     if (prefix === 'quiz-result') await chart.locator('#quiz-done').click();
   }
+});
+
+test('an incomplete render target leaves usable fallback artwork', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.checkFramebufferStatus;
+    WebGL2RenderingContext.prototype.checkFramebufferStatus = function (target) {
+      if (this.canvas.closest('.mode-material')) return this.FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
+      return original.call(this, target);
+    };
+  });
+  await page.goto('/?desk=1&scene=home');
+  const orb = page.frameLocator('iframe').locator('.mode-material');
+  await expect(orb).toBeVisible();
+  await expect(orb.locator('canvas')).toHaveCount(0);
+  await expect.poll(() => orb.evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toContain('linear-gradient');
+  expect(pageErrors).toEqual([]);
 });
 
 test('the portrait remains interactive after the shared canvas loses its context', async ({ page }) => {
@@ -126,4 +144,58 @@ test('the portrait remains interactive after the shared canvas loses its context
   await expect(chart.locator('.readout[aria-hidden="false"] .score')).toHaveText(score);
   await chart.locator('.back').click();
   await expect(axis).toBeFocused();
+});
+
+test('portrait detail follows the visible neighbors with arrows and swipe', async ({ page }) => {
+  await page.goto('/?desk=1&scene=portrait&device=16pro');
+  const chart = page.frameLocator('iframe').locator('#profile-chart');
+  const detail = chart.locator('.readout[aria-hidden="false"]');
+  const surface = chart.locator('.volume-scene');
+  const left = chart.getByRole('button', { name: 'Предыдущее качество' });
+  const right = chart.getByRole('button', { name: 'Следующее качество' });
+
+  await chart.getByRole('button', { name: /^Гибкость, .*подробнее/ }).first().click();
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+  await expect(detail.locator('.meaning')).toHaveText('Менять планы, сохраняя то, что для вас важно в разговоре');
+  await right.click();
+  await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
+  await left.click();
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+  await left.press('ArrowLeft');
+  await expect(detail.locator('h2')).toHaveText('Креативность');
+  await left.press('ArrowRight');
+  await expect(detail.locator('h2')).toHaveText('Гибкость');
+
+  const box = await surface.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 64, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
+});
+
+test('the stand adjusts portrait guides live and restores the original layout after reset', async ({ page }) => {
+  await page.goto('/?desk=1&tool=guides&device=se');
+  const chart = page.frameLocator('iframe').locator('#profile-chart');
+  const length = page.getByRole('slider', { name: 'Длина линий' });
+  const angle = page.getByRole('slider', { name: 'Угол от вертикали' });
+  await expect(chart.locator('.axis')).toHaveCount(6);
+  await chart.evaluate(node => node.ownerDocument.fonts.ready.then(() => true));
+  const positions = () => chart.locator('.axis').evaluateAll(nodes => nodes.map(node => node.style.transform));
+  const original = await positions();
+  await length.fill('150');
+  await expect.poll(positions).not.toEqual(original);
+  const extended = await positions();
+  await angle.fill('-30');
+  await expect.poll(positions).not.toEqual(extended);
+  await page.reload();
+  await expect(length).toHaveValue('150');
+  await expect(angle).toHaveValue('-30');
+  await expect(chart.locator('.axis')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Сбросить настройки линий карты' }).click();
+  await expect(length).toHaveValue('100');
+  await expect(angle).toHaveAttribute('aria-valuetext', 'Авто');
+  await expect.poll(positions).toEqual(original);
 });

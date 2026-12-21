@@ -1,0 +1,77 @@
+#call:not([data-guided]) .presence {
+  width: min(calc((100% + 2 * var(--scene-gutter)) * 1.24), 516px);
+}
+/* The enlarged light can reach the draft when the keyboard lifts the drop. */
+#call:not([data-guided])[data-talk-keyboard][data-phase='user'] .talk-answer textarea,
+#call:not([data-guided])[data-composing] .talk-draft .talk-line {
+  text-shadow: 0 1px 3px #000, 0 0 10px #000, 0 0 18px #000;
+}
+#call[data-guided] {
+  --orb-space: clamp(68px, 42dvh - 166px, 220px);
+  --orb-display-size: min(65vw, calc(var(--orb-space) * 1.28));
+}
+#call[data-guided] .presence {
+  grid-area: 1 / 1;
+  width: var(--orb-display-size);
+  height: var(--orb-display-size);
+  align-self: start;
+  margin-top: calc(var(--scene-top) + 60px + max(0px, 8dvh - 48px)
+    + (var(--orb-space) - var(--orb-display-size)) / 2);
+  translate: none;
+}
+#call[data-guided] .talk-scroll {
+  align-self: stretch;
+  height: auto;
+  margin-top: calc(var(--scene-top) + 60px + var(--orb-space));
+  translate: none;
+}
+#call[data-guided] .talk-live .talk-message { translate: none; }
+#call[data-guided] .talk-dock { grid-row: 2; }
+#practice-suggestions {
+  --suggestion-gap: 8px;
+  display: grid;
+  gap: var(--suggestion-gap);
+  max-height: 53dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+#call:not([data-phase=user]) #practice-suggestions { visibility: hidden; }
+#practice-suggestions p {
+  margin-bottom: 6px;
+  color: var(--secondary);
+  font: 400 10px/1.5 var(--speaker-font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.practice-phrases {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--suggestion-gap);
+}
+.case-phrase {
+  min-height: 48px;
+  padding: 14px 16px;
+  background: #17171bee;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  font: 400 var(--interface-copy)/1.5 var(--speaker-font);
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.case-phrase:active { background: #35353a; }
+.case-phrase:focus-visible { outline-offset: -3px; }
+#custom-reply { font-size: 12px; color: var(--text); }
+#show-phrases { font-size: 11px; min-height: 44px; margin-block: -6px; }
+@media (prefers-reduced-motion: no-preference) {
+  #call[data-phase=user] #practice-suggestions {
+    animation: phrases-in 320ms var(--dialogue-ease);
+  }
+  @keyframes phrases-in { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (max-height: 680px) {
+  .case-phrase { padding: 10px 12px; }
+  #practice-suggestions { --suggestion-gap: 5px; }
+}

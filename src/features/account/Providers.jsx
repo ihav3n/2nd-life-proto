@@ -1,4 +1,6 @@
+import { brandName } from '../../shared/interface-copy.js';
 import { useId, useRef } from 'react';
+import { NavButton } from '../../shared/NavButton.jsx';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
 function GoogleMark() {
@@ -34,9 +36,7 @@ function Disclosure({ label, title, children }) {
         <div className="settings-sheet">
           <header>
             <h2 id={titleId}>{title}</h2>
-            <button type="button" className="icon-button" aria-label="Закрыть" onClick={() => dialog.current.close()}>
-              <NavIcon name="close" />
-            </button>
+            <NavButton icon="close" aria-label="Закрыть" onClick={() => dialog.current.close()} />
           </header>
           {children}
         </div>
@@ -54,7 +54,7 @@ export function Providers({ choose }) {
       <div className="signup-consent">
         Продолжая, вы соглашаетесь с{' '}
         <Disclosure label="условиями" title="Условия использования">
-          <p>Вы пробуете прототип э́мси. Вход через Google и Apple работает на примере вымышленного адреса.</p>
+          <p>Вы пробуете прототип {brandName}. Вход через Google и Apple работает на примере вымышленного адреса.</p>
           <p>Для входа по почте укажите тестовый адрес и введите любые 6 цифр. Письмо мы не отправляем.</p>
         </Disclosure>{' и '}
         <Disclosure label="политикой конфиденциальности" title="Политика конфиденциальности">

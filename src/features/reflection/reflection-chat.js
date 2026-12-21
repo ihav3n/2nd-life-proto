@@ -1,8 +1,8 @@
+import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { mountDemoReply } from '../../shared/conversation/demo-reply.js';
 import { makeTalkMessage, mountTalkStage } from '../../shared/conversation/talk-stage.js';
 import { playTypedLine } from '../../shared/conversation/typing.js';
 
-const guideName = 'э́мси';
 const examples = [
   ['Мне трудно отказывать, даже когда у меня нет сил.', 'Кому вам было трудно отказать в последний раз?'],
   ['На работе. Коллега попросил взять ещё одну срочную задачу.', 'Что вам тогда хотелось ему ответить?'],
@@ -11,9 +11,7 @@ const examples = [
 const practiceExample = ['Хочу понять, почему мне было трудно сказать прямо.', 'В какой момент разговора вы это почувствовали?'];
 
 function guideMessage(text) {
-  const message = makeTalkMessage(guideName, text);
-  message.querySelector('.talk-author').classList.add('talk-author--brand');
-  return message;
+  return makeTalkMessage(brandName, interfaceCopy(text));
 }
 
 export function mountReflectionChat({ onDive, onConversationChange }) {
@@ -37,6 +35,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   let reviewing = false;
   let turn = 0;
   let emotionId = 'Neutral';
+  let requestedHistoryFocus;
 
   function publishState(phase) {
     screen.dataset.phase = phase;
@@ -98,20 +97,40 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
   function syncHistory() {
     const height = stream.clientHeight;
     if (!height || archive.hidden) return;
-    const distance = stream.scrollHeight - height - stream.scrollTop;
-    stream.style.setProperty('--history-progress', Math.max(0, Math.min(1, distance / height)));
+    const scrollHeight = stream.scrollHeight;
+    const distance = scrollHeight - height - stream.scrollTop;
+    // WebKit can trap scrolling inside an archive taller than a snap page.
+    stream.toggleAttribute('data-long-history', scrollHeight > height * 2 + 1);
+    const progress = Math.max(0, Math.min(1, distance / height));
+    stream.style.setProperty('--history-progress', progress);
+    // The switches fade at opposite ends of the same scroll transition.
+    historyOpen.inert = progress >= .25;
+    historyBack.inert = progress <= .8;
+    if (requestedHistoryFocus && !requestedHistoryFocus.inert) {
+      requestedHistoryFocus.focus({ preventScroll: true });
+      requestedHistoryFocus = undefined;
+    }
   }
   stream.addEventListener('scroll', syncHistory);
+  const historyLayout = new ResizeObserver(syncHistory);
+  historyLayout.observe(stream);
+  historyLayout.observe(archive);
 
   function scrollToTurn(behavior = 'instant') {
     stream.scrollTo({ top: stream.scrollHeight, behavior });
     if (behavior === 'instant') syncHistory();
   }
 
+  function focusHistoryControl(control) {
+    requestedHistoryFocus = control;
+    if (control.inert) stream.focus({ preventScroll: true });
+    else syncHistory();
+  }
+
   function returnToTurn() {
+    if (!input) focusHistoryControl(historyOpen);
     scrollToTurn('auto');
     if (input) demoReply.focusInput();
-    else historyOpen.focus({ preventScroll: true });
   }
 
   function paint() {
@@ -147,6 +166,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   function returnToWelcome() {
     if (state === 'welcome' || state === 'leaving') return;
+    requestedHistoryFocus = undefined;
     withdrawingChat = state === 'chat';
     stopSpeech();
     publishState('idle');
@@ -166,7 +186,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
     screen,
     composer,
     draft,
-    snapshot: stage.snapshot,
+    snapshot: () => stage.snapshot(),
     getExample: () => example()[0],
     onSubmit(text, before) {
       remember(text);
@@ -191,8 +211,9 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
 
   if (input) transcript.addEventListener('click', () => input.blur());
   historyOpen.addEventListener('click', () => {
-    historyBack.focus({ preventScroll: true });
+    focusHistoryControl(historyBack);
     stream.scrollTo({ top: archive.offsetHeight - stream.clientHeight });
+    syncHistory();
   });
   historyBack.addEventListener('click', returnToTurn);
   start.addEventListener('click', () => enter());
@@ -227,6 +248,7 @@ export function mountReflectionChat({ onDive, onConversationChange }) {
       enter();
     },
     hide() {
+      requestedHistoryFocus = undefined;
       stopSpeech();
       if (state === 'entering' || state === 'chat') publishState('idle');
       state = 'welcome';

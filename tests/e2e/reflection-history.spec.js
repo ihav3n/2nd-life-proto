@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { openPractice } from './onboarding.js';
 
-async function expectCurrentTurn(stream) {
+async function expectCurrentTurn(stream, tolerance = 1) {
   await expect.poll(() => stream.evaluate(el =>
-    Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThan(1);
+    Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThan(tolerance);
 }
 
 test.describe('reflection touch navigation', () => {
@@ -80,7 +80,9 @@ test('reflection scrolls through completed turns without losing the current draf
   await expect(send).not.toBeInViewport();
   await expect(history).not.toContainText('Мой черновик');
   await page.mouse.wheel(0, 900);
-  await expectCurrentTurn(stream);
+  // Wheel scrolling can rest a couple of CSS pixels short of a scripted scroll.
+  await expectCurrentTurn(stream, 3);
+  await expect(send).toBeInViewport({ ratio: 1 });
   await expect(field).toHaveValue('Мой черновик');
   await link.click();
   await page.locator('#reflection-archive-back').click();
@@ -120,6 +122,7 @@ test('history opens on the latest answer and older exchanges remain reachable ab
   });
   await expect(page.locator('#reflection-screen')).toHaveAttribute('data-talk-keyboard');
   await expectCurrentTurn(stream);
+  await expect(stream).toHaveAttribute('data-long-history', '');
   await expect.poll(() => stream.evaluate(el => {
     const bottom = selector => el.querySelector(selector).getBoundingClientRect().bottom;
     const top = selector => el.querySelector(selector).getBoundingClientRect().top;
@@ -135,7 +138,12 @@ test('history opens on the latest answer and older exchanges remain reachable ab
   await expect(pairs.last().getByText('Ответ 8')).toBeInViewport();
   await expect(pairs.first()).not.toBeInViewport();
   await page.mouse.move(120, 160);
-  await page.mouse.wheel(0, -4000);
+  // Browsers can limit how far one wheel event moves. Scroll as a user would
+  // until the beginning of the same scroll surface is reached.
+  await expect.poll(async () => {
+    await page.mouse.wheel(0, -4000);
+    return stream.evaluate(node => node.scrollTop);
+  }).toBe(0);
   await expect(pairs.first()).toBeInViewport();
   await page.keyboard.press('Escape');
   await expectCurrentTurn(stream);
@@ -157,7 +165,10 @@ test('preview keyboard and history are reachable after a reflection reply', asyn
   await keyboard.click();
   await expect.poll(placeholder).toBe('none');
   await phone.locator('#reflection-composer .talk-send').click();
+  await expect(phone.locator('#reflection-archive-back')).toHaveAttribute('inert', '');
   await phone.locator('#reflection-archive-open').click();
+  await expect(phone.locator('#reflection-archive-open')).toHaveAttribute('inert', '');
+  await expect(phone.locator('#reflection-archive-back')).not.toHaveAttribute('inert', '');
   const pair = phone.locator('#reflection-archive li');
   await expect(pair).toBeInViewport();
   await expect(pair).toContainText('Мне трудно отказывать');

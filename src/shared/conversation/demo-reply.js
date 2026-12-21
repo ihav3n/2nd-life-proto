@@ -1,7 +1,7 @@
 import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
-function mountNativeReply({ screen, form, snapshot, onSubmit }) {
+function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
   const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
   const controls = screen.querySelector('.talk-header, #reflection-archive-open');
@@ -11,6 +11,9 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame;
   let settle;
+  let afterPan;
+  let afterFocus;
+  let draftFrame;
   let inset = 0;
   let release;
 
@@ -36,8 +39,12 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
   function stopTracking() {
     stopLayout();
-    viewport?.removeEventListener('resize', scheduleViewport);
-    viewport?.removeEventListener('scroll', scheduleViewport);
+    for (const target of [viewport, window]) {
+      target?.removeEventListener('resize', followViewport);
+      target?.removeEventListener('scroll', followViewport);
+    }
+    clearTimeout(afterPan);
+    clearTimeout(afterFocus);
     clearTimeout(settle);
     cancelAnimationFrame(frame);
     frame = undefined;
@@ -50,7 +57,8 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
   function updateViewport() {
     frame = undefined;
     const bounds = screen.getBoundingClientRect();
-    const covered = viewport.scale === 1 ? Math.max(0, bounds.height - viewport.height) : 0;
+    // A fractional page scale can round slightly above one at native zoom.
+    const covered = viewport.scale <= 1.01 ? Math.max(0, bounds.height - viewport.height) : 0;
     // Safari can report the final height before it resets the scroll offset.
     const top = Math.min(covered, Math.max(0, viewport.offsetTop - bounds.top));
     const keyboard = covered > 60;
@@ -81,12 +89,24 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     frame ??= requestAnimationFrame(updateViewport);
   }
 
+  // WebKit can finish panning the page after the last viewport event.
+  // Read once more when the pan settles, including a refocus with no resize.
+  function followViewport() {
+    scheduleViewport();
+    clearTimeout(afterPan);
+    afterPan = setTimeout(scheduleViewport, 160);
+  }
+
   input.addEventListener('focus', () => {
     if (!viewport) return;
     clearTimeout(settle);
-    viewport.addEventListener('resize', scheduleViewport);
-    viewport.addEventListener('scroll', scheduleViewport);
-    scheduleViewport();
+    clearTimeout(afterFocus);
+    for (const target of [viewport, window]) {
+      target.addEventListener('resize', followViewport);
+      target.addEventListener('scroll', followViewport, { passive: true });
+    }
+    followViewport();
+    afterFocus = setTimeout(scheduleViewport, 500);
   });
   input.addEventListener('blur', () => {
     if (!viewport) return;
@@ -106,15 +126,15 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
     }
   }
 
-  input.addEventListener('transitionend', revealEnd);
-
   function clear() {
+    cancelAnimationFrame(draftFrame);
     input.value = '';
     input.style.removeProperty('--answer-shrink');
     input.style.removeProperty('height');
   }
 
-  input.addEventListener('input', () => {
+  function fitDraft() {
+    if (viewport && document.activeElement === input) scheduleViewport();
     const value = input.value;
     // Count a hard break as a short line. Measuring wrapped lines at the
     // changing font size would repeatedly grow and shrink at a wrap boundary.
@@ -125,7 +145,11 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
       input.style.height = 'auto';
       input.style.height = input.scrollHeight + 'px';
     }
-  });
+    cancelAnimationFrame(draftFrame);
+    draftFrame = requestAnimationFrame(revealEnd);
+  }
+
+  input.addEventListener('input', fitDraft);
   send.addEventListener('pointerdown', event => event.preventDefault());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -136,14 +160,20 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
       focusInput();
       return;
     }
+    const before = snapshot({ draft, input });
     clear();
-    onSubmit(answer, snapshot());
+    onSubmit(answer, before);
     if (form.closest('[hidden], [inert]')) input.blur();
     else focusInput();
   });
 
   return {
     focusInput,
+    setDraft(text) {
+      input.value = text;
+      input.setSelectionRange(text.length, text.length);
+      fitDraft();
+    },
     close() {
       input.blur();
       stopTracking();
@@ -155,7 +185,7 @@ function mountNativeReply({ screen, form, snapshot, onSubmit }) {
 
 export function mountDemoReply({ screen, composer, draft, getExample, snapshot, onSubmit, onLayout }) {
   const form = composer.querySelector('.talk-native');
-  if (form) return mountNativeReply({ screen, form, snapshot, onSubmit });
+  if (form) return mountNativeReply({ screen, form, draft, snapshot, onSubmit });
 
   const opener = composer.querySelector('.talk-reply');
   const panel = composer.querySelector('.talk-keyboard-panel');
@@ -166,11 +196,13 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   const tabs = screen.closest('.space-shell').querySelector('.space-tabs');
   let answer = '';
   let cancelTyping;
+  let outgoing;
 
   function open() {
     if (!panel.hidden) return;
     const before = snapshot();
-    fadeAway(opener, screen);
+    outgoing?.();
+    outgoing = fadeAway(opener, screen);
     screen.setAttribute('data-composing', '');
     tabs.inert = true;
     opener.hidden = true;
@@ -184,7 +216,8 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
   function close(restoreFocus = false, notify = true) {
     if (panel.hidden) return;
     const before = snapshot();
-    fadeAway(panel, screen);
+    outgoing?.();
+    outgoing = fadeAway(panel, screen);
     cancelTyping?.();
     cancelTyping = undefined;
     answer = '';
@@ -241,5 +274,21 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
   });
 
-  return { open, close, focusInput() {} };
+  return {
+    open,
+    close,
+    focusInput() {},
+    setDraft(text) {
+      open();
+      cancelTyping?.();
+      cancelTyping = undefined;
+      answer = text;
+      line.removeAttribute('aria-busy');
+      line.textContent = text;
+      keyboard.setAttribute('aria-disabled', 'true');
+      send.textContent = 'Отправить';
+      onLayout('type');
+      send.focus({ preventScroll: true });
+    },
+  };
 }

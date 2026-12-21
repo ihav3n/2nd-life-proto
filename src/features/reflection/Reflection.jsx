@@ -1,3 +1,4 @@
+import { NavIcon } from '../../shared/NavIcon.jsx';
 import { DemoReply } from '../../shared/conversation/DemoReply.jsx';
 
 export function Reflection() {
@@ -18,15 +19,19 @@ export function Reflection() {
           Поговорить
         </button>
       </div>
-      <div className="reflection-stream" id="reflection-stream" hidden>
+      <div className="reflection-stream" id="reflection-stream" tabIndex="-1" hidden>
         <section className="reflection-archive" id="reflection-archive" aria-label="История рефлексии" hidden>
           <ol />
           <button className="text-button reflection-history-link" id="reflection-archive-back"
-            type="button" aria-controls="reflection-transcript">К разговору</button>
+            type="button" aria-controls="reflection-transcript">
+            <NavIcon name="down" size={12} />К разговору
+          </button>
         </section>
         <div className="reflection-turn">
           <button className="text-button reflection-history-link" id="reflection-archive-open"
-            type="button" aria-controls="reflection-archive" hidden>История</button>
+            type="button" aria-controls="reflection-archive" hidden>
+            <NavIcon name="up" size={12} />История
+          </button>
           <div
             className="reflection-transcript talk-scroll"
             id="reflection-transcript"

@@ -1,12 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
-const options = [
-  ['он/его', 'Он / его'],
-  ['она/её', 'Она / её'],
-  ['они/их', 'Они / их'],
-  ['', 'Не указывать'],
-];
+import { pronounOptions } from '../../shared/pronouns.js';
 
 export function PronounPicker() {
   const trigger = useRef(null);
@@ -49,7 +44,7 @@ export function PronounPicker() {
       <button className="settings-row" type="button" ref={trigger} popoverTarget="profile-pronouns">
         <NavIcon name="pronouns" />
         Местоимения
-        {options.map(([value, label]) => <span key={value} className="pronoun-value">{label}</span>)}
+        {pronounOptions.map(([value, label]) => <span key={value} className="pronoun-value">{label}</span>)}
         <NavIcon name="down" size={17} />
       </button>
       <div id="profile-pronouns" className="pronoun-menu" ref={menu} popover="auto"
@@ -60,7 +55,7 @@ export function PronounPicker() {
             choose();
           }
         }}>
-        {options.map(([value, label]) => (
+        {pronounOptions.map(([value, label]) => (
           <label key={value}>
             {label}
             <input name="pronouns" type="radio" value={value} defaultChecked={!value}

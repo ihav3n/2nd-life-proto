@@ -1,15 +1,21 @@
+import { emotionCatalog } from './emotion-map.js';
+import { deriveFeelingAppearance } from './emotion-appearance.js';
 import { createRoot } from 'react-dom/client';
 import { useSyncExternalStore } from 'react';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
-import { modePalettes, practiceMenuAppearance } from './mode-appearance.js';
+import { modeAppearance, modePalettes } from './mode-appearance.js';
+import { dropPalettes, paletteFor, rgbChannels, shaderPalette } from './drop-palettes.js';
 
+// Approximate the opening card's light when WebGL is unavailable.
+const opalFallback = [[135, 164, 222], [199, 183, 251], [255, 242, 240], [142, 175, 229]];
+const dropShape = [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ];
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
-  practice: [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ],
-  reflection: [ 12, .94, 1.13, 43, 57, 47, 53, 61, 45, 55, 39 ],
+  practice: dropShape,
+  reflection: dropShape,
 };
 const mix = (from, to, progress) => from.map((value, index) => value + (to[index] - value) * progress);
 
@@ -36,12 +42,16 @@ function interpolate(from, to, progress) {
   };
 }
 
-export const dialogueArtwork = { id: 'practice', colors: modePalettes.dialogue };
+const catalog = { id: 'practice', paletteKey: 'cases', colors: modePalettes.practice };
+export const dialogueArtwork = { id: 'practice', paletteKey: 'dialogue', colors: modePalettes.dialogue };
+export const reviewArtwork = { id: 'practice', paletteKey: 'review', colors: modePalettes.dialogue };
+export const signupArtwork = { id: 'reflection', paletteKey: 'signup', colors: dropPalettes.signup };
+export const signupSuccess = { id: 'reflection', paletteKey: 'success', colors: dropPalettes.success };
 
-function SceneOrb({ model, dialogue, palette, portrait, camera, appearance }) {
+function SceneOrb({ model, dialogue, palette, portrait, camera, appearance, invalidate }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} appearance={appearance}
-    lighting={preset.lighting} rotation={preset.rotation}
+    lighting={preset.lighting} rotation={preset.rotation} invalidate={invalidate}
     reactions={dialogue ? model : undefined}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
@@ -52,6 +62,7 @@ export function createModeArtwork(layer, model) {
   const portrait = { amount: 0, field: null };
   const camera = { depth: 0 };
   const appearance = { current: undefined };
+  const invalidate = { current: null };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const material = document.createElement('span');
   material.className = 'mode-material';
@@ -61,14 +72,30 @@ export function createModeArtwork(layer, model) {
   let tuning;
   function paintOrb() {
     root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait}
-      camera={camera} appearance={appearance} />);
+      camera={camera} appearance={appearance} invalidate={invalidate} />);
   }
   paintOrb();
+  function paintFallbackEmotion(id) {
+    if (material.querySelector('canvas')) return;
+    const emotion = emotionCatalog.find(item => item.id === id);
+    if (!emotion || id === 'Neutral') {
+      material.style.removeProperty('--speaker-tint');
+      return;
+    }
+    const { low, high, shape } = deriveFeelingAppearance(emotion.core, emotion.extra, emotion.nuance);
+    const [calm, curiosity, , guard] = emotion.core;
+    const [play, trust, fear, , overload, , focus] = emotion.extra;
+    const a = shape[3] ? (low[0] + high[0]) / 2 : -.07*calm - .1*curiosity + .11*guard + .13*play + .12*trust - .09*focus;
+    const b = shape[3] ? (low[1] + high[1]) / 2 : .035*calm - .1*curiosity - .09*guard - .1*play + .12*trust - .09*fear - .07*overload;
+    material.style.setProperty('--speaker-tint', `oklab(72% ${a} ${b} / .76)`);
+  }
+
   const publishPresence = () => {
     const state = model.getSnapshot();
     material.dataset.presencePaused = String(state.paused);
     material.dataset.presencePhase = state.phase;
     material.dataset.targetEmotion = state.emotionId;
+    paintFallbackEmotion(tuning?.emotion || state.emotionId);
     material.dataset.emotion = model.getEmotion();
   };
   model.subscribe(publishPresence);
@@ -81,22 +108,32 @@ export function createModeArtwork(layer, model) {
   let target;
   let frame = 0;
   let poseRequest;
+  let catalogProgress = 0;
+  let separateCatalog = false;
   function pose(mode) {
+    const start = basePose(mode);
+    if (!separateCatalog || mode.id !== 'practice' || mode.paletteKey || !catalogProgress) return start;
+    return interpolate(start, basePose(catalog), catalogProgress);
+  }
+
+  function basePose(mode) {
     if (!poses.has(mode)) {
-      const key = mode === dialogueArtwork ? 'dialogue' : mode.id;
-      const palette = tuning?.palettes[key] ?? mode.colors;
-      const defaults = key === 'practice' ? practiceMenuAppearance : undefined;
-      const edited = tuning?.appearances[key];
-      const settings = { ...preset.settings, ...defaults?.settings, ...edited?.settings };
-      const colors = palette.map((hex) => {
-        const value = Number.parseInt(hex.slice(1), 16);
-        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-      });
+      const key = mode.paletteKey ?? mode.id;
+      const original = key === 'practice' && tuning?.originalPractice;
+      const custom = original ? undefined : tuning?.palettes[key];
+      const palette = custom ?? mode.colors;
+      const defaults = modeAppearance(mode.id, original);
+      const edited = original ? undefined : tuning?.appearances[key];
+      const settings = {
+        surfaceFocus: 0, opal: 0, paletteTint: 0, customPalette: custom ? 1 : 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
+        ...preset.settings, ...defaults?.settings, ...edited?.settings,
+      };
+      const colors = palette.map(rgbChannels);
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: colors.flat(),
+        colors: mode.id === 'practice' && !custom ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
-        fallback: key === 'practice' ? [settings.chroma, 1.26] : [settings.chroma / preset.settings.chroma, 1],
+        fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
         appearance: {
           settings,
           lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },
@@ -117,6 +154,7 @@ export function createModeArtwork(layer, model) {
     appearance.current = value.appearance;
     material.style.setProperty('--orb-fallback-saturation', String(value.fallback[0]));
     material.style.setProperty('--orb-fallback-brightness', String(value.fallback[1]));
+    material.style.setProperty('--orb-fallback-focus', String(value.appearance.settings.surfaceFocus));
     paletteLab.set(value.palette);
     paintShape(value.silhouette);
     const radii = value.silhouette.slice(3);
@@ -127,6 +165,7 @@ export function createModeArtwork(layer, model) {
       const color = value.colors.slice(index * 3, index * 3 + 3).map(Math.round);
       material.style.setProperty(`--orb-color-${index + 1}`, `rgb(${color.join(' ')})`);
     }
+    invalidate.current?.();
   }
 
   function stop() {
@@ -163,27 +202,44 @@ export function createModeArtwork(layer, model) {
     }
   }
 
+  function refreshPose() {
+    if (!poseRequest) return;
+    stop();
+    const { mode, blend } = poseRequest;
+    paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
+  }
+
   inspectDrop(settings => {
     tuning = settings;
+    separateCatalog = settings.originalPractice || ['practice', 'cases'].some(key =>
+      settings.palettes[key] || Object.values(settings.appearances[key]).some(group => Object.keys(group).length));
+    const sky = paletteFor('interior', settings.palettes);
+    camera.sky = shaderPalette(sky);
+    sky.forEach((value, i) => layer.parentElement.style.setProperty('--sky-' + i, value));
     model.setPreviewEmotion(settings.emotion);
+    if (dialogue) publishPresence();
     poses = new WeakMap();
-    if (poseRequest) {
-      stop();
-      const { mode, blend } = poseRequest;
-      paint(blend ? interpolate(pose(mode), pose(blend.to), blend.progress) : pose(mode));
-    }
+    refreshPose();
+    if (dialogue && model.getSnapshot().paused) paintOrb();
   });
 
   return {
     material,
     setMode,
+    setCatalogProgress(progress) {
+      if (!tuning || progress === catalogProgress) return;
+      catalogProgress = progress;
+      if (separateCatalog) refreshPose();
+    },
     setDive(depth) {
       camera.depth = depth;
       if (current) paintShape(current.silhouette);
       material.style.setProperty('--reflection-depth', String(depth));
+      invalidate.current?.();
     },
     setPortraitField(points, ramp) {
       portrait.field = { ...createPortraitField(points), ramp };
+      invalidate.current?.();
     },
     morphPortrait(amount) {
       if (portrait.amount === amount) return;

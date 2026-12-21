@@ -1,5 +1,9 @@
+import { makeNavIcon } from '../../../shared/NavIcon.jsx';
+import { observePortraitGuides, portraitGuides } from '../../../preview/preview-tuning.js';
+import { interfaceCopy } from '../../../shared/interface-copy.js';
 import { drawRelief } from './relief.js';
-import { profileAxes as axesData } from '../profile-chart.js';
+import { observeProfileSettings } from './observe-settings.js';
+import { profileAxes as axesData } from '../profile-axes.js';
 import { prepareWave, sweepDuration } from '../portrait-wave.js';
 import { createTerrain, axis, step } from './terrain.js';
 
@@ -85,7 +89,7 @@ export function mountPortrait(portrait, metrics, transition) {
     panel.innerHTML = '<div class="score"></div><h2></h2><p class="meaning"></p>';
     panel.querySelector('.score').textContent = score + '%';
     panel.querySelector('h2').textContent = name === 'EQ' ? 'Эмоциональный интеллект' : name;
-    panel.querySelector('p').textContent = descriptions[i];
+    panel.querySelector('p').textContent = interfaceCopy(descriptions[i]);
     $('.readouts').append(panel);
     return panel;
   });
@@ -98,7 +102,9 @@ export function mountPortrait(portrait, metrics, transition) {
     button.setAttribute('aria-controls',detail.id);
     const pin = document.createElement('button');
     pin.className = 'pin';
-    pin.innerHTML = '<i></i>';
+    const marker = document.createElement('i');
+    marker.append(makeNavIcon('plus'));
+    pin.append(marker);
     pin.tabIndex = -1;
     pin.setAttribute('aria-hidden','true');
     const select = () => open(i);
@@ -108,7 +114,8 @@ export function mountPortrait(portrait, metrics, transition) {
     return {button,pin};
   });
 
-  let w,h,midY,radius,reach,markerRadius;
+  let w,h,midY,radius,bottomReach,markerRadius,guideLimit;
+  let settingsOpen = false;
   let active = null, saved = 0, savedPitch = .73;
   let drag, blockClick = false, raf = 0, last = 0, phase = 0, drawTime = 0;
   function spring(value) {return {value, goal:value, velocity:0};}
@@ -153,21 +160,25 @@ export function mountPortrait(portrait, metrics, transition) {
     }
     terrain ??= createTerrain(profileAxes);
     const titleBottom = title ? title.offsetTop + title.offsetHeight : 0;
+    // Lift the map with the hint, keeping its radius and pin positions in sync.
     const actionTop = footer.offsetTop;
-    midY = title ? (titleBottom + actionTop) / 2 : h / 2;
+    const lift = actionTop - (hint.offsetTop + hint.offsetHeight);
+    midY = title ? (titleBottom + actionTop) / 2 - lift : h / 2;
     // Reserve the hint below the labels without shifting the model when it fades.
     const room = hint.offsetTop - midY;
     radius = Math.max(60, Math.min(w * .391, (room - 36) / 1.32));
-    reach = Math.min(room - 32, radius * 1.34);
+    bottomReach = Math.min(room - 32, radius * 1.34);
+    guideLimit = Math.min(room - 32, midY - titleBottom - 32);
     markerRadius = $('.pin i').offsetWidth / 2;
     for(const b of buttons) {
       b.half=b.button.offsetWidth/2;
-      b.offset=b.button.offsetHeight*.5+6;
+      b.offset=b.button.offsetHeight*.5+4;
     }
     centerY = Math.max(98,detail.offsetTop*.5);
     if (title) {
       // Every axis occupies the same height when rotated into the top slot.
-      const labelTop = midY - reach - buttons[0].button.offsetHeight / 2;
+      const topReach = Math.min(bottomReach, radius * Math.sin(savedPitch) + 71);
+      const labelTop = midY - topReach - buttons[0].button.offsetHeight / 2;
       title.style.setProperty('--label-top', labelTop + 'px');
     }
     const d = Math.min(2,devicePixelRatio);
@@ -179,6 +190,26 @@ export function mountPortrait(portrait, metrics, transition) {
     render();
     drawTime = performance.now();
     schedule();
+  }
+
+  // Split each row into three non-overlapping caption areas. The longest
+  // names can end up next to each other as the user turns the portrait.
+  function captionBounds(slot, vertical) {
+    const center = mod((vertical < 0 ? 0 : 3) - slot);
+    const middle = buttons[center].half;
+    const left = buttons[mod(center + vertical)].half * 2;
+    const right = buttons[mod(center - vertical)].half * 2;
+    const spare = Math.max(0, w - left - right - 2 * middle);
+    const margin = Math.min(w * .045, spare / 4);
+    const gap = Math.min(7, spare / 4);
+    const leftLimit = margin + left;
+    const rightLimit = w - margin - right;
+    return {
+      margin,
+      left: Math.max(leftLimit, w / 2 - middle - gap - w * .05),
+      right: Math.min(rightLimit, w / 2 + middle + gap + w * .05),
+      gap,
+    };
   }
 
   function render() {
@@ -199,7 +230,7 @@ export function mountPortrait(portrait, metrics, transition) {
     const fx=focus[0].value, fy=focus[1].value, fz=focus[2].value;
     const cx = w/2 - z*(fx*c-fy*s)*scale;
     const cy = mix(mix(midY,centerY,z),h/2,near) - z*((fx*s+fy*c)*tilt-fz*lift)*scale;
-    const { project, corner, wire, glow } = drawRelief(ctx, terrain, {
+    const { project, corner, glow } = drawRelief(ctx, terrain, {
       c, s, tilt, lift, cx, cy, scale, w, h, zoom: z, near,
     }, phase, grid);
     function ring(x,y,r,opacity,fill=false) {
@@ -216,6 +247,14 @@ export function mountPortrait(portrait, metrics, transition) {
     axes.toggleAttribute('data-moving', alpha < .25);
     axes.style.opacity = alpha;
     axes.style.transitionDuration = arriving || lowMotion.matches || controls.value < 1 ? '0s' : alpha < .5 ? '75ms' : '180ms';
+    const topReach = Math.min(bottomReach, radius * tilt + 71);
+    const guides = portraitGuides();
+    const lengthScale = (guides.length ?? 100) / 100;
+    const manualAngle = guides.angle !== undefined;
+    const incline = (guides.angle ?? 0) * Math.PI / 180;
+    const editing = manualAngle || lengthScale !== 1;
+    const upper = editing && captionBounds(slot, -1);
+    const lower = editing && captionBounds(slot, 1);
     const markers = alpha > 0 ? new Path2D() : null;
     for (let i=0;i<6;i++) {
       const {button,pin} = buttons[i];
@@ -229,17 +268,66 @@ export function mountPortrait(portrait, metrics, transition) {
       // of a long caption when the chart is turned to a different side.
       const inset = half - (px-anchor)*Math.sign(dx);
       const base = radius*.36*lift + inset*tilt/Math.sqrt(3);
-      // Short captions need less clearance above the glass pin. Keep the
-      // lower caption clear of the projected edge as the chart tilts.
-      const compact = profileAxes[i][0] === 'eq' || profileAxes[i][0] === 'sm';
-      const gap = dy > 0 ? base + buttons[i].offset : clamp(radius*.4, 54, 65);
-      const clearance = compact ? Math.max(47, gap - (dy > 0 ? 8 : 17)) : gap;
-      const sideReach = radius*tilt/2 + clearance;
-      const py = midY + Math.sign(dy) * (side ? sideReach : reach);
-      button.style.transform='translate3d('+px+'px,'+py+'px,0)';
+      const offset = buttons[i].offset;
+      const clearance = dy > 0 ? Math.max(base, radius * .36 * lift + 25) + offset : 65;
+      const sideReach = radius * tilt / 2 + clearance;
+      const reach = dy < 0 ? topReach : bottomReach;
+      const vertical = Math.sign(dy);
+      const horizontal = side ? Math.sign(dx) : vertical;
+      const labelReach = side ? sideReach : reach;
+      const [edgeX, edgeY] = dy > 0 ? corner(i, 1, -.36) : [x, y];
+      const pinRadius = dy > 0 ? 0 : markerRadius;
+
+      // Aim at the caption's centre. The stand can move that anchor,
+      // subject to the room available beside the other captions.
+      const span = labelReach - (edgeY - midY) * vertical - offset;
+      const run = px - edgeX;
+      const angle = manualAngle ? horizontal * incline : Math.atan2(run, Math.max(0, span));
+      const vx = Math.sin(angle);
+      const natural = Math.hypot(run, span);
+      let extent = pinRadius + Math.max(0, natural - pinRadius) * lengthScale;
+      let labelX = px;
+      let adjustedReach = labelReach;
+      if (editing) {
+        // Reserve room for the label on compact screens and at steep tilts.
+        const edgeReach = (edgeY - midY) * vertical;
+        const maxY = (guideLimit - edgeReach - offset) / Math.cos(angle);
+        const maxX = vx === 0 ? Infinity : (vx > 0 ? w - edgeX - 8 : edgeX - 8) / Math.abs(vx);
+        extent = Math.max(pinRadius, Math.min(extent, maxX, maxY));
+        const bounds = vertical < 0 ? upper : lower;
+        const desiredX = edgeX + extent * vx;
+        if (!side) labelX = clamp(desiredX, bounds.left + bounds.gap + half, bounds.right - bounds.gap - half);
+        else if (dx < 0) labelX = clamp(desiredX, bounds.margin + half, bounds.left - half);
+        else labelX = clamp(desiredX, bounds.right + half, w - bounds.margin - half);
+        const insetChange = (px - labelX) * horizontal;
+        const minGap = side && dy > 0 ? (inset + insetChange) * tilt / Math.sqrt(3) : pinRadius;
+        adjustedReach = edgeReach + offset + Math.max(minGap, extent * Math.cos(angle));
+      }
+      const py = midY + vertical * adjustedReach;
+      button.style.transform='translate3d('+labelX+'px,'+py+'px,0)';
       pin.style.transform='translate3d('+x+'px,'+y+'px,0)';
-      const end = py - Math.sign(dy)*buttons[i].offset;
-      if (Math.sign(end-y)===Math.sign(dy)) wire([[x,y],[px,end]],.36*alpha);
+
+      const endX = labelX;
+      const endY = py - vertical * offset;
+      const guideX = endX - edgeX;
+      const guideY = endY - edgeY;
+      const distanceToLabel = Math.hypot(guideX, guideY);
+      const length = distanceToLabel - pinRadius;
+      if (alpha > 0 && length > 4 && guideY * vertical > 0 && extent > pinRadius) {
+        const startX = edgeX + pinRadius * guideX / distanceToLabel;
+        const startY = edgeY + pinRadius * guideY / distanceToLabel;
+        const opacity = alpha * clamp((length - 4) / 10, 0, 1);
+        const stroke = ctx.createLinearGradient(startX, startY, endX, endY);
+        stroke.addColorStop(0, 'rgba(212,224,248,' + .36 * opacity + ')');
+        stroke.addColorStop(1, 'rgba(212,224,248,' + .12 * opacity + ')');
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = .85;
+        ctx.setLineDash([]);
+        ctx.stroke();
+      }
       if (markers) {
         markers.moveTo(x+markerRadius,y);
         markers.arc(x,y,markerRadius,0,2*Math.PI);
@@ -268,7 +356,7 @@ export function mountPortrait(portrait, metrics, transition) {
   }
 
   function schedule() {
-    if (w && h && !raf && !signal.aborted && !document.hidden) raf=requestAnimationFrame(frame);
+    if (w && h && !raf && !settingsOpen && !signal.aborted && !document.hidden) raf=requestAnimationFrame(frame);
   }
   function frame(now) {
     raf=0;
@@ -330,15 +418,23 @@ export function mountPortrait(portrait, metrics, transition) {
     schedule();
   }
   listen(back, 'click', overview);
-  listen($('.switch button:first-child'), 'click', () => open(active-1));
-  listen($('.switch button:last-child'), 'click', () => open(active+1));
+  function browse(direction) {
+    // At the front vertex, clockwise order runs from right to left.
+    if (active !== null) open(active - direction);
+  }
+  listen($('.switch button:first-child'), 'click', () => browse(-1));
+  listen($('.switch button:last-child'), 'click', () => browse(1));
   listen(portrait, 'keydown', e=>{
     if (arriving) return;
     if(e.key==='Escape') return overview();
     const dir = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
     if (!dir) return;
     e.preventDefault();
-    if (active!==null) return open(active+dir);
+    if (active !== null) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') browse(dir);
+      else open(active + dir);
+      return;
+    }
     const i = buttons.findIndex(({button})=>button===document.activeElement);
     buttons[mod(i===-1 ? 0 : i+dir)].button.focus({preventScroll:true});
   });
@@ -373,7 +469,7 @@ export function mountPortrait(portrait, metrics, transition) {
     if(active!==null) {
       if (!lowMotion.matches) {
         angle.velocity=0;
-        angle.value=angle.goal=drag.start + clamp(dx/radius,-1,1)*.55;
+        angle.value=angle.goal=drag.start - clamp(dx/radius,-1,1)*.55;
       }
       return;
     }
@@ -401,7 +497,7 @@ export function mountPortrait(portrait, metrics, transition) {
     }
     if (active!==null) {
       if (!cancelled && d.moved && Math.abs(e.clientX-d.x)>36) {
-        open(active+Math.sign(d.x-e.clientX));
+        browse(Math.sign(d.x-e.clientX));
       } else {
         angle.goal=d.destination;
         schedule();
@@ -419,18 +515,28 @@ export function mountPortrait(portrait, metrics, transition) {
   const observer = new ResizeObserver(measure);
   observer.observe(scene);
   document.fonts.ready.then(measure);
+  observePortraitGuides(schedule, signal);
   listen(lowMotion, 'change', schedule);
   listen(document, 'visibilitychange', () => {
     last = 0;
     schedule();
   });
   listen(scene, 'wheel', event => event.stopPropagation());
+  const stopWatchingSettings = observeProfileSettings(portrait, open => {
+    settingsOpen = open;
+    last = 0;
+    if (open) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    } else schedule();
+  });
   portrait.inert = arriving;
   measure();
 
   function destroy() {
     events.abort();
     observer.disconnect();
+    stopWatchingSettings();
     cancelAnimationFrame(raf);
     finishWave();
     finish();

@@ -1,3 +1,5 @@
+import { brandName } from '../shared/interface-copy.js';
+import { IconTemplates } from '../shared/NavIcon.jsx';
 import { Registration } from '../features/account/Registration.jsx';
 import { Onboarding } from '../features/onboarding/Onboarding.jsx';
 import { Dialogue } from '../features/practice/Dialogue.jsx';
@@ -12,7 +14,9 @@ import { Reflection } from '../features/reflection/Reflection.jsx';
 
 export function App({ onMount, navigate }) {
   return (
-    <main ref={onMount} className="space-shell" id="space-shell" aria-label="э́мси" hidden>
+    <main ref={onMount} className="space-shell" id="space-shell" aria-label={brandName} hidden>
+      <IconTemplates />
+      <div className="hint-atmosphere" aria-hidden="true" />
       <div className="scene-art" id="scene-art" aria-hidden="true"></div>
       <Onboarding />
       <ProfileQuiz />

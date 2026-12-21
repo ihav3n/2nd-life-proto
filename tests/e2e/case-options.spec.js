@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { openPractice } from './onboarding.js';
+
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
+
+test('guided replies, resume after reload and completion are scoped to a difficulty', async ({ page }) => {
+  await openPractice(page);
+  const card = page.locator('.case-card[aria-hidden="false"]');
+  const start = card.locator('.case-start');
+  const select = async level => {
+    await card.locator('.case-level').tap();
+    await page.locator('#case-levels [data-level=' + level + ']').tap();
+  };
+  const hints = card.getByRole('switch', { name: 'Подсказки' });
+  const reply = page.locator('#practice-suggestions .case-phrase').first();
+  const field = page.locator('#practice-composer textarea');
+  await page.locator('#mode-open').tap();
+  await select('hard');
+  await hints.tap();
+  await start.tap();
+  await expect(reply).toBeVisible();
+  const answers = page.locator('#practice-suggestions .case-phrase');
+  const heights = await answers.evaluateAll(buttons => buttons.map(button => button.offsetHeight));
+  expect(heights).toEqual([heights[0], heights[0]]);
+  await expect(field).toBeHidden();
+  await reply.tap();
+  await expect(page.locator('#mother-line')).toContainText('доверять');
+  await page.locator('#exit-practice').tap();
+  await page.locator('#pause-home-button').tap();
+  await expect(card.locator('.case-progress')).toContainText('1 из 4 · Сложный');
+  await page.reload();
+  await page.locator('#mode-open').tap();
+  await expect(start).toHaveText('Продолжить');
+  await expect(hints).toBeChecked();
+  await start.tap();
+  await expect(page.locator('#mother-line')).toContainText('доверять');
+  await page.locator('#custom-reply').tap();
+  await expect(field).toBeFocused();
+  await field.fill('Черновик');
+  await page.locator('#show-phrases').tap();
+  await page.locator('#custom-reply').tap();
+  await expect(field).toHaveValue('Черновик');
+  await page.locator('#show-phrases').tap();
+  await reply.tap();
+  await reply.tap();
+  await reply.tap();
+  await page.locator('#review-button').tap();
+  await page.locator('#back-to-home-button').tap();
+  await expect(card.locator('.case-progress')).toHaveText('Пройден · Сложный уровень');
+  await expect(start).toHaveText('Пройти ещё раз');
+  await select('easy');
+  await expect(start).toHaveText('Начать разговор');
+  await hints.tap();
+  await start.tap();
+  await expect(field).toBeFocused();
+  await expect(reply).toBeHidden();
+});

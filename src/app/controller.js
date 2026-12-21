@@ -1,3 +1,7 @@
+import { makeNavIcon } from '../shared/NavIcon.jsx';
+import { caseSession, caseTurns } from '../features/practice/case-session.js';
+import { introScenes } from '../preview/drop-scenes.js';
+import { interfaceCopy } from '../shared/interface-copy.js';
 import { scenario, getHint, getConversationCheckpoint, getReplyReaction } from '../features/practice/scenario.js';
 import { createTypingCadence, prepareTypedLine } from '../shared/conversation/typing.js';
 import { mountSpaces } from './spaces.js';
@@ -16,13 +20,14 @@ import { playStandReplay, selectedReplay } from '../preview/preview-replay.js';
 // The scene controllers hold references to the mounted screen nodes for this page.
 export function mountApp(model) {
   const $ = (id) => document.getElementById(id);
-  const catalogPrompt = 'Какая просьба или договорённость могла бы помочь вам в этой ситуации?';
+  const catalogPrompt = 'Подумайте, какая просьба или договорённость могла бы помочь в этой ситуации.';
   const query = new URLSearchParams(window.location.search);
   const preview = previewScene() ?? (import.meta.env.DEV && query.get('preview'));
   const standReplay = selectedReplay();
   const homePreview = ['home', 'cases', 'profile', 'signup', 'reflection'].includes(preview);
   const elements = {
     call: $('call'), status: $('turn-status'), speaker: $('call-speaker'), mother: $('mother-line'),
+    suggestions: $('practice-suggestions'), showPhrases: $('show-phrases'),
     practiceComposer: $('practice-composer'), exit: $('exit-practice'),
     utterance: $('utterance'), partner: $('practice-partner'), draft: $('practice-draft'),
     reviewButton: $('review-button'), review: $('review'),
@@ -44,8 +49,10 @@ export function mountApp(model) {
   let frozenSceneAnimations = [];
   let hintCloseTimer = null;
   let hintClosing = false;
+  let hintDraft;
   let hintOpenFrame = null;
   let dialogue = scenario;
+  let composing = false;
   let spaces;
   let quiz;
   let onboardingController;
@@ -124,10 +131,15 @@ export function mountApp(model) {
     elements.call.dataset.paused = String(paused);
     // Focus during the initial tap for iOS. Keep the same field mounted
     // between turns so the keyboard doesn't fall away while the partner types.
-    elements.practiceComposer.hidden = nativeReply
+    const guided = Boolean(dialogue.session?.hints && !composing && dialogue.turns[index].reply !== null);
+    elements.call.toggleAttribute('data-guided', guided);
+    elements.suggestions.hidden = !guided;
+    elements.suggestions.inert = phase !== 'user';
+    elements.showPhrases.hidden = !composing || phase !== 'user';
+    elements.status.hidden = !elements.showPhrases.hidden;
+    elements.practiceComposer.hidden = guided || (nativeReply
       ? phase === 'idle' || dialogue.turns[index].reply === null
-      : phase !== 'user';
-    if (!paused && phase === 'speaking' && index === 0) practiceReply.focusInput();
+      : phase !== 'user');
     elements.reviewButton.hidden = phase !== 'complete';
     elements.hintButton.hidden = phase === 'complete';
     elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Ответ отправлен' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
@@ -149,11 +161,8 @@ export function mountApp(model) {
       const readingPause = Math.min(1400, 400 + text.split(/\s+/).length * 25);
       schedule(() => {
         phase = complete ? 'complete' : 'user';
-        if (complete && dialogue.id === INTRO_CASE_ID && onboardingProgress?.status === 'skipped') {
-          updateOnboardingProgress('complete');
-        }
         render();
-        if (!complete) practiceReply.open?.();
+        if (!complete && !insertHintDraft() && elements.suggestions.hidden) practiceReply.open?.();
       }, readingPause);
     };
 
@@ -165,34 +174,53 @@ export function mountApp(model) {
 
     const typed = prepareTypedLine(elements.mother, text);
     const cadence = createTypingCadence(typed.characters, 'speaker');
+    const playbackRate = Math.max(1, cadence.reduce((sum, delay) => sum + delay, 0) / 3000);
     elements.mother.dataset.streaming = 'true';
 
     let position = 0;
     const reveal = () => {
       typed.revealThrough(++position);
-      if (position < typed.characters.length) schedule(reveal, cadence[position]);
+      if (position < typed.characters.length) schedule(reveal, cadence[position] / playbackRate);
       else {
         typed.finish();
         finish();
       }
     };
-    schedule(reveal, cadence[0]);
+    schedule(reveal, cadence[0] / playbackRate);
   }
 
   function beginTurn(ready = false) {
     const before = practiceStage.snapshot();
-    const { line, reply } = dialogue.turns[index];
+    const { line, reply, alternate } = dialogue.turns[index];
+    const display = interfaceCopy(line);
     phase = ready && reply !== null ? 'user' : 'speaking';
-    if (!nativeReply || reply === null) practiceReply.close();
+    composing = false;
+    if (!nativeReply || reply === null || dialogue.session?.hints) practiceReply.close();
+    if (reply && dialogue.session?.hints) {
+      const answers = [alternate, reply];
+      elements.suggestions.querySelectorAll('.case-phrase').forEach((button, i) => {
+        button.textContent = interfaceCopy(answers[i]);
+        button.onclick = () => {
+          const before = practiceStage.snapshot();
+          if (before.size) {
+            const copy = document.createElement('p');
+            copy.className = 'case-phrase';
+            copy.textContent = button.textContent;
+            before.set(elements.draft, { rect: button.getBoundingClientRect(), copy });
+          }
+          sendPracticeReply(answers[i], before);
+        };
+      });
+    }
     history.push({ speaker: dialogue === scenario ? 'mother' : 'actor', label: dialogue.speaker, text: line });
     render();
     if (phase === 'user') {
-      elements.mother.textContent = line;
+      elements.mother.textContent = display;
       elements.mother.dataset.streaming = 'false';
       elements.mother.setAttribute('aria-busy', 'false');
-    } else streamLine(line, reply === null);
+    } else streamLine(display, reply === null);
     practiceStage.present(elements.utterance, null, { before, animate: !ready });
-    if (phase === 'user') practiceReply.open?.();
+    if (phase === 'user' && elements.suggestions.hidden) practiceReply.open?.();
   }
 
   function sendPracticeReply(draft, before) {
@@ -200,14 +228,23 @@ export function mountApp(model) {
     if (dialogue === scenario) {
       actorEmotion = getReplyReaction(index, draft).emotionId;
     } else {
-      actorEmotion = dialogue.replyEmotions[index];
+      actorEmotion = dialogue.turns[index].reaction;
     }
     history.push({ speaker: 'user', text: draft });
+    dialogue.session?.checkpoint(index + 1, history);
+    if (dialogue.id === INTRO_CASE_ID && !dialogue.session?.previewState
+      && onboardingProgress?.status === 'skipped' && dialogue.turns[index + 1].reply === null) {
+      updateOnboardingProgress('complete');
+    }
     phase = 'responding';
     render();
     const recedeDuration = motionTime('send', 560);
+    const flight = before?.get(elements.draft);
+    // The stand can send the example while it is still being typed.
+    const demoLine = flight?.copy.querySelector('.talk-line');
+    if (demoLine) demoLine.textContent = draft;
     practiceStage.present(null, null, { before, fromDraft: elements.draft, recedeDuration });
-    schedule(() => { index += 1; beginTurn(); }, before?.size ? recedeDuration : 230);
+    schedule(() => { index += 1; beginTurn(); }, flight ? recedeDuration : 230);
   }
 
   const practiceReply = mountDemoReply({
@@ -224,9 +261,37 @@ export function mountApp(model) {
     },
   });
 
+  function insertHintDraft() {
+    if (!hintDraft || phase !== 'user') return false;
+    const text = hintDraft;
+    hintDraft = undefined;
+    if (dialogue.session?.hints && !composing) {
+      composing = true;
+      render();
+    }
+    practiceReply.setDraft(text);
+    practiceReply.focusInput();
+    return true;
+  }
+
+  $('custom-reply').addEventListener('click', () => {
+    composing = true;
+    render();
+    practiceReply.focusInput();
+    practiceReply.open?.();
+  });
+  elements.showPhrases.addEventListener('click', () => {
+    if (nativeReply) nativeReply.blur();
+    else practiceReply.close();
+    composing = false;
+    render();
+    elements.suggestions.querySelector('button').focus({ preventScroll: true });
+  });
+
   function pauseScene() {
     frozenSceneAnimations = typeof elements.call.getAnimations === 'function'
-      ? elements.call.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running')
+      ? [...elements.call.getAnimations({ subtree: true }), ...$('scene-art').getAnimations({ subtree: true })]
+        .filter(animation => animation.playState === 'running')
       : [];
     frozenSceneAnimations.forEach(animation => animation.pause());
     pauseClock();
@@ -284,10 +349,8 @@ export function mountApp(model) {
         const summary = document.createElement('summary');
         const label = document.createElement('span');
         label.textContent = checkpoint.label;
-        const toggle = document.createElement('span');
-        toggle.className = 'checkpoint-toggle';
-        toggle.textContent = '+';
-        toggle.setAttribute('aria-hidden', 'true');
+        const toggle = makeNavIcon('plus');
+        toggle.classList.add('checkpoint-toggle');
         summary.append(label, toggle);
         const note = document.createElement('div');
         note.className = 'checkpoint-note';
@@ -308,7 +371,6 @@ export function mountApp(model) {
     $('history-list').replaceChildren(...rows);
     $('history-empty').hidden = entries.length > 0;
     if (latestCheckpoint) latestCheckpoint.open = true;
-    return latestCheckpoint;
   }
 
   function closeHint() {
@@ -316,48 +378,73 @@ export function mountApp(model) {
     hintClosing = true;
     cancelAnimationFrame(hintOpenFrame);
     elements.hint.classList.remove('is-active');
-    elements.call.dataset.assistance = 'false';
+    elements.call.dataset.assistance = 'closing';
     const transitionDuration = (element) => Math.max(...getComputedStyle(element).transitionDuration
       .split(',').map(duration => parseFloat(duration) * 1000));
-    const duration = Math.max(transitionDuration(elements.call), transitionDuration(elements.hint));
+    const sheet = elements.hint.querySelector('.dialog-layout');
+    const duration = Math.max(transitionDuration(elements.call), transitionDuration(sheet));
     hintCloseTimer = setTimeout(() => elements.hint.close(), duration);
   }
 
+  const hintContent = elements.hint.querySelector('.hint-content');
+  function syncHintScroll() {
+    hintContent.toggleAttribute('data-scrolled', hintContent.scrollTop > 1);
+  }
+  hintContent.addEventListener('scroll', syncHintScroll);
   elements.hintButton.addEventListener('click', () => {
     if (elements.hint.open) return;
     pauseScene();
     hintClosing = false;
     const entries = assistanceHistory();
+    const { alternate, reply } = dialogue.turns[index];
+    const replies = dialogue !== scenario && (phase === 'speaking' || phase === 'user')
+      ? [alternate, reply].filter(Boolean) : [];
     const hint = dialogue === scenario ? getHint(entries, index) : {
-      title: 'Что вы хотите обсудить?',
-      intro: dialogue.description,
-      directions: ['Назовите, что именно вас задело или затрудняет разговор.', catalogPrompt],
+      title: replies.length ? 'Варианты ответа' : 'Что можно обсудить дальше',
+      intro: '',
+      directions: replies.length ? [] : [catalogPrompt],
       note: '',
     };
-    $('direction-heading').textContent = hint.title;
-    $('hint-intro').textContent = hint.intro;
-    $('hint-note').textContent = hint.note;
-    $('hint-directions').replaceChildren(...hint.directions.map((text) => {
+    $('direction-heading').textContent = interfaceCopy(hint.title);
+    $('hint-intro').textContent = interfaceCopy(hint.intro);
+    $('hint-note').textContent = interfaceCopy(hint.note);
+    const directions = $('hint-directions');
+    directions.hidden = !hint.directions.length;
+    directions.replaceChildren(...hint.directions.map((text) => {
       const item = document.createElement('li');
-      item.textContent = text;
+      item.textContent = interfaceCopy(text);
       return item;
     }));
-    const latestCheckpoint = renderAssistanceHistory(entries);
-    const content = elements.hint.querySelector('.hint-content');
-    content.scrollTop = 0;
-    elements.hint.showModal();
-    // Resolve the transparent starting state before opening the foreground layer.
-    void elements.hint.offsetWidth;
+    const options = $('hint-replies');
+    options.hidden = !replies.length;
+    options.replaceChildren(...replies.map(text => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hint-reply';
+      button.textContent = text;
+      button.addEventListener('click', () => {
+        if (hintClosing) return;
+        hintDraft = text;
+        closeHint();
+      });
+      row.append(button);
+      return row;
+    }));
+    renderAssistanceHistory(entries);
     elements.call.dataset.assistance = 'true';
-    hintOpenFrame = requestAnimationFrame(() => {
-      elements.hint.classList.add('is-active');
-      if (latestCheckpoint) {
-        const row = latestCheckpoint.closest('li');
-        const offset = row.getBoundingClientRect().top - content.getBoundingClientRect().top;
-        content.scrollTop = Math.max(0, offset - 20);
-      }
-    });
     publishState();
+    elements.hint.showModal();
+    hintContent.scrollTop = 0;
+    const latest = $('history-list').lastElementChild;
+    if (latest) {
+      // Start on the most recent line. The transcript stays in reading order
+      // so earlier replies remain available by scrolling up.
+      const offset = latest.getBoundingClientRect().top - hintContent.getBoundingClientRect().top;
+      hintContent.scrollTop = Math.max(0, offset - 28);
+    }
+    syncHintScroll();
+    hintOpenFrame = requestAnimationFrame(() => elements.hint.classList.add('is-active'));
   });
   $('close-hint-button').addEventListener('click', closeHint);
   $('continue-button').addEventListener('click', closeHint);
@@ -369,21 +456,27 @@ export function mountApp(model) {
     clearTimeout(hintCloseTimer);
     hintClosing = false;
     elements.hint.classList.remove('is-active');
+    const sheet = elements.hint.querySelector('.dialog-layout');
+    sheet.style.removeProperty('translate');
+    sheet.removeAttribute('data-dragging');
     elements.call.dataset.assistance = 'false';
     if (phase === 'idle') frozenSceneAnimations = [];
-    else resumeScene();
+    else {
+      resumeScene();
+      insertHintDraft();
+    }
     publishState();
     layoutConversation();
   });
   elements.exit.addEventListener('click', () => {
-    pauseClock();
+    pauseScene();
     elements.pause.showModal();
     $('resume-button').focus({ preventScroll: true });
     publishState();
   });
   $('resume-button').addEventListener('click', () => elements.pause.close());
   elements.pause.addEventListener('close', () => {
-    if (phase !== 'idle') resumeClock();
+    if (phase !== 'idle') resumeScene();
     publishState();
   });
 
@@ -391,11 +484,13 @@ export function mountApp(model) {
     clearClock();
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
+    hintDraft = undefined;
     paused = true;
     phase = 'idle';
     practiceReply.close();
     if (elements.pause.open) elements.pause.close();
     if (elements.hint.open) elements.hint.close();
+    practiceStage.present(null, null, { animate: false, before: new Map() });
     frozenSceneAnimations = [];
     elements.call.dataset.paused = 'true';
     elements.call.dataset.assistance = 'false';
@@ -408,47 +503,49 @@ export function mountApp(model) {
   }
 
   function showHome() {
-    spaces.show(dialogue === scenario ? 'chooser' : 'practice');
+    spaces.show(dialogue === scenario ? 'chooser' : 'practice', { catalog: dialogue !== scenario });
   }
 
-  function restart({ ready = false } = {}) {
+  function restart({ ready = false, resume = false } = {}) {
     clearClock();
     clearTimeout(hintCloseTimer);
     cancelAnimationFrame(hintOpenFrame);
-    frozenSceneAnimations = [];
+    hintDraft = undefined;
+    resumeScene();
     elements.call.dataset.assistance = 'false';
     if (elements.pause.open) elements.pause.close();
     if (elements.hint.open) elements.hint.close();
-    paused = false;
-    index = 0;
-    actorEmotion = 'Neutral';
+    const { session } = dialogue;
+    if (session && !resume) session.checkpoint(0, []);
+    index = session?.progress[session.level.id].count ?? 0;
+    actorEmotion = index ? dialogue.turns[index - 1].reaction : 'Neutral';
     dialogueSession += 1;
-    history = [];
+    history = session?.history[session.level.id]?.slice() ?? [];
     practiceReply.close();
     practiceStage.present(null, null, { animate: false });
     elements.speaker.textContent = dialogue.label;
     elements.partner.textContent = dialogue.speaker;
     elements.conversation.setAttribute('aria-label', `Реплика. ${dialogue.label}`);
     beginTurn(ready);
+    if (nativeReply && !elements.practiceComposer.hidden) practiceReply.focusInput();
     requestAnimationFrame(layoutConversation);
   }
 
   function openCatalogCase(item, focus) {
     const title = item.title.replace('\n', ' ');
+    const replay = standReplay === 'send' && dialogueSession === 0;
+    const session = replay ? null : caseSession(item.id);
     dialogue = {
       ...item,
       label: title,
-      turns: [
-        { line: item.opening, reply: item.reply },
-        ...item.followUps,
-        { line: item.closing, reply: null },
-      ],
+      session,
+      turns: caseTurns(item, session?.level.id),
       review: { title, paragraphs: [item.description], takeaway: item.takeaway },
     };
     elements.call.dataset.case = item.id;
     elements.review.dataset.case = item.id;
-    restart({ ready: standReplay === 'send' && dialogueSession === 0 });
-    if (focus && !nativeReply) elements.exit.focus({ preventScroll: true });
+    restart({ ready: replay, resume: true });
+    if (focus && (!nativeReply || session?.hints)) elements.exit.focus({ preventScroll: true });
   }
 
   async function startQuiz(returnTo = 'chooser', fromCards = false) {
@@ -474,21 +571,25 @@ export function mountApp(model) {
   $('pause-home-button').addEventListener('click', showHome);
   $('reflect-review-button').addEventListener('click', () => spaces.reviewInReflection(dialogue.label));
 
-  elements.reviewButton.addEventListener('click', () => {
+  function showReview(focus = true) {
     const { title, paragraphs, takeaway } = dialogue.review;
     const heading = $('review-title');
-    heading.textContent = title;
+    elements.review.querySelector('.eyebrow').textContent = dialogue.session
+      ? 'Кейс пройден · ' + dialogue.session.level.title + ' уровень'
+      : 'Разговор завершён';
+    heading.textContent = interfaceCopy(title);
     $('review-summary').replaceChildren(...paragraphs.map((text) => {
       const paragraph = document.createElement('p');
-      paragraph.textContent = text;
+      paragraph.textContent = interfaceCopy(text);
       return paragraph;
     }));
-    $('review-takeaway').textContent = takeaway;
+    $('review-takeaway').textContent = interfaceCopy(takeaway);
     phase = 'review';
     spaces.show('review');
     publishState();
-    heading.focus({ preventScroll: true });
-  });
+    if (focus) heading.focus({ preventScroll: true });
+  }
+  elements.reviewButton.addEventListener('click', () => showReview());
 
   function showIntro(step = 0) {
     spaces.show('intro');
@@ -529,7 +630,8 @@ export function mountApp(model) {
       else $('mode-open').focus({ preventScroll: true });
     },
   });
-  spaces.setPortrait(preview === 'portrait' && (!savedPortrait || savedPortrait.skipped)
+  const previewPortrait = preview === 'portrait' || standReplay === 'to-profile';
+  spaces.setPortrait(previewPortrait && (!savedPortrait || savedPortrait.skipped)
     ? scoreProfile([2, 0, 2, 0, 2], savedPortrait?.pronouns ?? getIdentity().pronouns ?? '') : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
@@ -543,9 +645,17 @@ export function mountApp(model) {
   } else if (preview === 'dialogue') {
     const item = CASE_CATEGORIES[0].cases.find(({ id }) => id === INTRO_CASE_ID);
     spaces.show('case', { item, focus: false });
-  } else if (preview === 'intro' || query.get('scene') === 'intro') {
+  } else if (preview === 'review') {
+    paused = false;
+    showReview(false);
+  } else if (preview === 'reflection-chat') {
+    spaces.show('reflection', { focus: false });
+    spaces.prepareReflection();
+  } else if (preview === 'signup-done') {
+    spaces.show('signup', { focus: false });
+  } else if (introScenes.includes(preview) || query.get('scene') === 'intro') {
     spaces.show('intro');
-    onboardingController.show();
+    onboardingController.show(Math.max(0, introScenes.indexOf(preview)));
   } else if (preview === 'quiz') {
     startQuiz();
   } else if (preview === 'first-practice') {
@@ -557,7 +667,8 @@ export function mountApp(model) {
     spaces.show('intro');
     onboardingController.show();
   }
-  publishState();
+  // The direct chat preview has already published the guide’s active turn.
+  if (preview !== 'reflection-chat') publishState();
   if (standReplay) void playStandReplay(standReplay, spaces);
   document.fonts.ready.then(layoutConversation);
 

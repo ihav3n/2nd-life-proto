@@ -1,3 +1,7 @@
+import { levels } from './case-session.js';
+import { SheetHeader } from '../../shared/SheetHeader.jsx';
+import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
+
 export function Practice() {
   return (
     <section
@@ -23,7 +27,8 @@ export function Practice() {
           <div className="mode-slides" id="mode-slides"></div>
           <button className="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
           <button className="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>
-            Продолжить знакомство
+            <span data-resume="">Продолжить знакомство</span>
+            <span data-replay="">Знакомство с {brandName}</span>
           </button>
         </div>
         <span className="sr-only" id="mode-announcement" aria-live="polite"></span>
@@ -43,7 +48,7 @@ export function Practice() {
       <header className="mode-copy" id="practice-heading">
         <h1>Практика</h1>
         <div className="mode-copy-options">
-          <p id="practice-hint">Свайпните для выбора кейса</p>
+          <p id="practice-hint">{interfaceCopy('Свайпните для выбора кейса')}</p>
           <nav className="home-categories" id="practice-categories" aria-label="Категория практики" inert>
             <button
               className="home-category"
@@ -64,6 +69,20 @@ export function Practice() {
           </nav>
         </div>
       </header>
+      <dialog id="case-levels" aria-labelledby="case-levels-title">
+        <div className="sheet-panel">
+          <SheetHeader title="Уровень сложности" titleId="case-levels-title" closeLabel="Закрыть" />
+          <div className="case-level-options">
+            {levels.map(level => (
+              <button type="button" key={level.id} data-level={level.id}>
+                <span>{level.title}</span>
+                <small>{level.total} ответа · {interfaceCopy(level.detail)}</small>
+                <small className="level-progress" hidden />
+              </button>
+            ))}
+          </div>
+        </div>
+      </dialog>
     </section>
   );
 }

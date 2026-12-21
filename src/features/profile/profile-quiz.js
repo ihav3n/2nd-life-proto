@@ -1,13 +1,11 @@
+import { interfaceCopy } from '../../shared/interface-copy.js';
 import { QUIZ_SCENES, scoreProfile } from './profile-quiz-data.js';
 import { mountPortrait, presentPortrait } from './volume/volume.js';
 import { makeCaseMotif } from '../../shared/case-motifs.js';
+import { pronounOptions } from '../../shared/pronouns.js';
+import { preloadSuccessWave } from '../../shared/success-wave.js';
 
-const choicesForAddress = [
-  ['Он / его', 'он/его'],
-  ['Она / её', 'она/её'],
-  ['Не указывать', ''],
-];
-const questionMotifs = ['overlap', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
+const questionMotifs = ['address', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
 export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
@@ -75,20 +73,20 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     step = index;
     const scene = QUIZ_SCENES[index];
     motif.replaceChildren(makeCaseMotif(questionMotifs[index + 1]));
-    title.textContent = scene?.title ?? 'Как к вам обращаться?';
-    context.textContent = scene
-      ? (typeof scene.context === 'string' ? scene.context : scene.context[pronouns ?? ''])
-      : 'Это поможет подобрать формулировки в ситуациях.';
+    title.textContent = interfaceCopy(scene?.title ?? 'Как к вам обращаться?');
+    context.textContent = interfaceCopy(scene
+      ? (typeof scene.context === 'string' ? scene.context : (scene.context[pronouns] ?? scene.context['']))
+      : 'Это поможет подобрать формулировки в ситуациях');
     const current = index + 2;
     progress.setAttribute('aria-valuenow', String(current));
     progress.setAttribute('aria-valuetext', `Шаг ${current} из ${totalSteps}`);
     segments.forEach((segment, position) => segment.toggleAttribute('data-reached', position < current));
-    const items = scene?.answers ?? choicesForAddress;
+    const items = scene?.answers ?? pronounOptions.map(([value, text]) => [text, value]);
     answers.replaceChildren(...items.map(([text, value], option) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'quiz-option';
-      button.textContent = text;
+      button.textContent = interfaceCopy(text);
       if (scene ? choices[index] === option : pronouns === value) button.dataset.chosen = '';
       button.addEventListener('click', async () => {
         if (busy) return;
@@ -119,23 +117,23 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
   // contours as the question comes into focus, then bring in the options.
   function revealQuestion(delay, direction = 0) {
     const offset = direction ? `translateX(${direction * 48}px)` : 'translateY(24px)';
-    const timing = { delay, duration: 385, easing, fill: 'backwards' };
+    const timing = { delay, duration: 280, easing, fill: 'backwards' };
     const animations = [
       prompt.animate([
         { opacity: 0, transform: offset + ' scale(.94)' },
         { opacity: 1, transform: 'none' },
       ], timing),
-      rise(answers, delay + 90, 240, 0),
+      rise(answers, delay + 60, 120, 0),
     ];
     for (const path of motif.querySelectorAll('path, ellipse, line, polyline')) {
       path.setAttribute('pathLength', '1');
       animations.push(path.animate([
         { strokeDasharray: '1 1', strokeDashoffset: 1 },
         { strokeDasharray: '1 1', strokeDashoffset: 0 },
-      ], { ...timing, duration: 440 }));
+      ], timing));
     }
     for (const [i, option] of Array.from(answers.children).entries()) {
-      animations.push(rise(option, delay + 90 + i * 45, 240, 20));
+      animations.push(rise(option, delay + 60 + i * 32, 160, 12));
     }
     return animations;
   }
@@ -150,12 +148,13 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
         { opacity: 1, transform: 'none' },
         { opacity: 0, transform: entering ? shift : shift + ' scale(.94)' },
       ], { duration: 220 + extra, easing: 'ease-in-out', fill: 'both' }),
-      ...revealQuestion(200 + extra, direction),
+      ...revealQuestion(160 + extra, direction),
     ];
   }
 
   async function enterQuestions() {
     if (busy) return;
+    preloadSuccessWave();
     setBusy(true);
     const animations = [];
     try {

@@ -31,6 +31,7 @@ export function createCardCarousel({
   getWidth,
   getDragDuration,
   glideDuration = 0,
+  glideEasing,
   animateGlide,
   wheel = false,
   lockAxis = false,
@@ -124,11 +125,17 @@ export function createCardCarousel({
     const start = performance.now();
     glideTarget = targetIndex;
 
-    // Hermite interpolation keeps the finger's release velocity and lands at rest.
-    const position = t => from + delta * (t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
+    const easing = glideEasing?.(index, targetIndex, from);
+    const progress = easing ?? (t => t * t * (3 - 2 * t) + momentum * t * (1 - t) ** 2);
+    const position = t => from + delta * progress(t);
     function sample(t) {
       phase = position(t);
-      speed = velocityFactor * (1 - t) * (6 * t + momentum * (1 - 3 * t));
+      if (easing) {
+        const step = Math.min(.001, 1 - t);
+        speed = step > 0 ? velocityFactor * (progress(t + step) - progress(t)) / step : 0;
+      } else {
+        speed = velocityFactor * (1 - t) * (6 * t + momentum * (1 - 3 * t));
+      }
     }
     const animations = animateGlide?.(index, position, duration);
     if (animations?.length) {
@@ -207,7 +214,7 @@ export function createCardCarousel({
   function moveTo(nextIndex, travelDuration) {
     if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= count()) return;
     if (nextIndex === index && Math.abs(phase) < .001) return;
-    onInput?.();
+    onInput?.('programmatic');
     const offset = nextIndex - index;
     animateTo(isLooping() ? wrapCarouselOffset(offset, count()) : offset, speed, false, travelDuration);
   }
@@ -440,6 +447,16 @@ export function createCardCarousel({
     document.addEventListener('pointerup', cancelOutside);
     document.addEventListener('pointercancel', cancelOutside);
   }
+  reducedMotion.addEventListener('change', () => {
+    if (!reducedMotion.matches) return;
+    if (glideTarget !== null) {
+      const target = glideTarget;
+      stopMotion();
+      finishAt(target);
+    } else if (pointerId !== null) {
+      cancel();
+    }
+  });
   keyboardTarget?.addEventListener('keydown', handleKeyDown);
 
   return {

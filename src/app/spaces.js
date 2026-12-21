@@ -1,4 +1,4 @@
-import { successRevealDelay } from '../shared/success-wave.js';
+import { preloadSuccessWave, successRevealDelay } from '../shared/success-wave.js';
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
@@ -6,21 +6,21 @@ import { mountHome } from '../features/practice/home.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
 import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
-import { axis, heatColor } from '../features/profile/volume/heat-field.js';
-import { previewAxes } from '../features/profile/volume/preview.js';
 import { mountPortrait } from '../features/profile/volume/volume.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
-import { createModeArtwork, dialogueArtwork } from '../entity/ModeEntity.jsx';
+import { createModeArtwork, dialogueArtwork, reviewArtwork, signupArtwork, signupSuccess } from '../entity/ModeEntity.jsx';
 import { createScene } from './scene.js';
-import { cameraProgressCurve, motionTime } from '../preview/preview-tuning.js';
+import { cameraProgressCurve, motionTime, profileDepth, profileEasing } from '../preview/preview-tuning.js';
 
-const signupSuccess = { id: 'reflection', colors: ['#087a75', '#25dda1', '#c5ffe4', '#18bb81'] };
 const byId = (id) => document.getElementById(id);
+const tabYaw = offset => offset * .72;
+const tabDepth = angle => Math.cos(angle) - 1;
 
-function smoothRange(start, end, value) {
-  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
-  return t * t * (3 - 2 * t);
+function tiltTabCopy(panel, offset) {
+  const angle = tabYaw(offset);
+  panel.style.setProperty('--tab-copy-pose',
+    `perspective(var(--tab-perspective)) translateZ(calc(${tabDepth(angle)} * var(--tab-radius))) rotateY(${angle}rad)`);
 }
 
 export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz, onResumeIntro }) {
@@ -57,6 +57,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const panels = [profile, practiceScreen, reflectionScreen];
   let selectedMode = 'practice';
   let travel;
+  let queuedTab;
   let reflectionDepth = 0;
   let reflectionFrame = 0;
   let arrival = [];
@@ -84,10 +85,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     tabButtons.forEach((button, index) => {
       const offset = index - position;
       const distance = Math.abs(offset);
-      const angle = offset * .72;
+      const angle = tabYaw(offset);
       // The label follows the cylinder's tangent. The hit area stays facing the viewer.
       button.style.setProperty('--tab-x', String(Math.sin(angle)));
-      button.style.setProperty('--tab-depth', String(Math.cos(angle) - 1));
+      button.style.setProperty('--tab-depth', String(tabDepth(angle)));
       button.style.setProperty('--tab-yaw', `${angle}rad`);
       button.style.setProperty('--tab-opacity', String(Math.max(0, 1 - distance * .29 - Math.max(0, distance - 1) * 1.42)));
       button.style.visibility = distance < 1.5 ? 'visible' : 'hidden';
@@ -204,14 +205,22 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     reflectionFrame = requestAnimationFrame(tick);
   }
 
+  let reflectionGeometry = 0;
   function moveInsideReflection(inside, complete, instant = false) {
     const anchor = inside ? reflectionInterior : reflectionAnchor;
     const start = stage.capture();
+    let target = anchor.getBoundingClientRect();
+    let geometry = reflectionGeometry;
     const opacity = inside ? 1 : Number(getComputedStyle(reflectionAnchor).opacity);
     animateReflectionDepth(inside ? 1 : 0, {
       duration: instant ? 0 : inside ? motionTime('dive', 960) : motionTime('retreat', 640) * Math.max(.45, reflectionDepth),
       draw(progress) {
-        if (start) stage.follow(boxBetween(start.rect, anchor.getBoundingClientRect(), progress), start.opacity + (opacity - start.opacity) * progress);
+        if (!start) return;
+        if (geometry !== reflectionGeometry) {
+          target = anchor.getBoundingClientRect();
+          geometry = reflectionGeometry;
+        }
+        stage.follow(boxBetween(start.rect, target, progress), start.opacity + (opacity - start.opacity) * progress);
       },
       done() {
         stage.show(anchor, { animate: false });
@@ -222,16 +231,21 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
   // A keyboard may resize the conversation while its entrance is in flight.
   const conversationLayout = new ResizeObserver(entries => {
+    if (entries.some(({ target }) => target === reflectionAnchor || target === reflectionInterior)) {
+      reflectionGeometry += 1;
+    }
     if (travel || (scene.current !== 'case' && scene.current !== 'reflection')) return;
     for (const entry of entries) stage.sync(false, entry.target);
   });
   conversationLayout.observe(caseAnchor);
   conversationLayout.observe(reflectionInterior);
+  conversationLayout.observe(reflectionAnchor);
 
   function followPractice() {
     if (scene.current !== 'chooser' || travel) return;
     // The first ResizeObserver delivery is a measurement, not a swipe.
     if (stage.isFlying() && chooser.scrollFraction() === 0) return;
+    artwork.setCatalogProgress(chooser.scrollFraction());
     const pose = chooser.artworkPose(boxBetween);
     stage.follow(pose.rect, pose.opacity);
   }
@@ -263,11 +277,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return;
     }
     const previous = scene.current;
+    if (!options.fromTab) queuedTab = undefined;
     if (destination === 'practice') {
       destination = 'chooser';
       options = { ...options, reset: true };
     }
     if (previous === destination && !options.item && !options.reset) return;
+    const profileSwitch = options.fromTab && (destination === 'profile' || previous === 'profile');
     const fromTab = options.fromTab && Boolean(travel);
     const landing = destination === 'chooser' && (previous === 'intro' || previous === 'quiz') && !reducedMotion.matches;
     const sourceArtwork = options.sourceArtwork;
@@ -280,6 +296,16 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (!options.fromTab) sectionWheel.reset(modeIndex(selectedMode));
     animateReflectionDepth(0, { duration: fromTab ? 0 : motionTime('retreat', 610) });
     render(destination, landing ? { ...options, background: previous } : options);
+    if (profileSwitch) {
+      // The profile owns its own artwork. Switch panels with no shared flight.
+      if (destination === 'chooser') {
+        paintModeArtwork(artwork.setMode, modeIndex('practice'));
+        followPractice();
+      } else {
+        stage.show(null, { animate: false });
+      }
+      return;
+    }
     if (fromTab) {
       if (destination === 'chooser') followPractice();
       else stage.show(artworkAnchor(destination), { animate: false });
@@ -288,8 +314,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
 
     const anchor = artworkAnchor(destination);
     const modeId = destination === 'chooser' ? selectedMode : destination;
-    if (destination === 'case' || destination === 'review') artwork.setMode(dialogueArtwork);
-    else if (destination === 'signup') artwork.setMode(modes[modeIndex('reflection')]);
+    if (destination === 'case') artwork.setMode(dialogueArtwork);
+    else if (destination === 'review') artwork.setMode(reviewArtwork);
+    else if (destination === 'signup') {
+      preloadSuccessWave();
+      artwork.setMode(signup.dataset.step === 'done' ? signupSuccess : signupArtwork);
+    }
     else if (modeIndex(modeId) !== -1) artwork.setMode(modes[modeIndex(modeId)]);
     stage.show(anchor, {
       from: origin,
@@ -314,8 +344,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       reflectionTab.setAttribute('aria-label', inside ? 'Рефлексия. К приветствию' : 'Рефлексия');
     },
   });
-  shell.addEventListener('pointerdown', () => shell.setAttribute('data-pointer-navigation', ''), { capture: true });
-  shell.addEventListener('keydown', () => shell.removeAttribute('data-pointer-navigation'), { capture: true });
   resumeIntro.addEventListener('click', onResumeIntro);
   // Keep the shared canvas out of the form while the keyboard is resizing.
   new MutationObserver(() => {
@@ -340,7 +368,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       ];
       return;
     }
-    artwork.setMode(modes[modeIndex('reflection')]);
+    artwork.setMode(signupArtwork);
     if (anchor || stage.isOrbVisible()) stage.show(anchor, { duration: motionTime('modes', 520) });
   }).observe(signup, { attributeFilter: ['data-step'] });
   new ResizeObserver(() => {
@@ -378,10 +406,21 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   });
 
   function activateTab(space) {
-    if (space !== selectedMode) sectionWheel.moveTo(modeIndex(space));
+    queuedTab = undefined;
+    if (space !== selectedMode) {
+      const current = modeIndex(selectedMode);
+      const target = modeIndex(space);
+      // A far tab can become tappable before the first leg settles.
+      // Complete the adjacent leg so its layout and artwork stay in sync.
+      if (Math.abs(target - current) > 1) {
+        queuedTab = space;
+        sectionWheel.moveTo(modeIndex('practice'));
+      } else {
+        sectionWheel.moveTo(target);
+      }
+    } else if (space === 'profile') sectionWheel.moveTo(modeIndex('practice'));
     else if (space === 'practice') chooser.toStart();
     else if (space === 'reflection') reflection.activateTab();
-    else sectionWheel.moveTo(modeIndex('practice'));
   }
 
   function finishTravel(clear = true) {
@@ -389,15 +428,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     for (const panel of [travel.source, travel.destination]) {
       panel.style.removeProperty('opacity');
       panel.style.removeProperty('translate');
+      panel.style.removeProperty('--tab-copy-pose');
     }
-    if (travel.grid) {
-      travel.grid.style.removeProperty('transform');
-      profile.removeAttribute('data-forming');
-      profile.style.removeProperty('--profile-chrome');
-      const showingProfile = (clear ? travel.source : travel.destination) === profile;
-      profileView?.setFormation(1, 1, !showingProfile);
-      artwork.morphPortrait(0);
-    }
+    travel.map?.style.removeProperty('transform');
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
     travel = null;
@@ -406,15 +439,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function tabPose(index) {
     if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
-    if (!anchor) {
-      if (profileChart.hidden) {
-        return { rect: profileEmpty.querySelector('.quiz-chart').getBoundingClientRect(), opacity: 0 };
-      }
-      const rect = profileChart.getBoundingClientRect();
-      const size = rect.width * .75;
-      return { rect: { left: rect.left + (rect.width-size)/2, top: rect.top + (rect.height-size)/2,
-        width: size, height: size }, opacity: 0 };
-    }
     return { rect: anchor.getBoundingClientRect(), opacity: Number(getComputedStyle(anchor).opacity) };
   }
 
@@ -423,66 +447,80 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function paintTravel(index, phase) {
     const position = Math.min(modes.length - 1, Math.max(0, index + phase));
     paintTabs(position);
-    if (reducedMotion.matches) return;
+    if (reducedMotion.matches) {
+      if (travel) {
+        finishTravel();
+        stage.show(artworkAnchor(scene.current), { animate: false });
+        if (selectedMode === 'practice') followPractice();
+      }
+      return;
+    }
     const offset = Math.max(-1, Math.min(1, position - modeIndex(selectedMode)));
     const amount = Math.abs(offset);
     if (amount === 0 && !travel) return;
     const direction = Math.sign(offset);
     const from = modeIndex(selectedMode);
     if (direction && travel?.direction !== direction) {
-      const start = travel?.start ?? stage.capture() ?? tabPose(from);
+      // A reversed swipe can cross zero between two pointer events. Reuse
+      // the original practice pose instead of capturing the departing drop.
+      const origin = travel?.practice ?? travel?.start ?? stage.capture();
       finishTravel();
       const to = from + direction;
       scene.preview(panels[to].dataset.scenePanel);
       if (to === 1) chooser.show(false, true);
       if (to === 2) reflection.show(false);
-      travel = {
-        source: panels[from], destination: panels[to], direction,
-        start,
-        end: tabPose(to), depth: reflectionDepth,
-        grid: from === 0 || to === 0
-          ? profile.querySelector(profileChart.hidden ? '.portrait-preview' : '.volume-scene') : null,
-      };
-      if (travel.grid) {
-        profile.setAttribute('data-forming', '');
-        if (to === 0) profileView?.setFormation(0, 0, true);
+      if (from === 0 || to === 0) {
+        const map = profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart.querySelector('.volume-scene');
+        travel = {
+          source: panels[from], destination: panels[to], direction, map,
+          practice: from === 1 && origin ? origin : tabPose(1),
+          width: shell.clientWidth,
+        };
+      } else {
+        travel = {
+          source: panels[from], destination: panels[to], direction,
+          start: origin ?? tabPose(from), end: tabPose(to), depth: reflectionDepth,
+        };
       }
     }
-    const { source, destination, start, end, depth, grid } = travel;
-    source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
-    destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
-    source.style.translate = `${-direction * amount * 28}px 0`;
-    destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
-    const profileWeight = Math.max(0, 1 - position);
+    const { source, destination, start, end, depth, map } = travel;
     const practiceWeight = 1 - Math.abs(position - 1);
+    const profileWeight = Math.max(0, 1 - position);
     tabs.style.setProperty('--fade-opacity',
       `calc(var(--profile-opacity) * ${profileWeight} + var(--practice-opacity, 0) * ${practiceWeight})`);
-    paintModeArtwork(artwork.setMode, position);
-    if (depth) {
-      setReflectionLight(depth * (1 - amount));
+    paintModeArtwork(artwork.setMode, Math.max(modeIndex('practice'), position));
+    tiltTabCopy(source, -offset);
+    tiltTabCopy(destination, direction - offset);
+    if (map) {
+      // Viewed from outside, the inner edges of the two faces are nearer.
+      // Keep both visible around the midpoint, even on a narrow phone.
+      const depthScale = profileDepth();
+      const arc = .18 * depthScale * practiceWeight * profileWeight;
+      const mapTilt = -26 * depthScale * practiceWeight;
+      const dropTilt = 26 * depthScale * profileWeight;
+      profile.style.translate = `${-78 * practiceWeight}% 0`;
+      practiceScreen.style.translate = `${78 * profileWeight}% 0`;
+      profile.style.opacity = String(1 - practiceWeight ** 2);
+      practiceScreen.style.opacity = String(1 - profileWeight ** 2);
+      map.style.transform = `translateX(${-22 * practiceWeight + 100 * arc}%) perspective(900px)
+        translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${mapTilt}deg)`;
+
+      const { rect, opacity } = travel.practice;
+      const inset = rect.width * .1 * depthScale * profileWeight ** 2;
+      stage.follow({
+        left: rect.left + travel.width * (profileWeight - arc) + inset,
+        top: rect.top + inset,
+        width: rect.width - 2 * inset,
+        height: rect.height - 2 * inset,
+      }, opacity * (1 - profileWeight ** 2), dropTilt);
+    } else {
+      source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
+      destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
+      source.style.translate = `${-direction * amount * 28}px 0`;
+      destination.style.translate = `${direction * (1 - amount) * 28}px 0`;
+      if (depth) setReflectionLight(depth * (1 - amount));
+      stage.follow(boxBetween(start.rect, end.rect, amount), start.opacity + (end.opacity - start.opacity) * amount);
     }
-    const rect = boxBetween(start.rect, end.rect, amount);
-    let opacity = start.opacity + (end.opacity - start.opacity) * amount;
-    if (grid) {
-      // Project both surfaces at the same centre. The shader changes shape
-      // first, then the relief tilts into place and its controls come into view.
-      const base = from === 0 ? start.rect : end.rect;
-      const x = rect.left - base.left + (rect.width - base.width) / 2 + (1 - profileWeight) * 28;
-      const y = rect.top - base.top + (rect.height - base.height) / 2;
-      const entering = from === 1;
-      const surface = entering ? smoothRange(.32, 1, profileWeight) : smoothRange(.2, .9, profileWeight);
-      const handoff = entering ? smoothRange(.24, 1, profileWeight) : smoothRange(.12, .94, profileWeight);
-      const chrome = smoothRange(.64, 1, profileWeight);
-      grid.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${rect.width / base.width})`;
-      profile.style.opacity = String(surface);
-      profile.style.setProperty('--profile-chrome', String(chrome));
-      profileView?.setFormation(smoothRange(entering ? .43 : .34, 1, profileWeight),
-        entering ? smoothRange(.84, 1, profileWeight) : chrome);
-      artwork.morphPortrait(entering ? smoothRange(.06, .94, profileWeight) : Math.min(1, profileWeight / .78));
-      const practice = from === 0 ? end : start;
-      opacity = practice.opacity * (1 - handoff);
-    }
-    stage.follow(rect, opacity);
     if (!amount) {
       finishTravel();
       stage.show(artworkAnchor(scene.current), { animate: false });
@@ -503,16 +541,24 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       return event.currentTarget === tabs || (!event.currentTarget.hasAttribute('data-composing') &&
         !event.target.closest('button, input, textarea, dialog'));
     },
+    onInput(source) {
+      if (source !== 'programmatic') queuedTab = undefined;
+    },
     paint: paintTravel,
     onMovingChange(moving) {
       tabs.classList.toggle('is-turning', moving);
     },
     onSettle(index, changed) {
-      if (changed) show(modes[index].id, { fromTab: true });
+      if (!changed) return;
+      const next = queuedTab;
+      queuedTab = undefined;
+      show(modes[index].id, { fromTab: true });
+      if (next) activateTab(next);
     },
     wheel: true,
     lockAxis: true,
-    glideDuration: (from, to) => motionTime('modes', from === 1 && to === 0 ? 550 : 420),
+    glideEasing: (from, to) => to === modeIndex('practice') || from === 0 || to === 0 ? profileEasing() : undefined,
+    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
     commitDistance: .26,
   });
 
@@ -539,7 +585,8 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     layoutArtwork: () => stage.sync(true),
     setIntroProgress(status) {
       resumeIntro.hidden = !status;
-      resumeIntro.textContent = status === 'skipped' ? 'Продолжить знакомство' : 'Знакомство с э́мси';
+      resumeIntro.querySelector('[data-resume]').hidden = status !== 'skipped';
+      resumeIntro.querySelector('[data-replay]').hidden = status === 'skipped';
       practice.setIntroLimited(status === 'skipped');
     },
     setPortrait(saved) {
@@ -549,12 +596,6 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profile.scrollTop = 0;
       profileChart.hidden = !portrait;
       profileEmpty.hidden = Boolean(portrait);
-      // Match the heat sources of the current relief in the shared WebGL drop.
-      const points = previewAxes.map(([key, , example], index) => {
-        const [x, y] = axis(index);
-        return { x: .5 + x * .47, y: .5 + y * .4, score: (portrait?.metrics[key] ?? example) / 100 };
-      });
-      artwork.setPortraitField(points, Array.from({ length: 9 }, (_, i) => heatColor(i / 8)));
       profileView?.destroy();
       profileView = undefined;
       profilePronouns = saved?.pronouns;

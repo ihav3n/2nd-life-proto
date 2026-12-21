@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+
+test('the stand previews each card independently and restores its session', async ({ page }) => {
+  await page.goto('/?desk=1&scene=cases');
+  const app = page.frameLocator('iframe');
+  const card = app.locator('.case-card:not([inert])');
+  const action = card.locator('.case-start');
+  const status = card.locator('.case-progress');
+  const picker = page.getByLabel('Состояние кейса');
+  await card.locator('.case-hints').click();
+  await action.click();
+  await app.locator('#practice-suggestions .case-phrase').first().click();
+  await app.locator('#exit-practice').click();
+  await app.locator('#pause-home-button').click();
+  await expect(status).toContainText('1 из 3');
+  const saved = await page.evaluate(() => sessionStorage.getItem('uptou-preview:uptou-case-private-messages'));
+  expect(JSON.parse(saved).progress.medium.count).toBe(1);
+
+  await picker.selectOption('completed');
+  await expect(action).toHaveText('Пройти ещё раз');
+  await expect(status).toHaveText('Пройден · Средний уровень');
+  await card.locator('.case-level').click();
+  await app.locator('#case-levels [data-level=hard]').click();
+  await expect(status).toHaveText('Пройден · Сложный уровень');
+  await picker.selectOption('partial');
+  await expect(status).toHaveText('В процессе · 2 из 4 · Сложный уровень');
+  await expect(action).toHaveText('Продолжить');
+  await app.locator('#case-carousel').press('ArrowRight');
+  await expect(picker).toHaveValue('');
+  await expect(action).toHaveText('Начать разговор');
+  await picker.selectOption('completed');
+  await app.locator('#case-carousel').press('ArrowLeft');
+  await expect(picker).toHaveValue('partial');
+  await action.click();
+  await expect(app.locator('#mother-line')).toContainText('успела послушать');
+  await app.locator('#practice-suggestions .case-phrase').first().click();
+  await app.locator('#exit-practice').click();
+  await app.locator('#pause-home-button').click();
+  await expect(status).toContainText('3 из 4');
+  await picker.selectOption('new');
+  await expect(status).toBeHidden();
+  await expect(action).toHaveText('Начать разговор');
+  await picker.selectOption('');
+  await expect(status).toHaveText('В процессе · 1 из 3 · Средний уровень');
+  expect(await page.evaluate(() => sessionStorage.getItem('uptou-preview:uptou-case-private-messages'))).toBe(saved);
+});
+
+test('a stand link restores the selected card, difficulty and preview after reload', async ({ page }) => {
+  await page.goto('/?desk=1&scene=cases&caseState=partial');
+  const app = page.frameLocator('iframe');
+  const card = app.locator('.case-card:not([inert])');
+  const picker = page.getByLabel('Состояние кейса');
+  await expect(card.locator('.case-progress')).toContainText('1 из 3');
+  await app.locator('[data-case-category=business]').click();
+  await expect(picker).toHaveValue('');
+  await app.locator('#case-carousel').press('ArrowRight');
+  await picker.selectOption('completed');
+  await card.locator('.case-level').click();
+  await app.locator('#case-levels [data-level=easy]').click();
+  await expect(page).toHaveURL(/caseLevel=easy/);
+  await page.reload();
+  await expect(card.locator('h2')).toHaveText('Спор в рабочей группе');
+  await expect(card.locator('.case-progress')).toHaveText('Пройден · Лёгкий уровень');
+  await expect(picker).toHaveValue('completed');
+  await page.locator('#preview-scene').selectOption('home');
+  await expect(picker).toBeHidden();
+  await expect(page).not.toHaveURL(/caseState=/);
+});

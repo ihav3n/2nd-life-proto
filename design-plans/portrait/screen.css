@@ -158,3 +158,43 @@ blockquote {
   .wheel .qualities {height:126px}
   .wheel .qualities button {top:40px}
 }
+
+/* Archived two-dimensional portrait. */
+.portrait-model { position: relative; width: 100%; isolation: isolate; }
+.portrait-model emsi-thermal { position: absolute; pointer-events: none; }
+.portrait-model svg { position: relative; display: block; width: 100%; overflow: visible; }
+.portrait-axis-label { font: 400 15px var(--speaker-font); text-transform: uppercase; }
+.profile-metrics, .quiz-result-metrics {
+  width: 100%;
+  margin: 0;
+  flex: none;
+  border-radius: 24px;
+  padding: 4px 20px;
+  background: #131315;
+}
+:is(.profile-metrics, .quiz-result-metrics) > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 11px;
+  padding-block: 16px;
+}
+:is(.profile-metrics, .quiz-result-metrics) > div::after {
+  content: '';
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #bdc7db var(--score), #2c2d32 var(--score));
+  mask-image: repeating-linear-gradient(to right, black 0 calc(78% / 32), transparent calc(78% / 32) calc(100% / 32));
+}
+:is(.profile-metrics, .quiz-result-metrics) dt {
+  color: var(--text);
+  font: 400 16px/1.3 var(--font);
+}
+:is(.profile-metrics, .quiz-result-metrics) dd {
+  margin: 0;
+  color: #c5c5ca;
+  font: 400 14px/1.3 var(--speaker-font);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}

@@ -43,7 +43,17 @@ export async function playStandReplay(replay, spaces) {
     }
 
     let settled;
-    if (replay === 'cases') {
+    if (replay === 'to-catalog' || replay === 'from-catalog') {
+      const scroll = query('#practice-scroll');
+      if (!scroll) return;
+      const toCatalog = replay === 'to-catalog';
+      const target = () => toCatalog ? scroll.scrollHeight - scroll.clientHeight : 0;
+      const action = query(toCatalog ? '#mode-open' : '#space-tabs [data-space="practice"]');
+      if (!action) return;
+      play(() => action.click());
+      settled = () => !scroll.closest('.mode-selection').hasAttribute('data-paging') &&
+        Math.abs(scroll.scrollTop - target()) < 1;
+    } else if (replay === 'cases') {
       const carousel = query('#case-carousel');
       if (!await waitFor(() => carousel && !carousel.inert, signal)) return;
       const current = carousel.querySelector('.case-card:not([inert])');
@@ -57,6 +67,8 @@ export async function playStandReplay(replay, spaces) {
       settled = () => Boolean(query('#call[data-phase="speaking"]'));
     } else {
       const selectors = {
+        'to-profile': '#space-tabs [data-space="profile"]',
+        'to-practice': '#space-tabs [data-space="practice"]',
         modes: '#space-tabs [data-space="reflection"]',
         dive: '#reflection-start',
         retreat: '#space-tabs [data-space="reflection"]',
@@ -67,6 +79,8 @@ export async function playStandReplay(replay, spaces) {
       const introPosition = query('#onboarding-position')?.getAttribute('aria-valuenow');
       play(() => button.click());
       const results = {
+        'to-profile': () => shell.dataset.view === 'profile',
+        'to-practice': () => shell.dataset.view === 'chooser',
         modes: () => shell.dataset.view === 'reflection' &&
           !query('.mode-material')?.getAnimations().some(animation => animation.playState === 'running'),
         dive: () => Boolean(query('#reflection-screen[data-state="chat"]')),

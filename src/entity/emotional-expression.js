@@ -18,7 +18,7 @@ export function createEmotionalExpression() {
   const nuance=Array(9).fill(0),nuanceVelocity=Array(9).fill(0);
   let dominant=-1,responseRate=1;
   return {
-    sample({affinity,arousal,guard,hold,attention,audio,strength,temperament,stimulation=0,audioKind,preview,audioEmotion,audioPresence=0,heldFor=0,audioActive=false,responseSpeed=1},dt) {
+    sample({affinity,arousal,guard,hold,attention,audio,strength,temperament,stimulation=0,audioKind,preview,audioEmotion,audioPresence=0,heldFor=0,audioActive=false,responseSpeed=1},dt,settle=false) {
       const fear=Math.max(guard,Math.max(0,-affinity)*.95);
       const ease=(1-fear)*(1-arousal*.65);
       let targets=[
@@ -64,6 +64,17 @@ export function createEmotionalExpression() {
       }
       const chosen=emotionCatalog.find(item=>item.id===preview);
       if(chosen){targets=chosen.core;extended=chosen.extra;nuances=chosen.nuance??Array(9).fill(0);}
+      if (settle && chosen) {
+        [targets, extended, nuances].forEach((channels, group) => {
+          const values = [weights, extra, nuance][group];
+          channels.forEach((value, index) => { values[index] = clamp(value * strength); });
+        });
+        velocity.fill(0);
+        extraVelocity.fill(0);
+        nuanceVelocity.fill(0);
+        dominant = emotionCatalog.indexOf(chosen);
+        return [...weights];
+      }
       dt=clamp(dt,0,.05);
       const contactActive=attention>.05&&arousal>.05;
       const active=Boolean(chosen&&chosen.id!=='Neutral')||audioActive||contactActive||hold>.1;

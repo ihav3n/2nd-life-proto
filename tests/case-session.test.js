@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CASE_CATEGORIES } from '../src/features/practice/home-data.js';
+import { caseTurns, levels, caseSession, progressLabel } from '../src/features/practice/case-session.js';
+
+test('all case levels have contextual alternatives, matching reactions and a final line', () => {
+  for (const item of CASE_CATEGORIES.flatMap(category => category.cases)) {
+    for (const level of levels) {
+      const turns = caseTurns(item, level.id);
+      assert.equal(turns.length, level.total + 1);
+      assert.equal(turns[0].line, item.opening);
+      assert.deepEqual(turns.at(-1), { line: item.closing, reply: null });
+      assert.equal(turns.includes(item.objection), level.id === 'hard');
+      for (const { line, reply, alternate, reaction } of turns.slice(0, -1)) {
+        assert.ok(line && reply && alternate && reaction, item.id);
+        assert.notEqual(reply, alternate);
+      }
+    }
+  }
+});
+
+test('checkpoints are independent per level and a retry preserves completion', () => {
+  const session = caseSession('example');
+  const [easy, medium] = levels;
+  session.checkpoint(1, []);
+  session.level = easy;
+  assert.equal(progressLabel(session, easy), '');
+  session.checkpoint(2, []);
+  assert.equal(progressLabel(session, easy), 'Пройден');
+  session.checkpoint(1, []);
+  assert.equal(progressLabel(session, easy), 'Повтор · 1 из 2');
+  session.checkpoint(0, []);
+  assert.equal(progressLabel(session, easy), 'Пройден');
+  assert.equal(progressLabel(session, medium), 'В процессе · 1 из 3');
+});
