@@ -96,7 +96,7 @@
   visibility: hidden;
 }
 .stream-measure::before { content: attr(data-text); }
-.talk-live .talk-message:not(.talk-draft) .stream-character:not(.is-visible) { display: none; }
+.talk-live .stream-character:not(.is-visible) { display: none; }
 /* The preview keyboard has a toolbar above the keys. Include it in the visible area. */
 .talk-screen[data-composing] .talk-scroll {
   grid-row: 1 / -1;
@@ -104,16 +104,24 @@
   height: calc(100% - var(--talk-keyboard-height) - var(--talk-bottom));
 }
 .talk-screen[data-composing] .talk-live {
-  grid-template-rows: minmax(0, 1fr) 88px minmax(0, 1fr);
+  --draft-height: 88px;
+  grid-template-rows: minmax(0, 1fr) var(--draft-height) minmax(0, 1fr);
   align-items: center;
 }
 .talk-screen[data-composing] .talk-message[data-talk-role='previous'] { align-self: end; }
-.talk-screen[data-composing] .talk-draft { grid-row: 2; }
+/* Let longer examples grow below the centre without moving the prompt. */
+.talk-screen[data-composing] .talk-draft {
+  grid-row: 2;
+  align-self: safe center;
+  max-height: calc(50cqh + var(--draft-height) / 2 - var(--action-height) - var(--scene-gutter));
+}
+.talk-screen .talk-draft .talk-line,
+.talk-answer textarea {
+  --answer-size: calc(var(--scene-display) - (var(--scene-display) - 18px) * var(--answer-shrink, 0));
+  font: 400 var(--answer-size)/1.22 var(--font);
+}
 .talk-screen .talk-draft .talk-line {
-  font-family: var(--font);
-  font-weight: 400;
   text-transform: none;
-  line-height: 1.22;
   text-wrap: balance;
 }
 .talk-draft .talk-line[contenteditable] {
@@ -122,7 +130,7 @@
   -webkit-user-select: text;
   user-select: text;
 }
-.talk-message[data-talk-role='focus'] .talk-line {
+.talk-message[data-talk-role='focus']:not(.talk-draft) .talk-line {
   font-size: var(--talk-focus-size);
 }
 .talk-message[data-talk-role='previous'] .talk-line {
@@ -297,7 +305,8 @@
 }
 .talk-answer {
   align-self: center;
-  height: var(--answer-band);
+  /* Allow two full-size lines on short screens without shrinking the prompt. */
+  height: max(var(--answer-band), min(27cqh, 2.5 * var(--scene-display)));
   container-type: size;
   display: flex;
   flex-direction: column;
@@ -307,7 +316,6 @@
   cursor: text;
 }
 .talk-answer textarea {
-  --answer-size: calc(var(--scene-display) - (var(--scene-display) - 18px) * var(--answer-shrink, 0));
   field-sizing: content;
   width: 100%;
   min-width: 0;
@@ -321,7 +329,7 @@
   border: 0;
   outline: none;
   color: var(--text);
-  font: 400 min(var(--answer-size), max(18px, 40cqh))/1.22 var(--font);
+  font-size: min(var(--answer-size), max(18px, 40cqh));
   text-align: center;
   overflow-wrap: anywhere;
   overflow-y: auto;

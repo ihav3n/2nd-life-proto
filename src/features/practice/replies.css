@@ -1,10 +1,10 @@
 #call:not([data-guided]) .presence {
   width: min(calc((100% + 2 * var(--scene-gutter)) * 1.24), 516px);
 }
-/* The enlarged light can reach the draft when the keyboard lifts the drop. */
-#call:not([data-guided])[data-talk-keyboard][data-phase='user'] .talk-answer textarea,
-#call:not([data-guided])[data-composing] .talk-draft .talk-line {
-  text-shadow: 0 1px 3px #000, 0 0 10px #000, 0 0 18px #000;
+/* Soften only the top of the drop where it rises behind the reply. */
+#call:not([data-guided])[data-talk-keyboard] {
+  background: linear-gradient(to top, transparent calc(var(--talk-viewport-bottom) + var(--action-height)),
+    rgb(0 0 0 / 68%) calc(var(--talk-viewport-bottom) + var(--action-height) + var(--scene-display) * 3));
 }
 #call[data-guided] {
   --orb-space: clamp(68px, 42dvh - 166px, 220px);

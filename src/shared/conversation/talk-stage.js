@@ -15,14 +15,6 @@ export function mountTalkStage(screen, transcript) {
   const live = transcript.querySelector('.talk-live');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let motion = [];
-  function align() {
-    if (transcript.hidden || screen.hidden) return;
-    const draft = live.querySelector('.talk-draft:not([hidden]) .talk-line');
-    if (draft) {
-      const length = draft.textContent.length;
-      draft.style.fontSize = Math.max(16, 28 - Math.max(0, length - 18) * .14) + 'px';
-    }
-  }
 
   function snapshot(nativeDraft) {
     const before = new Map();
@@ -60,7 +52,6 @@ export function mountTalkStage(screen, transcript) {
     if (context) context.dataset.talkRole = 'previous';
     if (next) next.dataset.talkRole = 'focus';
     live.replaceChildren(...items);
-    align();
     if (!animate || reducedMotion.matches || transcript.hidden || screen.hidden) return;
     const styles = getComputedStyle(screen);
     const ease = styles.getPropertyValue('--dialogue-ease').trim();
@@ -122,5 +113,5 @@ export function mountTalkStage(screen, transcript) {
     }
   }
 
-  return { align, snapshot, present };
+  return { snapshot, present };
 }

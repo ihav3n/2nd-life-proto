@@ -249,11 +249,16 @@ for (const mode of ['reflection', 'practice']) {
       expect(rect.height + rect.y).toBeGreaterThan(568);
     }
     await expectConversationArt();
-    if (mode === 'practice') await expect(input).not.toHaveCSS('text-shadow', 'none');
+    await expect(input).toHaveCSS('text-shadow', 'none');
+    expect(await input.evaluate(node => getComputedStyle(node, '::placeholder').textShadow)).toBe('none');
     await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
     await expect(send).toBeEnabled();
     await send.tap();
     await expect(input).toBeFocused();
+    await input.fill('Мне важно');
+    const heading = await page.locator('#mode-selection h1').evaluate(node => getComputedStyle(node).fontSize);
+    await expect(input).toHaveCSS('font-size', heading);
+    await expect(input).toHaveCSS('text-shadow', 'none');
     const answer = 'Первая строка\nВторая строка\n'.repeat(6);
     await input.fill(answer);
     await expectBalancedTurn(page.locator(mode === 'practice' ? '#call' : '#reflection-screen'));

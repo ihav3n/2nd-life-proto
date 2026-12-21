@@ -145,7 +145,6 @@ export function mountApp(model) {
 
   function layoutConversation() {
     if (elements.call.hidden) return;
-    practiceStage.align();
     spaces.layoutArtwork();
   }
 

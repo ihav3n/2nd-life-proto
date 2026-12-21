@@ -1,6 +1,14 @@
 import { playTypedLine } from './typing.js';
 import { fadeAway, fadeIn } from '../visual-fade.js';
 
+// Count a hard break as a short line. Measuring wrapped lines would repeatedly
+// grow and shrink the type at a wrap boundary.
+function sizeReply(field, text) {
+  const breaks = text.match(/\n/g)?.length ?? 0;
+  const shrink = Math.min(1, Math.max(0, (text.length + breaks * 18 - 14) / 100));
+  field.style.setProperty('--answer-shrink', shrink);
+}
+
 function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
   const input = form.querySelector('textarea');
   const send = form.querySelector('.talk-send');
@@ -135,12 +143,7 @@ function mountNativeReply({ screen, form, draft, snapshot, onSubmit }) {
 
   function fitDraft() {
     if (viewport && document.activeElement === input) scheduleViewport();
-    const value = input.value;
-    // Count a hard break as a short line. Measuring wrapped lines at the
-    // changing font size would repeatedly grow and shrink at a wrap boundary.
-    const breaks = value.match(/\n/g)?.length ?? 0;
-    const shrink = Math.min(1, Math.max(0, (value.length + breaks * 18 - 14) / 100));
-    input.style.setProperty('--answer-shrink', shrink);
+    sizeReply(input, input.value);
     if (!autoSize) {
       input.style.height = 'auto';
       input.style.height = input.scrollHeight + 'px';
@@ -227,6 +230,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     line.removeAttribute('role');
     line.removeAttribute('aria-label');
     line.textContent = '';
+    line.style.removeProperty('--answer-shrink');
     line.removeAttribute('aria-busy');
     keyboard.removeAttribute('aria-disabled');
     panel.hidden = true;
@@ -239,7 +243,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     return before;
   }
 
-  line.addEventListener('input', () => onLayout('type'));
+  line.addEventListener('input', () => sizeReply(line, line.innerText));
   opener.addEventListener('click', open);
   // The stand hides its tabs while the mock keyboard is open.
   screen.querySelector('.talk-scroll').addEventListener('click', event => {
@@ -261,11 +265,12 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     cancelTyping = playTypedLine(line, answer, {
       role: 'user',
       maxDuration: 1700,
+      onProgress: text => sizeReply(line, text),
       onFinish() {
+        sizeReply(line, answer);
         if (document.activeElement === keyboard) send.focus({ preventScroll: true });
       },
     });
-    onLayout('type');
   });
   send.addEventListener('click', () => {
     if (!answer) {
@@ -299,7 +304,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
       line.textContent = text;
       keyboard.setAttribute('aria-disabled', 'true');
       send.textContent = 'Отправить';
-      onLayout('type');
+      sizeReply(line, text);
       line.focus({ preventScroll: true });
       window.getSelection().collapse(line.firstChild, text.length);
     },

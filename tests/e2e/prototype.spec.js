@@ -235,6 +235,30 @@ test('the helper pauses the current turn and lets you finish a phrase without sh
   await expect(call.locator('[contenteditable]')).toHaveCount(0);
 });
 
+test('the preview sizes the reply by the letters already typed', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&device=se');
+  const phone = page.frameLocator('iframe');
+  const line = phone.locator('#practice-draft .talk-line');
+  const keyboard = phone.locator('#practice-composer .talk-keyboard');
+  await expect(keyboard).toBeVisible();
+  const initial = await line.evaluate(node => getComputedStyle(node).fontSize);
+  expect(await line.evaluate(node => getComputedStyle(node, '::after').textShadow)).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const first = await keyboard.evaluate(button => {
+    button.click();
+    const draft = document.querySelector('#practice-draft .talk-line');
+    return getComputedStyle(draft).fontSize;
+  });
+  expect(first).toBe(initial);
+  await expect(line).toHaveAttribute('aria-busy', 'false');
+  const final = await line.evaluate(node => ({
+    size: parseFloat(getComputedStyle(node).fontSize),
+    fits: node.offsetHeight <= node.parentElement.clientHeight,
+  }));
+  expect(final.size).toBeLessThan(parseFloat(initial));
+  expect(final.fits).toBe(true);
+});
+
 test('pausing after sending freezes the reply flight until resume', async ({ page }) => {
   await page.goto('/?desk=1&scene=dialogue');
   const app = page.frameLocator('iframe');
