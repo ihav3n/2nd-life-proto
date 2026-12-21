@@ -52,21 +52,29 @@ test('leaving a profile detail clears its shading and keeps the selection on ret
   const shading = () => chart.locator('.volume-scene').evaluate(node => getComputedStyle(node, '::after').opacity);
   const selection = chart.locator('.readout[aria-hidden="false"] h2');
   await page.locator('[data-space="profile"]').click();
-  await chart.locator('.axis').first().click();
-  await expect(selection).toHaveText('Уверенность');
+  await chart.getByRole('button', { name: /^Стратегия,/ }).click();
+  await expect(selection).toHaveText('Стратегия');
   await expect.poll(shading).toBe('1');
 
   const tabs = await page.locator('#space-tabs').boundingBox();
   const y = tabs.y + tabs.height / 2;
   await page.mouse.move(196, y);
   await page.mouse.down();
+  // The first fifth pulls back from the peak before the canvas moves sideways.
+  const map = chart.locator('.volume-scene');
+  const start = await map.boundingBox();
+  await page.mouse.move(162, y, { steps: 3 });
+  expect(Number(await shading())).toBeLessThan(1);
+  expect(Number(await shading())).toBeGreaterThan(0);
+  expect((await map.boundingBox()).x).toBeCloseTo(start.x, 0);
   await page.mouse.move(112, y, { steps: 5 });
   await expect.poll(shading).toBe('0');
+  expect((await map.boundingBox()).width).toBeLessThan(start.width);
   await page.mouse.up();
   await expect(chart).toBeHidden();
   await page.locator('[data-space="profile"]').click();
   await expect(selection).toBeVisible();
-  await expect(selection).toHaveText('Уверенность');
+  await expect(selection).toHaveText('Стратегия');
   await expect.poll(shading).toBe('1');
 });
 

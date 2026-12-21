@@ -159,8 +159,8 @@ export function profileDepth() {
   return (active.motion.perspective ?? profilePerspective.default) / 100;
 }
 
-export function profileEasing() {
-  return cubicBezier(...(active.motion.profileCurve ?? defaultProfileCurve));
+export function profileEasing(fallback = defaultProfileCurve) {
+  return cubicBezier(...(active.motion.profileCurve ?? fallback));
 }
 
 export function catalogEasing() {

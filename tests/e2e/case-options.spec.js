@@ -15,6 +15,8 @@ test('guided replies, resume after reload and completion are scoped to a difficu
   const reply = page.locator('#practice-suggestions .case-phrase').first();
   const field = page.locator('#practice-composer textarea');
   await page.locator('#mode-open').tap();
+  await expect(start).toHaveText('Начать разговор');
+  await expect(card.locator('.case-progress')).toBeHidden();
   await select('hard');
   await hints.tap();
   await start.tap();

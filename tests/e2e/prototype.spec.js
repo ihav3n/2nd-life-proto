@@ -143,10 +143,13 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   const composer = phone.locator('#practice-composer');
   await expect(composer.locator('.talk-keyboard')).toBeVisible();
   await expect(composer.locator('.talk-reply')).toBeHidden();
+  const draft = phone.locator('#practice-draft');
+  const placeholder = () => draft.locator('.talk-line').evaluate(line => getComputedStyle(line, '::after').content);
+  await expect.poll(placeholder).toBe('"Ваш ответ"');
   await composer.getByRole('button', { name: 'Вставить пример', exact: true }).click();
   await expect(composer.locator('.talk-send')).toHaveAccessibleName('Отправить');
-  const draft = phone.locator('#practice-draft');
   await expect(draft).toContainText('Я записал это для тебя');
+  await expect.poll(placeholder).toBe('none');
   await composer.locator('.talk-send').click();
   await expect(draft).toHaveText('');
   await expect(phone.locator('#call')).toHaveAttribute('data-phase', 'user');

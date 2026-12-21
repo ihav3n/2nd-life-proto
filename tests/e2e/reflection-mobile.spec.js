@@ -167,7 +167,12 @@ test('practice accepts a native keyboard reply and continues the scenario', asyn
   const input = page.locator('#practice-composer textarea');
   await expect(input).toBeFocused();
   await expect(page.locator('#call')).toHaveAttribute('data-phase', 'user');
+  await input.blur();
+  await expect(page.locator('#practice-composer textarea:placeholder-shown')).toBeVisible();
+  await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
+  await input.tap();
   await input.fill('Спроси меня в следующий раз.');
+  await expect(page.locator('#practice-composer textarea:placeholder-shown')).toHaveCount(0);
   await page.locator('#practice-composer .talk-send').tap();
   await expect(page.locator('#call > .talk-input-flight')).toHaveCount(0);
   await expect(page.locator('#call .talk-live')).not.toContainText('Спроси меня в следующий раз.');
@@ -245,8 +250,7 @@ for (const mode of ['reflection', 'practice']) {
     }
     await expectConversationArt();
     if (mode === 'practice') await expect(input).not.toHaveCSS('text-shadow', 'none');
-    if (mode === 'reflection') await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
-    else await expect(input).not.toHaveAttribute('placeholder');
+    await expect(input).toHaveAttribute('placeholder', 'Ваш ответ');
     await expect(send).toBeEnabled();
     await send.tap();
     await expect(input).toBeFocused();
@@ -300,6 +304,8 @@ for (const mode of ['practice', 'reflection']) {
         await new Promise(requestAnimationFrame);
         const prompt = panel.querySelector('.talk-live .talk-line');
         if (!prompt) continue;
+        // Measure the centered line once its entrance translation has finished.
+        if (prompt.closest('.talk-message').getAnimations().some(animation => animation.playState === 'running')) continue;
         const letters = [...prompt.querySelectorAll('.stream-character.is-visible')];
         const rects = letters.filter(letter => letter.textContent.trim()).map(letter => letter.getBoundingClientRect());
         const first = rects[0];

@@ -69,6 +69,9 @@ export function prepareTypedLine(line, text) {
   return {
     characters,
     revealThrough(end) {
+      // A trailing nonbreaking space shifts a centered line by half a glyph.
+      // Reveal it with the next letter, keeping the original typing cadence.
+      if (characters[end - 1] === '\u00a0') end -= 1;
       for (; position < end; position += 1) letters[position].classList.add('is-visible');
     },
     finish() {

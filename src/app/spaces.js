@@ -456,17 +456,21 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   }
 
   // Use one camera position in both directions, including a mid-swipe reversal.
-  function paintProfileTravel(progress) {
-    const { map, width, height, practice } = travel;
+  function paintProfileTravel(profileWeight) {
+    const { map, width, height, practice, detail } = travel;
     const depth = profileDepth() / 2;
-    const away = 1 - progress;
+    // First pull back from the selected peak. Keep the canvas edge outside
+    // the viewport until the relief fits, even when reversing a swipe.
+    const departure = 1 - profileWeight;
+    const away = detail ? ease(.28, 1, departure) : departure;
+    const progress = 1 - away;
     const mapArc = Math.sin(away * Math.PI / 2);
     const dropArc = Math.sin(progress * Math.PI / 2);
     const rise = Math.min(height * .125, width * .28) * depth;
     const orbit = width * .32;
 
     // Clear the reading plane before the other set of labels comes forward.
-    const chrome = ease(.6, .98, progress);
+    const chrome = detail ? 1 - ease(0, .45, departure) : ease(.6, .98, progress);
     practiceScreen.style.opacity = String(1 - ease(0, .41 - .1 * travel.shelf, progress));
     practiceScreen.style.translate = `${width * .24 * progress}px 0`;
     practiceScreen.style.scale = String(1 - .38 * depth * progress);
@@ -522,6 +526,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
         profile.setAttribute('data-forming', '');
         travel = {
           source: panels[from], destination: panels[to], direction, map,
+          detail: profileChart.classList.contains('detail'),
           practice: from === 1 && origin ? origin : tabPose(1),
           hero: chooser.heroRect, shelf: chooser.scrollFraction(),
           width: shell.clientWidth, height: shell.clientHeight,
@@ -558,6 +563,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
   }
 
+  function movesProfileDetail(from, to) {
+    return (from === 0 || to === 0) && profileChart.classList.contains('detail');
+  }
+
   const sectionWheel = createCardCarousel({
     stage: tabs,
     gestureSurfaces: [tabs, practiceStage, reflectionScreen, profile],
@@ -590,9 +599,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     glideEasing(from, to, phase) {
       // On release let the carousel carry the gesture's velocity into the glide.
       if (phase && (from === 0 || to === 0)) return undefined;
+      if (movesProfileDetail(from, to)) return profileEasing([.25, .15, .68, .94]);
       return to === modeIndex('practice') || from === 0 || to === 0 ? profileEasing() : undefined;
     },
-    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 700 : 420),
+    glideDuration(from, to) {
+      if (movesProfileDetail(from, to)) return motionTime('modes', 980);
+      return motionTime('modes', from === 0 || to === 0 ? 700 : 420);
+    },
     commitDistance: .26,
   });
 
