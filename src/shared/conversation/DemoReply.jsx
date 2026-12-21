@@ -1,7 +1,7 @@
 import { ActionButton } from '../ActionButton.jsx';
 import { isTestFrame } from '../../preview/preview-environment.js';
 
-export function DemoReply({ placeholder }) {
+export function DemoReply({ placeholder = 'Ваш ответ' }) {
   if (!isTestFrame()) {
     return (
       <form className="talk-native">

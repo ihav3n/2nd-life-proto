@@ -49,7 +49,7 @@ export function Reflection() {
           </div>
           <footer className="reflection-footer talk-dock" hidden>
             <div className="talk-composer" id="reflection-composer">
-              <DemoReply placeholder="Ваш ответ" />
+              <DemoReply />
             </div>
           </footer>
         </div>
