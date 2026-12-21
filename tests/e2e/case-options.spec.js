@@ -19,9 +19,12 @@ test('guided replies, resume after reload and completion are scoped to a difficu
   await hints.tap();
   await start.tap();
   await expect(reply).toBeVisible();
-  const answers = page.locator('#practice-suggestions .case-phrase');
+  const answers = page.locator('#practice-suggestions button');
   const heights = await answers.evaluateAll(buttons => buttons.map(button => button.offsetHeight));
-  expect(heights).toEqual([heights[0], heights[0]]);
+  expect(heights).toEqual([heights[0], heights[0], heights[0]]);
+  await expect(page.locator('#practice-suggestions')).not.toContainText('Нажмите, чтобы отправить');
+  await expect(page.locator('#custom-reply')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('#custom-reply')).toHaveCSS('border-top-style', 'solid');
   await expect(field).toBeHidden();
   await reply.tap();
   await expect(page.locator('#mother-line')).toContainText('доверять');
@@ -54,4 +57,48 @@ test('guided replies, resume after reload and completion are scoped to a difficu
   await start.tap();
   await expect(field).toBeFocused();
   await expect(reply).toBeHidden();
+});
+
+test('difficulty uses the settings sheet gesture, backdrop and focus return', async ({ page }) => {
+  await openPractice(page);
+  await page.locator('#mode-open').tap();
+  const trigger = page.locator('.case-card:not([inert]) .case-level');
+  const sheet = page.locator('#case-levels');
+  const handle = sheet.locator('.sheet-header');
+  await trigger.tap();
+  await expect(handle).toHaveAttribute('data-draggable', '');
+  await expect(sheet.locator('[aria-pressed=true]')).toContainText('Средний');
+  await expect(sheet.locator('h2')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.tap();
+  await page.touchscreen.tap(100, 40);
+  await expect(sheet).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await trigger.tap();
+  await expect.poll(() => sheet.evaluate(node =>
+    node.getAnimations().some(animation => animation.id === 'sheet-slide'))).toBe(false);
+  const box = await handle.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + 10;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 48, { steps: 4 });
+  await expect(sheet).toHaveAttribute('data-dragging', '');
+  expect((await handle.boundingBox()).y).toBeCloseTo(box.y + 48, 0);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.move(x, y + (await sheet.boundingBox()).height * .45, { steps: 5 });
+  await page.mouse.up();
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText('Средний');
+  await trigger.press('Enter');
+  await sheet.locator('[data-level=hard]').press('Enter');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toHaveText('Сложный');
+  await expect(trigger).toBeFocused();
 });

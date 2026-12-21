@@ -223,6 +223,9 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     answer = '';
     send.textContent = 'Вставить пример';
     draft.hidden = true;
+    line.removeAttribute('contenteditable');
+    line.removeAttribute('role');
+    line.removeAttribute('aria-label');
     line.textContent = '';
     line.removeAttribute('aria-busy');
     keyboard.removeAttribute('aria-disabled');
@@ -236,6 +239,7 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
     return before;
   }
 
+  line.addEventListener('input', () => onLayout('type'));
   opener.addEventListener('click', open);
   // The stand hides its tabs while the mock keyboard is open.
   screen.querySelector('.talk-scroll').addEventListener('click', event => {
@@ -268,7 +272,11 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
       keyboard.click();
       return;
     }
-    const reply = answer;
+    const reply = line.isContentEditable ? line.innerText.trim() : answer;
+    if (!reply) {
+      line.focus({ preventScroll: true });
+      return;
+    }
     const keepFocus = send.matches(':focus-visible');
     onSubmit(reply, close(false, false));
     if (keepFocus && !opener.closest('[hidden], [inert]')) opener.focus({ preventScroll: true });
@@ -284,11 +292,16 @@ export function mountDemoReply({ screen, composer, draft, getExample, snapshot, 
       cancelTyping = undefined;
       answer = text;
       line.removeAttribute('aria-busy');
+      // A starter needs a real caret even with the stand's simulated keyboard.
+      line.contentEditable = 'plaintext-only';
+      line.setAttribute('role', 'textbox');
+      line.setAttribute('aria-label', 'Ваш ответ');
       line.textContent = text;
       keyboard.setAttribute('aria-disabled', 'true');
       send.textContent = 'Отправить';
       onLayout('type');
-      send.focus({ preventScroll: true });
+      line.focus({ preventScroll: true });
+      window.getSelection().collapse(line.firstChild, text.length);
     },
   };
 }

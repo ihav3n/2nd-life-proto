@@ -72,8 +72,8 @@
   text-transform: uppercase;
   text-wrap: balance;
 }
-.onboarding-card:last-child { color: #143649; }
-.onboarding-card:last-child p { color: #183854; }
+.onboarding-card:last-child { color: var(--reflection-ink); }
+.onboarding-card:last-child p { color: var(--reflection-muted); }
 
 .intro-footer {
   position: relative;
@@ -96,12 +96,6 @@
 }
 .onboarding[data-inside] .progress-track span { background: #14364933; }
 .onboarding[data-inside] .progress-track span::after { background: #143649b8; }
-.onboarding[data-inside] .primary-button {
-  --action-fill: #143649;
-  --action-hover: #22485d;
-  --action-pressed: #0d2939;
-  color: white;
-}
 .onboarding:not([data-view='focus']) { pointer-events: none; }
 .onboarding[data-view='quiz'] { visibility: hidden; }
 .space-shell[data-view='intro'] .profile-quiz[hidden] { transition: none; }

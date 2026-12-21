@@ -1,3 +1,4 @@
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { VolumePortrait } from './volume/VolumePortrait.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
@@ -20,9 +21,9 @@ export function ProfileQuiz() {
           <ProfileInvitation id="quiz-offer" />
         </div>
         <footer className="intro-footer">
-          <button className="primary-button" id="quiz-start" type="button">
+          <ActionButton id="quiz-start">
             Начать тест
-          </button>
+          </ActionButton>
         </footer>
       </section>
       <section className="quiz-questions" id="quiz-questions" aria-labelledby="quiz-title" hidden>
@@ -44,7 +45,7 @@ export function ProfileQuiz() {
       </section>
       <section className="quiz-result" id="quiz-result" aria-labelledby="quiz-result-title" hidden>
         <VolumePortrait id="quiz-result-chart" titleId="quiz-result-title">
-          <button className="primary-button" id="quiz-done" type="button" />
+          <ActionButton id="quiz-done" />
         </VolumePortrait>
       </section>
     </section>

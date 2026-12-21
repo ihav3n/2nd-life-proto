@@ -2,10 +2,12 @@ import { preloadSuccessWave, successRevealDelay } from '../shared/success-wave.j
 import { playSignupWave } from '../features/account/signup-wave.js';
 import { getIdentity, saveIdentity } from '../features/account/identity.js';
 import { loadPortrait, savePortrait } from '../features/profile/profile-quiz-data.js';
+import { mountReview } from '../features/practice/review.js';
 import { mountHome } from '../features/practice/home.js';
+import { ease } from '../features/onboarding/motion/math.js';
 import { createCardCarousel } from '../shared/card-carousel.js';
 import { modeIndex, modes, mountModeSelection, paintModeArtwork, tabTravelWidth } from './mode-selection.js';
-import { openSheet, closeSheet } from '../features/profile/ProfileSheet.jsx';
+import { openSheet, closeSheet } from '../shared/BottomSheet.jsx';
 import { mountPortrait } from '../features/profile/volume/volume.js';
 import { mountReflectionChat } from '../features/reflection/reflection-chat.js';
 import { createArtworkStage, revealSpaceElements } from './mode-flight.js';
@@ -29,6 +31,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   const resumeIntro = byId('mode-resume-intro');
   const reflectionScreen = byId('reflection-screen');
   const scene = createScene(shell);
+  const review = mountReview(byId('review'));
   const editor = byId('profile-editor');
   const profileForm = byId('profile-editor-form');
   const profileNameInput = byId('profile-name-input');
@@ -71,7 +74,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     const { anchor, ...motion } = options;
     const selectors = {
       case: ['.call-header', '.utterance'],
-      review: ['.eyebrow', '.review-content', '.review-actions'],
+      review: ['.review-phrase'],
     }[destination];
     if (!selectors) return;
     const panel = destination === 'case' ? casePanel : shell;
@@ -110,13 +113,15 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
   function render(destination, { focus = true, item, background, catalog, fromTab }) {
     const from = scene.current;
     if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
+    if (from === 'review') review.hide();
     if (from === 'chooser') practice.hide();
     if (from === 'reflection') reflection.hide();
     scene.show(destination, background);
+    if (destination === 'review') review.show(item);
     resizeProfileEditor();
     tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
     tabs.inert = tabs.hidden;
-    artwork.setDialogue(destination === 'case' || destination === 'review');
+    artwork.setDialogue(destination === 'case');
 
     if (destination === 'case') {
       if (item) openCase(item, focus);
@@ -124,10 +129,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     }
     if (destination === 'chooser') {
       select('practice');
-      chooser.show(focus, fromTab);
+      chooser.show(focus && !catalog, fromTab);
       sectionWheel.reset(modeIndex('practice'));
-      practice.show(false);
       if (catalog) chooser.toShelf(true);
+      practice.show(focus && catalog);
       return;
     }
     if (modeIndex(destination) !== -1) select(destination);
@@ -330,7 +335,9 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       animate: Boolean(previous || sourceArtwork),
     });
     if (landing) landInPractice(previous);
-    if (anchor && previous && !['profile', 'chooser', 'reflection'].includes(destination)) {
+    if (destination === 'review') {
+      revealView(destination, { delay: previous ? motionTime('modes', 180) : 0, duration: 340, distance: 6, anchor });
+    } else if (anchor && previous && !['profile', 'chooser', 'reflection'].includes(destination)) {
       revealView(destination, { delay: 90, duration: 205, stagger: 18, distance: 0, anchor });
     }
   }
@@ -430,7 +437,13 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       panel.style.removeProperty('translate');
       panel.style.removeProperty('--tab-copy-pose');
     }
-    travel.map?.style.removeProperty('transform');
+    if (travel.map) {
+      travel.map.style.removeProperty('transform');
+      practiceScreen.style.removeProperty('scale');
+      profile.removeAttribute('data-forming');
+      profile.style.removeProperty('--profile-chrome');
+      profileView?.setFormation(1, 1, true);
+    }
     tabs.style.removeProperty('--fade-opacity');
     if (clear) scene.clearBackdrop(scene.current);
     travel = null;
@@ -440,6 +453,41 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     if (modes[index].id === 'practice') return chooser.artworkPose(boxBetween);
     const anchor = artworkAnchor(modes[index].id);
     return { rect: anchor.getBoundingClientRect(), opacity: Number(getComputedStyle(anchor).opacity) };
+  }
+
+  // Use one camera position in both directions, including a mid-swipe reversal.
+  function paintProfileTravel(progress) {
+    const { map, width, height, practice } = travel;
+    const depth = profileDepth() / 2;
+    const away = 1 - progress;
+    const mapArc = Math.sin(away * Math.PI / 2);
+    const dropArc = Math.sin(progress * Math.PI / 2);
+    const rise = Math.min(height * .125, width * .28) * depth;
+    const orbit = width * .32;
+
+    // Clear the reading plane before the other set of labels comes forward.
+    const chrome = ease(.6, .98, progress);
+    practiceScreen.style.opacity = String(1 - ease(0, .41 - .1 * travel.shelf, progress));
+    practiceScreen.style.translate = `${width * .24 * progress}px 0`;
+    practiceScreen.style.scale = String(1 - .38 * depth * progress);
+    profile.style.setProperty('--profile-chrome', chrome);
+    profile.style.opacity = String(ease(.16, .63, progress));
+    profileView?.setFormation(1 - depth * away, chrome, true);
+
+    map.style.transform = `translate3d(${-orbit * mapArc}px, ${rise * mapArc}px, 0)
+      perspective(900px) translateZ(${-1130 * depth * away}px) rotateY(${-30 * depth * away}deg)`;
+
+    // The compact drop above the catalog joins the same arc as the home drop.
+    const unfold = ease(.16, .61, progress);
+    const rect = boxBetween(practice.rect, travel.hero, unfold);
+    const lift = rise * dropArc * (1 - travel.shelf * (1 - unfold));
+    const scale = 1 / (1 + depth * progress);
+    stage.follow({
+      left: rect.left + rect.width * (1 - scale) / 2 + orbit * dropArc,
+      top: rect.top + rect.height * (1 - scale) / 2 - lift,
+      width: rect.width * scale,
+      height: rect.height * scale,
+    }, practice.opacity * (1 - ease(.27, 1, progress)), 30 * depth * progress);
   }
 
   // The visible panels, tab labels and Color Drop all follow the same gesture.
@@ -471,10 +519,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       if (to === 2) reflection.show(false);
       if (from === 0 || to === 0) {
         const map = profileChart.hidden ? profileEmpty.querySelector('.quiz-chart') : profileChart.querySelector('.volume-scene');
+        profile.setAttribute('data-forming', '');
         travel = {
           source: panels[from], destination: panels[to], direction, map,
           practice: from === 1 && origin ? origin : tabPose(1),
-          width: shell.clientWidth,
+          hero: chooser.heroRect, shelf: chooser.scrollFraction(),
+          width: shell.clientWidth, height: shell.clientHeight,
         };
       } else {
         travel = {
@@ -492,27 +542,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     tiltTabCopy(source, -offset);
     tiltTabCopy(destination, direction - offset);
     if (map) {
-      // Viewed from outside, the inner edges of the two faces are nearer.
-      // Keep both visible around the midpoint, even on a narrow phone.
-      const depthScale = profileDepth();
-      const arc = .18 * depthScale * practiceWeight * profileWeight;
-      const mapTilt = -26 * depthScale * practiceWeight;
-      const dropTilt = 26 * depthScale * profileWeight;
-      profile.style.translate = `${-78 * practiceWeight}% 0`;
-      practiceScreen.style.translate = `${78 * profileWeight}% 0`;
-      profile.style.opacity = String(1 - practiceWeight ** 2);
-      practiceScreen.style.opacity = String(1 - profileWeight ** 2);
-      map.style.transform = `translateX(${-22 * practiceWeight + 100 * arc}%) perspective(900px)
-        translateZ(${-190 * depthScale * practiceWeight ** 2}px) rotateY(${mapTilt}deg)`;
-
-      const { rect, opacity } = travel.practice;
-      const inset = rect.width * .1 * depthScale * profileWeight ** 2;
-      stage.follow({
-        left: rect.left + travel.width * (profileWeight - arc) + inset,
-        top: rect.top + inset,
-        width: rect.width - 2 * inset,
-        height: rect.height - 2 * inset,
-      }, opacity * (1 - profileWeight ** 2), dropTilt);
+      paintProfileTravel(profileWeight);
     } else {
       source.style.opacity = String(Math.max(0, 1 - amount * 1.65));
       destination.style.opacity = String(Math.max(0, (amount - .32) / .68));
@@ -557,8 +587,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     },
     wheel: true,
     lockAxis: true,
-    glideEasing: (from, to) => to === modeIndex('practice') || from === 0 || to === 0 ? profileEasing() : undefined,
-    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 640 : 420),
+    glideEasing(from, to, phase) {
+      // On release let the carousel carry the gesture's velocity into the glide.
+      if (phase && (from === 0 || to === 0)) return undefined;
+      return to === modeIndex('practice') || from === 0 || to === 0 ? profileEasing() : undefined;
+    },
+    glideDuration: (from, to) => motionTime('modes', from === 0 || to === 0 ? 700 : 420),
     commitDistance: .26,
   });
 

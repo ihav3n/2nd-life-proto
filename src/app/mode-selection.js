@@ -127,6 +127,7 @@ export function mountModeSelection(onScroll) {
 
   return {
     toStart, toShelf, scrollFraction,
+    get heroRect() { return layout.start; },
     artworkPose(interpolate) {
       return { rect: interpolate(layout.start, layout.end, progress), opacity: 1 - progress * .24 };
     },

@@ -152,10 +152,11 @@ test('a practice dialogue pauses, resumes and accepts a prepared reply', async (
   await expect(phone.locator('#call')).toHaveAttribute('data-phase', 'user');
   await expect(phone.locator('#practice-history')).toHaveCount(0);
   await phone.locator('#hint-button').click();
-  await expect(phone.locator('#history-list')).toContainText('Я записал это для тебя');
+  await expect(phone.locator('#hint-advice')).toContainText('Запись уже услышали');
+  await expect(phone.locator('#hint-dialog')).not.toContainText('Я записал это для тебя');
 });
 
-test('the hint shrinks the frozen scene and opens history on the latest turn', async ({ page }) => {
+test('the helper pauses the current turn and lets you finish a phrase without showing chat history', async ({ page }) => {
   await page.goto('/?desk=1&scene=cases&device=se');
   const app = page.frameLocator('iframe');
   const activeCard = app.locator('.case-card[aria-hidden="false"]');
@@ -178,14 +179,10 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(call.locator('.talk-header')).toBeVisible();
   await expect(dialog.locator('.dialog-layout')).toHaveCSS('opacity', '1');
   expect((await call.boundingBox()).width).toBeLessThan(width / 2);
-  await expect(dialog.locator('#history-list li').last()).toContainText(line);
-  await expect(dialog.locator('#direction-heading')).toHaveText('Варианты ответа');
-  const history = dialog.getByRole('region', { name: 'История и подсказки' });
-  expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  await expect(history).toHaveAttribute('data-scrolled', '');
-  await history.press('Home');
-  await expect.poll(() => history.evaluate(node => node.scrollTop)).toBe(0);
-  await expect(history).not.toHaveAttribute('data-scrolled');
+  await expect(dialog.locator('#history-list')).toHaveCount(0);
+  await expect(dialog.locator('#hint-advice')).toContainText('Партнёр хочет и дальше советоваться');
+  await expect(dialog.locator('.hint-reply')).toHaveText(['Если тебе нужен её совет…', 'Мне подойдёт, если ты…']);
+  await expect(dialog.locator('.hint-reply').last()).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(call).toHaveAttribute('data-paused', 'false');
@@ -194,10 +191,14 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
 
   await call.locator('#hint-button').click();
   const reply = dialog.locator('.hint-reply').first();
-  const suggested = (await reply.textContent()).trim();
+  const suggested = (await reply.textContent()).replace(/…$/, '');
   await reply.click();
   await expect(dialog).toBeHidden();
-  await expect(call.locator('#practice-draft')).toHaveText(suggested);
+  const draft = call.locator('#practice-draft .talk-line');
+  await expect(draft).toHaveText(suggested);
+  await expect(draft).toBeFocused();
+  await page.keyboard.insertText('спроси меня.');
+  await expect(draft).toHaveText(suggested + ' спроси меня.');
   await expect(call.locator('.talk-send')).toHaveText('Отправить');
   await expect(call).toHaveAttribute('data-phase', 'user');
   await expect(call.locator('#mother-line')).toHaveText(line);
@@ -225,7 +226,10 @@ test('the hint shrinks the frozen scene and opens history on the latest turn', a
   await expect(dialog).toBeHidden();
   await expect(call).toHaveAttribute('data-paused', 'false');
   await expect(call).toHaveAttribute('data-phase', 'user');
-  await expect(call.locator('#practice-draft')).toHaveText(suggested);
+  await expect(draft).toHaveText(suggested + ' спроси меня.');
+  await call.locator('.talk-send').click();
+  await expect(call).toHaveAttribute('data-phase', 'complete');
+  await expect(call.locator('[contenteditable]')).toHaveCount(0);
 });
 
 test('pausing after sending freezes the reply flight until resume', async ({ page }) => {
@@ -293,6 +297,7 @@ test('the helper backdrop fades with the practice scene in both directions', asy
   for (const [button, opening] of [[call.locator('#hint-button'), true], [dialog.locator('#close-hint-button'), false]]) {
     const { duration, fadeDuration, sceneProgress, opacity } = await midpoint(button);
     expect(fadeDuration).toBe(duration);
+    expect(duration).toBe(opening ? 700 : 500);
     expect(opacity).toBeGreaterThan(0);
     expect(opacity).toBeLessThan(1);
     expect(opacity).toBeCloseTo(sceneProgress, 2);
@@ -300,6 +305,30 @@ test('the helper backdrop fades with the practice scene in both directions', asy
   }
   await expect(dialog).toBeHidden();
   await expect(backdrop).toHaveCSS('opacity', '0');
+});
+
+test('an interrupted hint can reopen and return to the same turn', async ({ page }) => {
+  await page.goto('/?desk=1&scene=dialogue&device=se');
+  const app = page.frameLocator('iframe');
+  const call = app.locator('#call');
+  const hint = call.locator('#hint-button');
+  await expect(call).toHaveAttribute('data-phase', 'user');
+  const line = await call.locator('#mother-line').textContent();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await hint.evaluate(button => {
+    button.focus();
+    button.click();
+    document.getElementById('close-hint-button').click();
+  });
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(hint).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await hint.click();
+  await expect(app.locator('.dialog-layout')).toHaveCSS('opacity', '1');
+  await expect(call).toHaveAttribute('data-paused', 'true');
+  await app.locator('#continue-button').click();
+  await expect(call).toHaveAttribute('data-paused', 'false');
+  await expect(call.locator('#mother-line')).toHaveText(line);
 });
 
 test('the portrait keeps all six scores on a small screen after saving and reopening', async ({ page }) => {
@@ -311,7 +340,7 @@ test('the portrait keeps all six scores on a small screen after saving and reope
     await phone.locator('#quiz-answers button').first().click();
   }
   const values = phone.locator('#quiz-result-chart .axis strong');
-  await expect(values.last()).toHaveText(/^\d+%$/);
+  await expect(values.last()).toHaveText(/^\d+$/);
   const scores = await values.allTextContents();
   expect(scores).toHaveLength(6);
   await values.last().scrollIntoViewIfNeeded();

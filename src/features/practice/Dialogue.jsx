@@ -1,3 +1,4 @@
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { DemoReply } from '../../shared/conversation/DemoReply.jsx';
 
@@ -20,9 +21,9 @@ export function Dialogue() {
           <p id="turn-status" role="status" aria-live="polite">
             Говорит
           </p>
-          <button type="button" className="text-button" id="show-phrases" hidden>К подсказкам</button>
+          <button type="button" className="text-button compact" id="show-phrases" hidden>К подсказкам</button>
         </div>
-        <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка" />
+        <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка" aria-haspopup="dialog" />
       </header>
       <div id="presence" className="presence" aria-hidden="true"></div>
       <div
@@ -46,20 +47,19 @@ export function Dialogue() {
         </div>
       </div>
       <footer className="call-footer talk-dock">
-        <div id="practice-suggestions" role="group" aria-label="Готовые ответы" hidden>
-          <p>Нажмите, чтобы отправить</p>
+        <div id="practice-suggestions" role="group" aria-label="Варианты ответа" hidden>
           <div className="practice-phrases">
-            <button type="button" className="case-phrase" />
-            <button type="button" className="case-phrase" />
+            <button type="button" className="choice-button case-phrase" />
+            <button type="button" className="choice-button case-phrase" />
+            <button type="button" id="custom-reply" className="choice-button outline-button">Написать свой ответ</button>
           </div>
-          <button type="button" className="text-button" id="custom-reply">Написать свой ответ</button>
         </div>
         <div className="talk-composer" id="practice-composer" hidden>
           <DemoReply />
         </div>
-        <button className="primary-button" id="review-button" type="button" hidden>
+        <ActionButton id="review-button" hidden>
           К разбору
-        </button>
+        </ActionButton>
       </footer>
     </section>
   );

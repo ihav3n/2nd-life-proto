@@ -5,7 +5,7 @@ import { makeCaseMotif } from '../../shared/case-motifs.js';
 import { pronounOptions } from '../../shared/pronouns.js';
 import { preloadSuccessWave } from '../../shared/success-wave.js';
 
-const questionMotifs = ['address', 'orbit', 'eye', 'wave', 'rings', 'hourglass'];
+const questionMotifs = ['address', 'birds', 'eye', 'calendar', 'soup', 'evening'];
 const totalSteps = QUIZ_SCENES.length + 1;
 
 export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
@@ -85,7 +85,7 @@ export function mountProfileQuiz({ onReturnToCards, onFinish, onExit }) {
     answers.replaceChildren(...items.map(([text, value], option) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'quiz-option';
+      button.className = 'choice-button quiz-option';
       button.textContent = interfaceCopy(text);
       if (scene ? choices[index] === option : pronouns === value) button.dataset.chosen = '';
       button.addEventListener('click', async () => {

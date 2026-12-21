@@ -1,7 +1,7 @@
 .signup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 48px minmax(0, 1fr) auto;
+  grid-template-rows: var(--control-height) minmax(0, 1fr) auto;
   height: var(--signup-height, 100%);
   padding: calc(var(--scene-top) + var(--signup-top, 0px)) var(--scene-gutter) var(--action-bottom);
   container-type: size;
@@ -13,12 +13,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-inline: -4px;
+  margin-inline: calc(-1 * var(--nav-edge));
 }
 .signup > header .icon-button:last-child { margin-left: auto; }
-.signup:is([data-step='welcome'], [data-step='done']) > header .icon-button {
-  background: rgb(0 0 0 / 68%);
-}
 .signup-background {
   position: absolute;
   inset: 0 0 auto;
@@ -51,13 +48,13 @@
 }
 .signup-stage:not(:has(form))::before {
   content: '';
-  flex: 0 1 calc(50dvh - var(--scene-top) - 48px);
+  flex: 0 1 calc(50dvh - var(--scene-top) - var(--control-height));
 }
 .signup[data-step='welcome'] .signup-stage {
   padding-bottom: clamp(40px, 9dvh, 104px);
 }
 .signup[data-step='welcome'] .signup-stage::before {
-  flex-basis: calc(40dvh - var(--scene-top) - 48px);
+  flex-basis: calc(40dvh - var(--scene-top) - var(--control-height));
 }
 .signup[data-step='welcome'] .signup-copy > p { margin-top: 6px; }
 .signup-copy { flex: none; width: 100%; text-align: center; }
@@ -113,13 +110,6 @@
 .signup input[autocomplete='one-time-code'] { font-variant-numeric: tabular-nums; }
 #signup-error { min-height: 20px; color: #ffaea0; font-size: 14px; }
 .signup-providers { display: grid; gap: 10px; }
-.signup-providers > button { padding-inline: 38px; }
-.signup-providers > button:not(:first-child) {
-  background: var(--surface);
-  color: var(--text);
-}
-.signup-providers > button svg { position: absolute; left: 19px; }
-.settings-row:active { opacity: .76; }
 .signup-consent {
   margin-top: 8px;
   color: var(--quiet);

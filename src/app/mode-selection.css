@@ -122,11 +122,7 @@
   z-index: 2;
   top: max(16px, var(--safe-top));
   left: 50%;
-  min-height: 44px;
-  padding-inline: 12px;
   transform: translateX(-50%) var(--tab-copy-pose, );
-  color: #b6b6bd;
-  font-size: 12px;
   white-space: nowrap;
 }
 .mode-open {
@@ -149,7 +145,7 @@
   right: 0;
   bottom: var(--space-tab-bottom);
   left: 0;
-  height: 44px;
+  height: var(--tap-target);
   perspective: var(--tab-perspective);
   perspective-origin: center;
   touch-action: pan-y;
@@ -164,7 +160,7 @@
   left: 50%;
   display: grid;
   width: 30%;
-  min-height: 44px;
+  min-height: var(--tap-target);
   padding: 0;
   place-items: center;
   border: 0;

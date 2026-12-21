@@ -1,0 +1,68 @@
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0 var(--scene-gutter) var(--action-bottom);
+  /* Keep both the header and the phrase readable as the pearl turns. */
+  background: linear-gradient(#0007 12%, #0004 21%, #0005 26%, #000a 41%, #000d 60%);
+}
+.review #restart-button { justify-self: end; margin-inline-end: calc(-1 * var(--nav-edge)); }
+#review-art {
+  position: absolute;
+  top: 20%;
+  left: 88%;
+  width: 230%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: .64;
+  pointer-events: none;
+}
+.space-shell[data-view="review"] .mode-material:not(:has(canvas))::before {
+  background-color: currentColor;
+  background-blend-mode: normal, luminosity;
+}
+.review-scroll {
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-block: 24px;
+}
+.review-phrase { width: 100%; min-width: 0; margin-block: auto; text-align: center; }
+#review-caption {
+  margin-bottom: 24px;
+  color: var(--action-fill);
+  font: 400 var(--interface-copy)/1.4 var(--speaker-font);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+#review-takeaway {
+  margin: 0;
+  font-size: clamp(32px, 9.4vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#review-note {
+  margin: 20px auto 0;
+  max-width: 32ch;
+  color: var(--secondary);
+  font-size: clamp(16px, 4.3vw, 19px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+#review-next {
+  margin-top: 28px;
+}
+.review-actions { display: grid; grid-auto-rows: 1fr; gap: 6px; }
+@media (max-height: 700px) {
+  .review-scroll { padding-block: 12px; }
+  #review-caption { margin-bottom: 16px; }
+  #review-takeaway { font-size: 30px; }
+  #review-note { margin-top: 12px; }
+  #review-next { margin-top: 20px; }
+}

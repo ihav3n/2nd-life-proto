@@ -85,11 +85,11 @@ vec3 bubbleColor(int stop, float tone){
 
 // Sample the same transmitted light as the profile silhouette. The broad
 // fold crosses the entire shape, including the thin end of the speech tail.
-vec3 bubble(vec2 local, float side, float accent, float speech, float contourLight){
+vec3 bubble(vec2 local, float side, float accent, float speech){
  float t=time*.55+side*2.1;
  float a=.86+.28*sin(.48*t)-1.4*side;
  vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*local;
- vec3 ink=texture(cloud,.5+.28*q).rgb;
+ vec3 ink=texture(cloud,.5+.24*q).rgb;
  vec2 waves=opalWaves(.5+.22*q,t);
  float fold=.5+.5*sin(2.6*q.y+1.1*sin(2.1*q.x+t*.56)+t*.65);
  vec3 tint=mix(bubbleColor(0,side),bubbleColor(1,side),waves.y);
@@ -101,15 +101,13 @@ vec3 bubble(vec2 local, float side, float accent, float speech, float contourLig
  float level=energy*.73+fold*.42+.06*waves.x+.15*accent-.11;
  vec3 body=mix(shade,tint,smoothstep(.18,.75,level));
  body=mix(body,light,smoothstep(.65,1.08,level));
- // The moving volume carries a broad reflection. A shifted contour adds
- // the second light band, as on the silhouette on the preceding slide.
- float ribbon=q.y+.64*q.x+.22*sin(2.4*q.x+.67*t)-.18*sin(.71*t);
- float span=q.x+.12;
- float reflection=exp(-19.*ribbon*ribbon-1.5*span*span);
- float bright=smoothstep(.43,.88,energy);
- float shine=reflection*(.24+.52*bright)+contourLight*(.32+.34*grazing);
- vec3 surface=body*.77+ink*.28+light*grazing*(.26+.2*fold);
- return opalCompress(surface+speech*light*shine);
+ // One broad reflection, carried by the volume rather than a second outline.
+ float ribbon=q.y+.55*q.x+.16*sin(2.*q.x+.67*t)-.18*sin(.71*t);
+ float reflection=exp(-8.*ribbon*ribbon-1.25*q.x*q.x);
+ vec3 surface=body*.66+ink*.34+light*(.16*grazing+.12*accent);
+ vec2 glow=q-vec2(.42*sin(t+.35),.34*cos(.7*t));
+ surface+=vec3(1.,.86,.76)*exp(-6.*dot(glow,glow))*(.18+.16*accent);
+ return opalCompress(surface+speech*light*reflection*(.16+.32*energy));
 }
 
 float contour(vec2 v,float offset){
@@ -166,14 +164,12 @@ void main(){
  field+=.031*morph*(1.-dialog);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
- // The dense body resolves separately from the soft ambient light.
- float pixelWidth=fwidth(field);
- float feather=max(.75*pixelWidth,mix(.013+.010*intro+.015*morph+.006*dialog,
-   .018+.012*reflection+.007*sunrise,reply));
- feather=mix(feather,opalFeather(mix(.21,.171,reply),pixelWidth),focused);
- // Keep the speech silhouette within one antialiased pixel. Ambient light
- // uses the original distance field independently, including around the tail.
- feather=mix(feather,max(.0002,.65*pixelWidth),dialog*(1.-reply));
+ // Use the same soft boundary as the first two scenes. Keep the two
+ // voices diffuse until they meet, then restore the merged drop's edge.
+ float feather=mix(.013+.010*intro+.015*morph+.001*dialog,
+   .013+.017*reflection+.012*sunrise,reply);
+ feather=mix(feather,.005,merge*focused);
+ feather=max(feather,.75*fwidth(field));
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
  float edge=smoothstep(0.,.045+.05*camera.x,min(min(pt.x,1.-pt.x),min(pt.y,1.-pt.y)));
@@ -202,7 +198,6 @@ void main(){
  float edgeLight=exp(-sqrt(inner*inner+.000012)*28.);
  body+=face*(.25*edgeLight*pearl+.36*uMind[1]*smoothstep(-.05,.06,-inner));
  vec3 bloom=base;
- vec3 speechHalo=vec3(0.);
  if(dialog>0.){
    float width=mix(.085,.04,reply);
    float side=smoothstep(-width,width,turn.y-turn.x);
@@ -212,22 +207,13 @@ void main(){
    vec2 radii=mix(vec2(.241,.218),vec2(.212,.191),side);
    vec2 local=mix((p-center)/radii,mix(l,r,side),reply);
    float accent=mix(voiceLight.x,voiceLight.y,side)*reply;
-   float speech=1.-reply;
-   float reflectedContour=0.;
-   if(speech>0.){
-     vec2 offset=vec2(-.075+.018*sin(.65*t+side*2.4),.052);
-     vec2 litFields=conversationFields(p+offset);
-     reflectedContour=exp(-44.*abs(mix(litFields.x,litFields.y,side)));
-   }
-   vec3 silk=bubble(local,side,accent,speech,reflectedContour);
-   float spread=exp(-29.*max(0.,-field));
-   speechHalo=bubbleColor(2,side)*spread*(.065+.18*reflectedContour)*dialog*speech;
+   vec3 silk=bubble(local,side,accent,1.-reply);
    body=mix(body,silk,dialog);
    bloom=mix(base,bubbleColor(0,side),dialog);
  }
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
  vec3 rim=shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48);
- vec3 col=body*skin+rim*(1.-focused)+(bloom*halo*.21+speechHalo)*(1.-skin);
+ vec3 col=body*skin+rim*(1.-focused)+bloom*halo*.21*(1.-skin);
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);

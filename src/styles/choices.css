@@ -1,0 +1,33 @@
+.choice-button {
+  min-height: var(--action-height);
+  padding: 12px 16px;
+  border-radius: var(--choice-radius);
+  color: var(--text);
+  font: 400 var(--interface-copy)/1.5 var(--speaker-font);
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  transition: var(--control-transition);
+}
+.choice-button:not(.outline-button) {
+  border: 0;
+  background: var(--surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .choice-button:not(.outline-button, [data-chosen]):enabled:hover {
+    background-color: var(--surface-hover);
+  }
+}
+.choice-button:not(.outline-button, [data-chosen]):enabled:active {
+  background-color: var(--surface-pressed);
+}
+.choice-button[data-chosen] {
+  background-color: var(--selection-fill);
+  color: var(--selection-ink);
+}
+@media (max-height: 680px) {
+  .choice-button { padding: 10px 12px; }
+}
+@media (max-height: 600px) and (max-width: 300px) {
+  .choice-button { min-height: var(--control-height); padding-block: 8px; }
+}

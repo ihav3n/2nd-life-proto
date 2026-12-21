@@ -12,6 +12,64 @@ async function openWithPortrait(page) {
   await openPractice(page);
 }
 
+test('a tab-bar drag separates the drop and portrait before revealing profile controls', async ({ page }) => {
+  await openWithPortrait(page);
+  const tabs = await page.locator('#space-tabs').boundingBox();
+  const x = tabs.x + tabs.width / 2;
+  const y = tabs.y + tabs.height / 2;
+  const dragTo = fraction => page.mouse.move(x + fraction * tabs.width * .43, y, { steps: 4 });
+  const drop = page.locator('.mode-material');
+  const map = page.locator('#profile-chart .volume-scene');
+  const centerY = async node => {
+    const box = await node.boundingBox();
+    return box.y + box.height / 2;
+  };
+  const start = await centerY(drop);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await dragTo(.5);
+  await expectFlyingDrop(page);
+  const midway = await centerY(drop);
+  expect(midway).toBeLessThan(start - 30);
+  expect(await centerY(map)).toBeGreaterThan(midway + 90);
+  await expect(page.locator('#mode-selection')).toHaveCSS('opacity', '0');
+  await expect(page.locator('.profile-heading')).toHaveCSS('opacity', '0');
+  await expect(map.locator('.axes')).toHaveCSS('opacity', '0');
+
+  await dragTo(.85);
+  await dragTo(.5);
+  expect(await centerY(drop)).toBeCloseTo(midway, 1);
+  await dragTo(.12);
+  await page.mouse.up();
+  await expect(page.locator('#profile-screen')).toBeHidden();
+  await expectAlignedDrop(drop, page.locator('.mode-art'));
+  await expect(page.locator('#mode-selection')).toHaveCSS('scale', 'none');
+});
+
+test('leaving a profile detail clears its shading and keeps the selection on return', async ({ page }) => {
+  await openWithPortrait(page);
+  const chart = page.locator('#profile-chart');
+  const shading = () => chart.locator('.volume-scene').evaluate(node => getComputedStyle(node, '::after').opacity);
+  const selection = chart.locator('.readout[aria-hidden="false"] h2');
+  await page.locator('[data-space="profile"]').click();
+  await chart.locator('.axis').first().click();
+  await expect(selection).toHaveText('Уверенность');
+  await expect.poll(shading).toBe('1');
+
+  const tabs = await page.locator('#space-tabs').boundingBox();
+  const y = tabs.y + tabs.height / 2;
+  await page.mouse.move(196, y);
+  await page.mouse.down();
+  await page.mouse.move(112, y, { steps: 5 });
+  await expect.poll(shading).toBe('0');
+  await page.mouse.up();
+  await expect(chart).toBeHidden();
+  await page.locator('[data-space="profile"]').click();
+  await expect(selection).toBeVisible();
+  await expect(selection).toHaveText('Уверенность');
+  await expect.poll(shading).toBe('1');
+});
+
 test('a profile swipe reveals the portrait separately and can be reversed', async ({ page }) => {
   await openWithPortrait(page);
   const profile = page.locator('#profile-screen');

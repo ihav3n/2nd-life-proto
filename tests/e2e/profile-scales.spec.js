@@ -31,7 +31,7 @@ test('quiz and profile show the same six interactive scores without overlap at 3
   // Choose distinct scores so a swapped label or a hard-coded demo value fails the test.
   const answers = [2, 2, 1, 3, 2, 0];
   const names = ['Уверенность', 'EQ', 'Гибкость', 'Креативность', 'Стратегия', 'Аутентичность'];
-  const scores = ['58%', '48%', '53%', '30%', '37%', '70%'];
+  const scores = ['58', '48', '53', '30', '37', '70'];
   for (const [index, option] of answers.entries()) {
     await expect(page.locator('#quiz-progress')).toHaveAttribute('aria-valuenow', String(index + 1));
     await page.locator('#quiz-answers button').nth(option).click();
@@ -50,6 +50,9 @@ test('quiz and profile show the same six interactive scores without overlap at 3
       await expect(label).toHaveCSS('font-family', /JetBrains Mono/);
     }
     await expect(axes.locator('strong')).toHaveText(scores);
+    for (const [i, name] of names.entries()) {
+      await expect(axes.nth(i)).toHaveAccessibleName(`${name}, ${scores[i]}, подробнее`);
+    }
     const labels = await axes.evaluateAll(async nodes => {
       await document.fonts.ready;
       return nodes.map(node => node.getBoundingClientRect().toJSON());

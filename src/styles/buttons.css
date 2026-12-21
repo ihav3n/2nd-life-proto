@@ -1,0 +1,59 @@
+/* The same outline surrounds navigation icons, labels and outlined actions. */
+.nav-button, .outline-button {
+  border: var(--outline-width) solid var(--outline-color);
+  background: transparent;
+  color: var(--text);
+}
+.nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nav-gap);
+  min-height: var(--control-height);
+  padding: 0 var(--nav-padding);
+  border-radius: calc(var(--control-height) / 2);
+  font: var(--nav-font);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-button.icon-button {
+  width: var(--control-height);
+  height: var(--control-height);
+  flex: none;
+  padding: 0;
+}
+
+.action-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--action-height);
+  padding: 12px 20px;
+  border-radius: var(--action-radius);
+  font: var(--action-font);
+  text-transform: uppercase;
+  letter-spacing: .045em;
+}
+.action-button:not(.outline-button) { border: 0; }
+.action-button.outline-button {
+  padding: calc(12px - var(--outline-width)) calc(20px - var(--outline-width));
+}
+.action-button.compact { min-height: var(--control-height); }
+.primary-button { color: var(--action-ink); background: var(--action-fill); }
+.secondary-button { color: var(--text); background: var(--surface); }
+.quiet-button { color: var(--secondary); background: transparent; }
+.action-button:has(> svg) { padding-inline: 38px; }
+.action-button > svg { position: absolute; left: 19px; }
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+  font: var(--action-font);
+  min-height: var(--tap-target);
+  text-transform: uppercase;
+}
+.text-button.compact { padding-inline: 12px; font-size: var(--interface-copy); }

@@ -87,7 +87,7 @@ export function mountPortrait(portrait, metrics, transition) {
     panel.className = 'readout';
     panel.setAttribute('aria-hidden', 'true');
     panel.innerHTML = '<div class="score"></div><h2></h2><p class="meaning"></p>';
-    panel.querySelector('.score').textContent = score + '%';
+    panel.querySelector('.score').textContent = score;
     panel.querySelector('h2').textContent = name === 'EQ' ? 'Эмоциональный интеллект' : name;
     panel.querySelector('p').textContent = interfaceCopy(descriptions[i]);
     $('.readouts').append(panel);
@@ -97,8 +97,8 @@ export function mountPortrait(portrait, metrics, transition) {
   const buttons = profileAxes.map(([,name,score], i) => {
     const button = document.createElement('button');
     button.className = 'axis';
-    button.innerHTML = '<span>' + name + '</span><strong>' + score + '<small>%</small></strong>';
-    button.setAttribute('aria-label',name + ', ' + score + '%, подробнее');
+    button.innerHTML = '<span>' + name + '</span><strong>' + score + '</strong>';
+    button.setAttribute('aria-label',name + ', ' + score + ', подробнее');
     button.setAttribute('aria-controls',detail.id);
     const pin = document.createElement('button');
     pin.className = 'pin';
@@ -158,7 +158,7 @@ export function mountPortrait(portrait, metrics, transition) {
       terrain = undefined;
       return;
     }
-    terrain ??= createTerrain(profileAxes);
+    terrain ??= createTerrain(profileAxes, { transparent: portrait.id === 'profile-chart' });
     const titleBottom = title ? title.offsetTop + title.offsetHeight : 0;
     // Lift the map with the hint, keeping its radius and pin positions in sync.
     const actionTop = footer.offsetTop;
@@ -214,7 +214,8 @@ export function mountPortrait(portrait, metrics, transition) {
 
   function render() {
     const formation = relief.value;
-    const z = clamp(zoom.value,0,1) * formation;
+    // Pull out of a detail with its controls, preserving the selected peak on return.
+    const z = clamp(zoom.value,0,1) * controls.value;
     if (arriving) reveal();
     // Back away from the same surface the user can rotate. The detail zoom
     // stays independent so the flight never dims unselected peaks.

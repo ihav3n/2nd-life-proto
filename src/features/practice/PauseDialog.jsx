@@ -1,14 +1,16 @@
+import { ActionButton } from '../../shared/ActionButton.jsx';
+
 export function PauseDialog() {
   return (
     <dialog className="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
       <div className="pause-content">
         <h1 id="pause-title">Выйти из разговора?</h1>
-        <button className="primary-button" id="pause-home-button" type="button">
+        <ActionButton id="pause-home-button">
           Выйти
-        </button>
-        <button className="pause-resume-button" id="resume-button" type="button">
+        </ActionButton>
+        <ActionButton variant="outline" className="pause-resume-button" id="resume-button">
           Продолжить разговор
-        </button>
+        </ActionButton>
         <button className="text-button" id="reset-button" type="button">
           Начать заново
         </button>

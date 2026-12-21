@@ -1,5 +1,6 @@
 import { levels } from './case-session.js';
-import { SheetHeader } from '../../shared/SheetHeader.jsx';
+import { BottomSheet } from '../../shared/BottomSheet.jsx';
+import { NavIcon } from '../../shared/NavIcon.jsx';
 import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 
 export function Practice() {
@@ -26,7 +27,7 @@ export function Practice() {
         >
           <div className="mode-slides" id="mode-slides"></div>
           <button className="mode-open" id="mode-open" type="button" aria-label="Выбрать кейс"></button>
-          <button className="text-button mode-resume-intro" id="mode-resume-intro" type="button" hidden>
+          <button className="text-button compact mode-resume-intro" id="mode-resume-intro" type="button" hidden>
             <span data-resume="">Продолжить знакомство</span>
             <span data-replay="">Знакомство с {brandName}</span>
           </button>
@@ -69,20 +70,31 @@ export function Practice() {
           </nav>
         </div>
       </header>
-      <dialog id="case-levels" aria-labelledby="case-levels-title">
-        <div className="sheet-panel">
-          <SheetHeader title="Уровень сложности" titleId="case-levels-title" closeLabel="Закрыть" />
-          <div className="case-level-options">
-            {levels.map(level => (
-              <button type="button" key={level.id} data-level={level.id}>
-                <span>{level.title}</span>
-                <small>{level.total} ответа · {interfaceCopy(level.detail)}</small>
-                <small className="level-progress" hidden />
-              </button>
-            ))}
-          </div>
-        </div>
-      </dialog>
     </section>
+  );
+}
+
+export function CaseLevels() {
+  return (
+    <BottomSheet id="case-levels" title="Уровень сложности" closeLabel="Закрыть выбор сложности">
+      <div className="case-level-options">
+        {levels.map((level, index) => (
+          <button className="settings-row" type="button" key={level.id} data-level={level.id}>
+            <svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true"
+              stroke="currentColor" strokeWidth="2.25" strokeLinecap="round">
+              {[15, 9, 4].map((top, i) => (
+                <path key={top} d={`M${4 + 6 * i} 20 V${top}`} opacity={i <= index ? 1 : .24} />
+              ))}
+            </svg>
+            <span className="level-copy">
+              <span>{level.title} <span className="level-count">· {level.total} ответа</span></span>
+              <span className="level-detail">{interfaceCopy(level.detail)}</span>
+              <span className="level-progress" hidden />
+            </span>
+            <NavIcon name="check" size={18} />
+          </button>
+        ))}
+      </div>
+    </BottomSheet>
   );
 }

@@ -120,7 +120,7 @@ test('the wave keeps the quiz inert until the portrait and its controls are read
   await expect(chart.locator('#quiz-result-title')).toBeFocused();
   await expect(chart.locator('.volume-scene canvas')).toBeVisible();
   await expect(chart.locator('.axes')).toHaveCSS('opacity', '1');
-  await expect(chart.locator('.axis strong')).toHaveText(['14%', '29%', '47%', '30%', '37%', '30%']);
+  await expect(chart.locator('.axis strong')).toHaveText(['14', '29', '47', '30', '37', '30']);
   await expect(phone.locator('#profile-quiz > canvas')).toHaveCount(0);
   await expect(phone.locator('.quiz-wave-backdrop')).toHaveCount(0);
   await expect(phone.locator('#quiz-result-summary, .quiz-result-fade')).toHaveCount(0);
@@ -142,10 +142,10 @@ test('a pin zooms to its score and the back button restores the overview on a sm
   await expect(chart.locator('#quiz-done')).toBeInViewport({ ratio: 1 });
   await chart.locator('button.pin').first().click();
   const detail = chart.locator('.readout[aria-hidden="false"]');
-  await expect(detail.locator('.score')).toHaveText('14%');
+  await expect(detail.locator('.score')).toHaveText('14');
   await expect(chart.locator('.axes')).toHaveCSS('opacity', '0');
   await chart.getByRole('button', { name: 'Предыдущее качество' }).click();
-  await expect(detail.locator('.score')).toHaveText('29%');
+  await expect(detail.locator('.score')).toHaveText('29');
   await chart.locator('.back').click();
   await expect(detail).toHaveCount(0);
   await expect(chart.locator('.axes')).toHaveCSS('opacity', '1');
@@ -175,7 +175,7 @@ test('reduced motion enters the quiz and shows the complete portrait immediately
     const chart = phone.locator('#' + id + '.volume-portrait');
     await expect(chart.locator('.volume-scene canvas')).toBeVisible();
     await expect(chart.locator('button.pin')).toHaveCount(6);
-    await expect(chart.locator('.axis strong')).toHaveText(['14%', '29%', '47%', '30%', '37%', '30%']);
+    await expect(chart.locator('.axis strong')).toHaveText(['14', '29', '47', '30', '37', '30']);
     if (id === 'quiz-result-chart') await chart.locator('#quiz-done').click();
   }
 });

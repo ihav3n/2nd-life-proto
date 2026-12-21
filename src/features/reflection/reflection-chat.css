@@ -18,9 +18,6 @@
   width: min(91%, 335px, 40dvh);
   opacity: .85;
 }
-.space-shell[data-reflection-lit] {
-  --reflection-ink: #143649;
-}
 .space-shell[data-reflection-lit]:not(:has(.mode-material canvas)) {
   background: linear-gradient(var(--sky-0, #86b7ee), var(--sky-1, #9ec3ef) 78%);
 }
@@ -54,18 +51,14 @@
   color-scheme: light;
   color: var(--reflection-ink);
   --text: var(--reflection-ink);
-  --quiet: #183854;
+  --quiet: var(--reflection-muted);
   --secondary: var(--quiet);
-  --action-fill: var(--reflection-ink);
-  --action-hover: #214d64;
-  --action-pressed: #0e2939;
 }
 .space-shell[data-reflection-lit] .space-tabs button { color: var(--reflection-ink); }
 .space-shell[data-reflection-lit] .mode-device-indicator { background: var(--reflection-ink); }
 .space-shell[data-reflection-lit] :is(button, .reflection-transcript):focus-visible {
   outline-color: var(--reflection-ink);
 }
-.space-shell[data-reflection-lit] .reflection-screen .talk-send { color: white; }
 .space-shell[data-reflection-lit] .talk-draft .talk-line[data-placeholder]:empty::after,
 .space-shell[data-reflection-lit] .talk-answer textarea::placeholder { opacity: .75; }
 .space-shell[data-reflection-lit] .talk-keyboard { background: #e2e8eb; }
@@ -109,7 +102,7 @@
 }
 
 .reflection-transcript { overflow-anchor: none; touch-action: pan-y pinch-zoom; }
-.reflection-footer { min-height: 44px; }
+.reflection-footer { min-height: var(--tap-target); }
 
 .reflection-screen[data-state='entering'] .reflection-footer {
   opacity: var(--reflection-depth, 0);

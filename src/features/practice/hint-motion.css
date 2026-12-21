@@ -1,0 +1,80 @@
+/* One camera move. The sheet tracks the bottom edge of the paused scene. */
+.space-shell[data-view="case"] {
+  --hint-scale: .35;
+  --hint-offset: max(24px, var(--safe-top));
+  --hint-gap: 12px;
+  --hint-bottom: max(8px, env(safe-area-inset-bottom));
+  --assistance-duration: 500ms;
+  --assistance-motion: var(--assistance-duration) var(--drop-flight-ease);
+}
+@media (max-height: 740px) {
+  .space-shell[data-view="case"] { --hint-scale: .27; }
+}
+@media (max-height: 640px) {
+  .space-shell[data-view="case"] { --hint-scale: .18; }
+}
+
+.hint-atmosphere {
+  position: absolute;
+  inset: 0;
+  background: #182337 url('/assets/reflection-pause.webp') center / cover no-repeat;
+  opacity: 0;
+  pointer-events: none;
+}
+.space-shell[data-view="case"] .scene-art::before,
+#call::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  pointer-events: none;
+  opacity: 0;
+}
+.space-shell[data-view="case"] .scene-art::before { background: #000; }
+#call::after { border: 2px solid rgb(255 255 255 / 28%); }
+
+.space-shell[data-view="case"]:has(#call:is([data-assistance="true"], [data-assistance="closing"])) {
+  & :is(#call, .scene-art) {
+    transform-origin: top center;
+    transition: transform var(--assistance-motion), opacity var(--assistance-motion);
+  }
+  & .scene-art { clip-path: inset(0 round 32px); }
+  & .hint-atmosphere, & .scene-art::before, & #call::after, & #call .talk-dock {
+    transition: opacity var(--assistance-motion);
+  }
+}
+.space-shell[data-view="case"]:has(#call[data-assistance="true"]) {
+  --assistance-duration: 700ms;
+  & .hint-atmosphere, & .scene-art::before, & #call::after { opacity: 1; }
+  & #call .talk-dock { opacity: .2; }
+  & :is(#call, .scene-art) {
+    transform: translateY(var(--hint-offset)) scale(var(--hint-scale));
+    opacity: .72;
+  }
+}
+
+.hint-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(100%, 440px);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  background: transparent;
+  overflow: clip;
+}
+.hint-dialog::backdrop { background: transparent; }
+.hint-dialog .dialog-layout {
+  position: absolute;
+  inset: calc(100dvh * var(--hint-scale) + var(--hint-offset) + var(--hint-gap)) 8px var(--hint-bottom);
+  translate: 0 calc(100% + var(--hint-bottom) + var(--hint-gap));
+  opacity: 0;
+  transition: translate var(--assistance-motion), opacity var(--assistance-motion);
+}
+.hint-dialog.is-active .dialog-layout {
+  translate: 0 0;
+  opacity: 1;
+}
+.hint-dialog.is-active .dialog-layout[data-dragging] { transition: none; }
+.hint-dialog:not(.is-active) .dialog-layout { pointer-events: none; }
