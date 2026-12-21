@@ -1,3 +1,4 @@
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { ONBOARDING_CARDS } from './onboarding-data.js';
 
@@ -51,9 +52,9 @@ export function Onboarding() {
       </div>
 
       <footer className="intro-footer onboarding-footer">
-        <button className="primary-button" id="onboarding-next" type="button">
+        <ActionButton id="onboarding-next">
           Дальше
-        </button>
+        </ActionButton>
       </footer>
     </section>
   );

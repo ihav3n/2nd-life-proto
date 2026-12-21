@@ -1,6 +1,7 @@
 import { previewScene } from '../../preview/preview-environment.js';
 import { brandName, interfaceCopy } from '../../shared/interface-copy.js';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { codeLength, getIdentity, saveIdentity, validateAnswer } from './identity.js';
 import { PreviewKeyboard } from './PreviewKeyboard.jsx';
@@ -138,9 +139,9 @@ export function Registration({ navigate }) {
         </div>
       </div>
       {step === 'welcome' && <Providers choose={choose} />}
-      {prompt && <button type="submit" className="primary-button" form="signup-form"
-        onPointerDown={event => event.preventDefault()}>{prompt.action}</button>}
-      {done && <button type="button" className="primary-button" onClick={() => exit('practice')}>К практике</button>}
+      {prompt && <ActionButton type="submit" form="signup-form"
+        onPointerDown={event => event.preventDefault()}>{prompt.action}</ActionButton>}
+      {done && <ActionButton onClick={() => exit('practice')}>К практике</ActionButton>}
       {prompt && <PreviewKeyboard step={step} inputRef={input} />}
     </section>
   );

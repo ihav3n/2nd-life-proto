@@ -1,37 +1,6 @@
-.profile-sheet {
-  --sheet-inset: 8px;
-  --sheet-lift: 0px;
-  --sheet-pad: clamp(18px, 6vw, 26px);
-  --keyboard-height: min(33dvh, 320px);
-  width: min(100% - 16px, 424px);
-  max-width: none;
-  max-height: none;
-  margin: auto auto calc(var(--sheet-inset) + var(--sheet-lift));
-  border-radius: 38px;
-  background: transparent;
-  overflow: visible;
-}
-.profile-sheet::backdrop {
-  background: rgb(0 0 0 / 28%);
-}
-/* WebKit can composite a modal above its backdrop without sampling the
-   underlying canvas. Defocus the actual scene as it recedes, too. */
-.space-shell:has(.profile-sheet[open]:not([data-closing])) :is(.profile-screen, .space-tabs) {
-  filter: blur(calc(18px * var(--sheet-depth, 1))) saturate(calc(1 + .35 * var(--sheet-depth, 1)));
-}
-.space-shell:has(.profile-sheet[open]:not([data-closing])) #profile-start-quiz {
+#profile-editor { --keyboard-height: min(33dvh, 320px); }
+.space-shell:has(#profile-editor[open]:not([data-closing])) #profile-start-quiz {
   opacity: calc(1 - .92 * var(--sheet-depth, 1));
-}
-.profile-sheet .sheet-panel {
-  max-height: calc(var(--profile-visible-height, 100dvh - var(--sheet-lift)) - var(--safe-top) - 16px);
-}
-.profile-sheet .sheet-header h2 { font-size: 12px; }
-.profile-sheet .sheet-header h2:focus { outline: none; }
-.sheet-body {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--sheet-pad);
-  scrollbar-width: thin;
 }
 .settings-identity {
   text-align: center;
@@ -42,7 +11,7 @@
   justify-content: center;
   align-items: center;
   padding-inline: 4px;
-  min-height: 48px;
+  min-height: var(--control-height);
   cursor: text;
 }
 .settings-name input {
@@ -68,38 +37,12 @@
   color: rgb(255 255 255 / 74%);
   overflow-wrap: anywhere;
 }
-.profile-editor-form { --row-gap: 13px; }
-.settings-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--row-gap);
-  width: 100%;
-  min-height: clamp(52px, 7.2dvh, 62px);
-  padding: 0 2px;
-  color: var(--text);
-  border: 0;
-  background: transparent;
-  text-align: left;
-  font: 400 clamp(11px, 3.2vw, 12px)/1.4 var(--speaker-font);
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.profile-editor-form > .settings-row::before {
-  content: '';
-  position: absolute;
-  inset: 0 2px auto calc(2px + 20px + var(--row-gap));
-  height: 1px;
-  background: rgb(255 255 255 / 9%);
-}
-.settings-row svg { flex: none; }
-.settings-row svg:last-child { margin-left: auto; color: var(--secondary); }
 .settings-pronouns svg:last-child { margin-left: 0; }
 .pronoun-value {
   display: none;
   margin-left: auto;
   font-size: 11px;
-  color: #cfccd1;
+  color: var(--secondary);
 }
 .settings-pronouns:has(label:nth-child(1) :checked) .pronoun-value:nth-of-type(1),
 .settings-pronouns:has(label:nth-child(2) :checked) .pronoun-value:nth-of-type(2),
@@ -135,7 +78,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: var(--tap-target);
   padding-inline: 12px;
   border-radius: 16px;
 }
@@ -161,46 +104,15 @@
     from { opacity: 0; transform: scale(.94); }
   }
 }
-.profile-sheet .sheet-panel footer {
-  flex: none;
-  display: grid;
-  padding: clamp(14px, 2.8dvh, 26px) 16px max(16px, env(safe-area-inset-bottom) - 8px);
-}
-.profile-sheet footer .primary-button { font-size: 12px; }
-.profile-sheet .settings-account {
-  min-height: 52px;
-  font: 400 14px var(--font);
-  text-transform: none;
-  letter-spacing: 0;
-  color: #d3cfd6;
-}
-.sheet-body :is(button, input, select):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .sheet-body .settings-name input:focus-visible { outline: none; }
 .settings-name:has(input:focus-visible) { outline: 1px solid var(--secondary); border-radius: 14px; }
 .space-shell[data-profile-keyboard] #profile-editor { --sheet-lift: var(--profile-keyboard-inset); }
 .space-shell[data-profile-keyboard] .mode-device-indicator { display: none; }
 #profile-editor:has(> .preview-keyboard) { --sheet-lift: var(--keyboard-height); }
 #profile-editor > .preview-keyboard { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin: auto; }
-@media (max-width: 350px) {
-  .profile-editor-form { --row-gap: 8px; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .space-shell:has(.profile-sheet[open]) .profile-screen {
-    transform-origin: 50% 8%;
-    transition: filter var(--sheet-motion), scale var(--sheet-motion);
-  }
-  .space-shell:has(.profile-sheet[open]:not([data-closing])) .profile-screen {
-    scale: calc(1 + .1 * var(--sheet-depth, 1));
-  }
-  .space-shell:has(.profile-sheet[open]) .space-tabs { transition: filter var(--sheet-motion); }
-  .space-shell:has(.profile-sheet[open]) #profile-start-quiz { transition: opacity var(--sheet-motion); }
-  .profile-sheet[open]::backdrop {
-    opacity: var(--sheet-depth, 1);
-    transition: opacity var(--sheet-motion);
-  }
-  @starting-style { .profile-sheet[open]::backdrop { opacity: 0; } }
-  .profile-sheet[data-closing]::backdrop { opacity: 0; }
-  .profile-sheet[open] .settings-identity { animation: sheet-name-in 440ms 70ms var(--dialogue-ease) backwards; }
+  .space-shell:has(#profile-editor[open]) #profile-start-quiz { transition: opacity var(--sheet-motion); }
+  #profile-editor[open] .settings-identity { animation: sheet-name-in 440ms 70ms var(--dialogue-ease) backwards; }
   @keyframes sheet-name-in {
     from { opacity: 0; transform: translateY(10px); }
   }

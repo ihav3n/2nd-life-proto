@@ -5,7 +5,7 @@ import { Onboarding } from '../features/onboarding/Onboarding.jsx';
 import { Dialogue } from '../features/practice/Dialogue.jsx';
 import { HintDialog } from '../features/practice/HintDialog.jsx';
 import { PauseDialog } from '../features/practice/PauseDialog.jsx';
-import { Practice } from '../features/practice/Practice.jsx';
+import { Practice, CaseLevels } from '../features/practice/Practice.jsx';
 import { Review } from '../features/practice/Review.jsx';
 import { Profile } from '../features/profile/Profile.jsx';
 import { ProfileEditor } from '../features/profile/ProfileEditor.jsx';
@@ -21,6 +21,7 @@ export function App({ onMount, navigate }) {
       <Onboarding />
       <ProfileQuiz />
       <Practice />
+      <CaseLevels />
       <Profile navigate={navigate} />
       <Registration navigate={navigate} />
       <ProfileEditor navigate={navigate} />

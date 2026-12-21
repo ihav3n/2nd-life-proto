@@ -1,7 +1,8 @@
 import { emotionCatalog } from './emotion-map.js';
 import { deriveFeelingAppearance } from './emotion-appearance.js';
 import { createRoot } from 'react-dom/client';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { animateReviewFallback, createReviewColors } from './review-colors.js';
 import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
@@ -48,11 +49,16 @@ export const reviewArtwork = { id: 'practice', paletteKey: 'review', colors: mod
 export const signupArtwork = { id: 'reflection', paletteKey: 'signup', colors: dropPalettes.signup };
 export const signupSuccess = { id: 'reflection', paletteKey: 'success', colors: dropPalettes.success };
 
-function SceneOrb({ model, dialogue, palette, portrait, camera, appearance, invalidate }) {
+function SceneOrb({ model, dialogue, material, palette, portrait, camera, appearance, invalidate }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
+  const reviewing = state.phase === 'review' && !dialogue;
+  const reviewColors = useMemo(() => reviewing ? createReviewColors() : undefined, [reviewing]);
+  useEffect(() => {
+    if (reviewing) return animateReviewFallback(material);
+  }, [reviewing, material]);
   return <Orb size="100%" {...preset.settings} paletteLab={palette} portrait={portrait} camera={camera} appearance={appearance}
     lighting={preset.lighting} rotation={preset.rotation} invalidate={invalidate}
-    reactions={dialogue ? model : undefined}
+    reactions={dialogue ? model : reviewColors}
     clock={dialogue ? model.now : undefined} paused={dialogue && state.paused} />;
 }
 
@@ -71,7 +77,7 @@ export function createModeArtwork(layer, model) {
   let dialogue = false;
   let tuning;
   function paintOrb() {
-    root.render(<SceneOrb model={model} dialogue={dialogue} palette={paletteLab} portrait={portrait}
+    root.render(<SceneOrb model={model} dialogue={dialogue} material={material} palette={paletteLab} portrait={portrait}
       camera={camera} appearance={appearance} invalidate={invalidate} />);
   }
   paintOrb();
@@ -122,7 +128,7 @@ export function createModeArtwork(layer, model) {
       const original = key === 'practice' && tuning?.originalPractice;
       const custom = original ? undefined : tuning?.palettes[key];
       const palette = custom ?? mode.colors;
-      const defaults = modeAppearance(mode.id, original);
+      const defaults = modeAppearance(mode === reviewArtwork ? 'review' : mode.id, original);
       const edited = original ? undefined : tuning?.appearances[key];
       const settings = {
         surfaceFocus: 0, opal: 0, paletteTint: 0, customPalette: custom ? 1 : 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,

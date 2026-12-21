@@ -7,18 +7,18 @@ export const levels = [
 ];
 
 export function caseTurns(item, level) {
-  const opening = { line: item.opening, reply: item.reply, alternate: item.alternate };
+  const opening = { line: item.opening, reply: item.reply, alternate: item.alternate, hint: item.hint };
   const prompts = [opening, ...item.followUps].map((turn, i) => ({ ...turn, reaction: item.replyEmotions[i] }));
   if (level === 'easy') prompts.splice(1, 1);
   if (level === 'hard') prompts.splice(1, 0, item.objection);
-  return [...prompts, { line: item.closing, reply: null }];
+  return [...prompts, { line: item.closing, reply: null, hint: item.closingHint }];
 }
 
 // Persist checkpoints, never the text someone typed.
 const sessions = new Map();
 const previews = new Map();
 
-// A stand preview owns a throwaway session, including its replies and settings.
+// A stand preview owns a throwaway session with its own progress and settings.
 export function previewCase(id, state, levelId) {
   if (!isTestFrame()) return;
   if (!['new', 'partial', 'completed'].includes(state)) {
@@ -28,7 +28,7 @@ export function previewCase(id, state, levelId) {
   const current = caseSession(id);
   const level = levels.find(item => item.id === levelId) ?? current.level;
   const session = createSession(null, { level: level.id, hints: current.hints });
-  session.checkpoint(state === 'completed' ? level.total : state === 'partial' ? Math.floor(level.total / 2) : 0, []);
+  session.checkpoint(state === 'completed' ? level.total : state === 'partial' ? Math.floor(level.total / 2) : 0);
   previews.set(id, session);
 }
 
@@ -62,18 +62,16 @@ function createSession(key, saved) {
     level: levels.find(level => level.id === saved?.level) ?? levels[1],
     hints: saved?.hints === true,
     progress,
-    history: {},
     save() {
       if (!key) return;
       const data = { level: this.level.id, hints: this.hints, progress };
       try { setProgressItem(key, JSON.stringify(data)); } catch { /* Keep this page's progress. */ }
     },
-    checkpoint(count, history) {
+    checkpoint(count) {
       const { id, total } = this.level;
       const entry = progress[id];
       if (count === total) entry.completed = true;
       entry.count = count === total ? 0 : count;
-      this.history[id] = entry.count ? history.slice() : [];
       this.save();
     },
   };

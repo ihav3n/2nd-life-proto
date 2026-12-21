@@ -1,6 +1,6 @@
 import {
   ArrowBigUp, Backspace, Checkmark, ChevronDown, ChevronLeft, ChevronRight,
-  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, User,
+  ChevronUp, Cross, Cube, Layers, LightBulb, Mail, Plus, RotateCcw, User,
 } from 'iconoteka-react';
 
 const icons = {
@@ -13,6 +13,7 @@ const icons = {
   portrait: Cube,
   cards: Layers,
   close: Cross,
+  replay: RotateCcw,
   hint: LightBulb,
   email: Mail,
   plus: Plus,
@@ -26,7 +27,7 @@ export function NavIcon({ name, size = 20, filled = false }) {
     data-icon={name} aria-hidden="true" focusable="false" />;
 }
 
-// The carousel, portrait and checkpoints build their controls outside React.
+// The carousel and portrait build their controls outside React.
 // Clone a mounted SVG so each control can be removed without its own React root.
 export function IconTemplates() {
   return (

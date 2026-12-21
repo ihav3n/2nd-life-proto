@@ -1,176 +1,58 @@
-/* The paused role-play and the shared drop move as one picture. */
-.space-shell {
-  --hint-scale: .4;
-  --hint-offset: max(24px, calc(var(--safe-top) * .8));
-}
-/* Keep the reflection frame on its own layer during the dialog's top-layer change. */
-.hint-atmosphere,
-.space-shell[data-view="case"] .scene-art::before {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--assistance-duration) var(--dialogue-ease);
-}
-.hint-atmosphere {
-  background: #182337 url('/assets/reflection-pause.webp') center / cover no-repeat;
-}
-.space-shell[data-view="case"] .scene-art::before {
-  content: '';
-  background: #000;
-  border-radius: 22px;
-}
-.space-shell[data-view="case"]:has(#call[data-assistance="true"]) .hint-atmosphere,
-.space-shell[data-view="case"]:has(#call[data-assistance="true"]) .scene-art::before {
-  opacity: 1;
-}
-.space-shell[data-view="case"] :is(#call, .scene-art) {
-  transform-origin: top center;
-  transition: transform var(--assistance-duration) var(--dialogue-ease),
-    opacity var(--assistance-duration) ease-out;
-}
-.space-shell[data-view="case"]:has(#call[data-assistance="true"]) :is(#call, .scene-art) {
-  transform: translateY(var(--hint-offset)) scale(var(--hint-scale));
-  opacity: .46;
-}
-.space-shell[data-view="case"]:has(#call[data-assistance="true"]) .scene-art {
-  clip-path: inset(0 round 22px);
-}
-#call[data-assistance="true"]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 2px solid rgb(255 255 255 / 28%);
-  border-radius: 22px;
-  pointer-events: none;
-  animation: hint-frame-in var(--assistance-duration) ease-out both;
-}
-@keyframes hint-frame-in { from { opacity: 0; } }
+@import './hint-motion.css';
 
-.hint-dialog {
-  position: fixed;
-  inset: 0;
-  width: min(100%, 440px);
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  background: transparent;
-  overflow: clip;
-}
-.hint-dialog::backdrop {
-  background: transparent;
-}
-.dialog-layout {
-  position: absolute;
-  inset: calc(100dvh * var(--hint-scale) + var(--hint-offset) + 10px) 8px max(8px, env(safe-area-inset-bottom));
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity var(--assistance-fade) ease-out,
-    transform var(--assistance-fade) var(--dialogue-ease),
-    translate var(--assistance-fade) var(--dialogue-ease);
-}
-.hint-dialog.is-active .dialog-layout {
-  opacity: 1;
-  transform: translateY(0);
-  transition-delay: var(--assistance-duration), var(--assistance-duration), 0s;
-}
-.hint-dialog.is-active .dialog-layout[data-dragging] { transition: none; }
-.hint-dialog:not(.is-active) .dialog-layout { pointer-events: none; }
+.hint-dialog .dialog-layout { container: hint-panel / size; }
 .hint-content {
   flex: 1;
   min-height: 0;
-  padding: 16px clamp(18px, 6vw, 26px) 12px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 3.6dvh, 32px);
+  padding: 16px var(--scene-gutter);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #3a3a3a transparent;
-  mask-image: linear-gradient(transparent, #000 var(--hint-history-fade, 12px), #000 calc(100% - 9px), transparent);
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 10px), transparent);
 }
-.hint-content[data-scrolled] { --hint-history-fade: 28px; }
 .hint-content:focus-visible { outline: 1px solid var(--secondary); outline-offset: -1px; }
-.conversation-review > h2 {
-  margin-bottom: 14px;
+#hint-advice {
+  font-size: clamp(19px, 5.4vw, 23px);
+  line-height: 1.28;
+  letter-spacing: -.02em;
+  text-wrap: pretty;
+}
+#hint-replies { margin-block: auto; }
+#hint-starters-heading {
+  margin-bottom: 4px;
   color: var(--secondary);
-  font: 400 10px/1.5 var(--speaker-font);
-  letter-spacing: .065em;
+  font: 400 var(--interface-copy)/1.4 var(--speaker-font);
   text-transform: uppercase;
+  letter-spacing: .06em;
 }
-.history-empty { color: var(--secondary); font-size: .9375rem; line-height: 1.5; }
-.history-list { display: grid; gap: 18px; list-style: none; padding: 0; margin: 0; }
-.history-speaker {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--secondary);
-  font: 400 10px/1.4 var(--speaker-font);
-  letter-spacing: .045em;
-  text-transform: uppercase;
-}
-.history-list > li[data-checkpoint] .history-speaker::before {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-inline-end: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: .17em;
-  content: '';
-}
-.history-text { font-size: 1rem; line-height: 1.5; color: var(--text); overflow-wrap: break-word; }
-.history-text mark { color: inherit; background: none; text-decoration: underline; text-decoration-color: #8d8d94; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.checkpoint { margin-top: 12px; }
-.checkpoint > summary { display: flex; align-items: center; gap: 12px; list-style: none; cursor: pointer; min-height: 36px; font-size: .875rem; line-height: 1.45; color: var(--text); }
-.checkpoint > summary::-webkit-details-marker { display: none; }
-.checkpoint-toggle { flex: none; margin-left: auto; color: var(--secondary); transition: transform 180ms ease-out; }
-.checkpoint[open] .checkpoint-toggle { transform: rotate(45deg); }
-.checkpoint-note { padding: 6px 0 4px; }
-.checkpoint-note p { font-size: .9375rem; line-height: 1.55; color: #b6b6bd; }
-.checkpoint-note .checkpoint-next { margin-top: 14px; }
-.checkpoint-next > span { display: block; color: var(--secondary); font-size: .75rem; line-height: 1.5; letter-spacing: .01em; margin-bottom: 4px; }
-
-.hint-direction { margin-top: 20px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 12%); }
-.hint-direction h2 { font: 400 18px/1.35 var(--heading-font); }
-.hint-intro, .hint-note { margin-top: 8px; color: var(--secondary); font-size: .875rem; line-height: 1.5; }
-.hint-direction :is(.hint-intro, .hint-note):empty { display: none; }
-.hint-direction ul { display: grid; gap: 10px; margin: 10px 0 0; padding-inline-start: 16px; }
-.hint-direction li { padding-inline-start: 2px; font-size: .9375rem; line-height: 1.45; }
-.hint-direction li::marker { color: var(--quiet); }
-.dialog-footer { flex: none; padding: 6px 16px 16px; }
-.dialog-footer button { font-size: 12px; }
-.hint-direction .hint-replies {
-  padding: 0;
-  list-style: none;
-  gap: 0;
-}
-.hint-replies li { padding: 0; }
-.hint-replies li + li { border-top: 1px solid rgb(255 255 255 / 10%); }
 .hint-reply {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   width: 100%;
-  min-height: 44px;
+  min-height: clamp(48px, 6.6dvh, 60px);
   border: none;
   background: transparent;
-  padding: 8px 2px 8px 0;
+  padding: 10px 0;
   text-align: start;
   color: var(--text);
-  line-height: 1.4;
+  font-size: clamp(16px, 4.5vw, 18px);
+  line-height: 1.35;
 }
-.hint-reply::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border: solid var(--secondary);
-  border-width: 1px 1px 0 0;
-  transform: rotate(45deg);
-}
+.hint-reply + .hint-reply { border-top: 1px solid rgb(255 255 255 / 12%); }
+.hint-reply svg { flex: none; color: var(--secondary); }
 .hint-reply:focus-visible { outline-offset: -2px; }
 .hint-reply:active { color: var(--secondary); }
+.dialog-footer { flex: none; padding: 6px 16px 16px; }
+.dialog-footer button { font-size: 12px; }
 
-@media (max-height: 640px) {
-  .space-shell { --hint-scale: .30; }
-  .hint-direction { margin-top: 12px; padding-top: 10px; }
+@container hint-panel (max-height: 455px) {
+  .hint-content { gap: 18px; padding-block: 12px; }
+  #hint-advice { font-size: 18px; }
+  .hint-reply { min-height: 44px; padding-block: 8px; font-size: 16px; }
   .dialog-footer { padding-bottom: 12px; }
 }

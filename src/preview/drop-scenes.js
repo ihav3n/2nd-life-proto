@@ -4,7 +4,7 @@ export const dropScenes = [
   { id: 'practice', label: 'Практика', scene: 'home', material: 'practice' },
   { id: 'cases', label: 'Каталог кейсов', scene: 'cases', material: 'practice' },
   { id: 'dialogue', label: 'Диалог в практике', scene: 'dialogue', material: 'dialogue' },
-  { id: 'review', label: 'Разбор практики', scene: 'review', material: 'dialogue' },
+  { id: 'review', label: 'Разбор практики', scene: 'review', material: 'review' },
   { id: 'reflection', label: 'Рефлексия', scene: 'reflection', material: 'reflection' },
   { id: 'interior', label: 'Рефлексия · чат', scene: 'reflection-chat' },
   { id: 'intro', label: 'Знакомство · капля', scene: 'intro' },

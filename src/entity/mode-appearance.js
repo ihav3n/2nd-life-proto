@@ -36,12 +36,18 @@ export const practiceMenuAppearance = {
   },
 };
 
+const reviewAppearance = {
+  ...practiceMenuAppearance,
+  settings: { ...practiceMenuAppearance.settings, chroma: .1 },
+};
+
 const reflectionAppearance = {
   ...practiceMenuAppearance,
   settings: { ...practiceMenuAppearance.settings, paletteTint: 1 },
 };
 
 export function modeAppearance(mode, original = false) {
+  if (mode === 'review') return reviewAppearance;
   if (mode === 'dialogue') return practiceMenuAppearance;
   if (mode === 'reflection') return reflectionAppearance;
   if (mode !== 'practice') return undefined;

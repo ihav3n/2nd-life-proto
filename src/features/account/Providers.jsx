@@ -1,5 +1,6 @@
 import { brandName } from '../../shared/interface-copy.js';
 import { useId, useRef } from 'react';
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 
@@ -48,9 +49,9 @@ function Disclosure({ label, title, children }) {
 export function Providers({ choose }) {
   return (
     <div className="signup-providers">
-      <button type="button" onClick={() => choose('google')}><GoogleMark />Войти через Google</button>
-      <button type="button" onClick={() => choose('apple')}><AppleMark />Войти через Apple</button>
-      <button type="button" onClick={() => choose('email')}><NavIcon name="email" />Войти по почте</button>
+      <ActionButton onClick={() => choose('google')}><GoogleMark />Войти через Google</ActionButton>
+      <ActionButton variant="secondary" onClick={() => choose('apple')}><AppleMark />Войти через Apple</ActionButton>
+      <ActionButton variant="secondary" onClick={() => choose('email')}><NavIcon name="email" />Войти по почте</ActionButton>
       <div className="signup-consent">
         Продолжая, вы соглашаетесь с{' '}
         <Disclosure label="условиями" title="Условия использования">

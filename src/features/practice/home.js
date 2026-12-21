@@ -1,3 +1,5 @@
+import { actionButtonClass } from '../../shared/ActionButton.jsx';
+import { closeSheet, openSheet } from '../../shared/BottomSheet.jsx';
 import { makeNavIcon } from '../../shared/NavIcon.jsx';
 import { isTestFrame } from '../../preview/preview-environment.js';
 import { caseSession, levels, previewCase, progressLabel } from './case-session.js';
@@ -10,7 +12,6 @@ import { motionTime } from '../../preview/preview-tuning.js';
 
 function chooseLevel(session, select) {
   const dialog = document.getElementById('case-levels');
-  dialog.querySelector('.nav-button').onclick = () => dialog.close();
   for (const option of dialog.querySelectorAll('[data-level]')) {
     const level = levels.find(level => level.id === option.dataset.level);
     option.setAttribute('aria-pressed', String(level === session.level));
@@ -18,12 +19,14 @@ function chooseLevel(session, select) {
     status.textContent = progressLabel(session, level);
     status.hidden = !status.textContent;
     option.onclick = () => {
+      if (dialog.hasAttribute('data-closing')) return;
+      dialog.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false');
+      option.setAttribute('aria-pressed', 'true');
       select(level);
-      dialog.close();
+      closeSheet(dialog);
     };
   }
-  dialog.showModal();
-  dialog.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  openSheet(dialog);
 }
 
 function caseOptions(item, startButton, syncPreview) {
@@ -39,7 +42,11 @@ function caseOptions(item, startButton, syncPreview) {
   levelButton.type = 'button';
   levelButton.className = 'case-level';
   levelButton.setAttribute('aria-haspopup', 'dialog');
-  levelButton.onclick = () => chooseLevel(session, level => {
+  levelButton.onclick = () => {
+    levelButton.focus({ preventScroll: true });
+    chooseLevel(session, selectLevel);
+  };
+  function selectLevel(level) {
     if (session.previewState && session.level !== level) {
       previewCase(item.id, session.previewState, level.id);
       session = caseSession(item.id);
@@ -49,7 +56,8 @@ function caseOptions(item, startButton, syncPreview) {
     }
     refresh();
     syncPreview();
-  });
+  }
+
   const hints = document.createElement('button');
   hints.type = 'button';
   hints.className = 'case-hints';
@@ -95,7 +103,7 @@ function makeCard(item, start, introLimited, syncPreview) {
   description.textContent = interfaceCopy(locked ? 'Завершите первый разговор, чтобы открыть этот кейс' : item.description);
   copy.append(title, description);
   const button = document.createElement('button');
-  button.className = 'primary-button case-start';
+  button.className = actionButtonClass({ compact: true, className: 'case-start' });
   button.type = 'button';
   if (locked) button.textContent = 'К первому кейсу';
   button.addEventListener('click', () => start(item));
@@ -285,7 +293,7 @@ export function mountHome({ onStartCase }) {
       previewCase(category.cases[activeIndex].id, params.get('caseState'), params.get('caseLevel'));
     }
     stage.addEventListener('preview:case', event => {
-      document.getElementById('case-levels').close();
+      closeSheet(document.getElementById('case-levels'));
       previewCase(category.cases[activeIndex].id, event.detail);
       renderCategory(category, activeIndex);
     });

@@ -1,3 +1,4 @@
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { AccountHeader } from '../account/AccountHeader.jsx';
 import { VolumePortrait } from './volume/VolumePortrait.jsx';
 import { ProfileInvitation } from './ProfileInvitation.jsx';
@@ -18,9 +19,9 @@ export function Profile({ navigate }) {
         <div className="quiz-offer-stage">
           <ProfileInvitation id="profile-empty" />
         </div>
-        <button className="primary-button" id="profile-start-quiz" type="button">
+        <ActionButton id="profile-start-quiz">
           Начать тест
-        </button>
+        </ActionButton>
       </section>
     </section>
   );

@@ -1,10 +1,11 @@
 import { brandName } from '../../shared/interface-copy.js';
 import { useRef, useState, useSyncExternalStore } from 'react';
+import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavIcon } from '../../shared/NavIcon.jsx';
 import { PreviewKeyboard } from '../account/PreviewKeyboard.jsx';
 import { getIdentity, saveIdentity, subscribeIdentity } from '../account/identity.js';
 import { PronounPicker } from './PronounPicker.jsx';
-import { ProfileSheet, closeSheet } from './ProfileSheet.jsx';
+import { BottomSheet, closeSheet } from '../../shared/BottomSheet.jsx';
 
 export function ProfileEditor({ navigate }) {
   const account = useSyncExternalStore(subscribeIdentity, getIdentity);
@@ -22,17 +23,17 @@ export function ProfileEditor({ navigate }) {
   }
 
   return (
-    <ProfileSheet id="profile-editor" sheetRef={sheet} title="Настройки" closeLabel="Закрыть настройки"
+    <BottomSheet id="profile-editor" sheetRef={sheet} title="Настройки" closeLabel="Закрыть настройки"
       onClose={() => {
         setEditing(false);
         setChanged(false);
       }}
       action={changed ? (
-        <button className="primary-button" form="profile-editor-form" type="submit">Сохранить</button>
+        <ActionButton form="profile-editor-form" type="submit">Сохранить</ActionButton>
+      ) : account.provider ? (
+        <ActionButton variant="quiet" onClick={accountAction}>Выйти из аккаунта</ActionButton>
       ) : (
-        <button type="button" className={account.provider ? 'text-button settings-account' : 'primary-button'} onClick={accountAction}>
-          {account.provider ? 'Выйти из аккаунта' : 'Войти в аккаунт'}
-        </button>
+        <ActionButton onClick={accountAction}>Войти в аккаунт</ActionButton>
       )}
       keyboard={editing && <PreviewKeyboard step="name" inputRef={name} />}>
       <form id="profile-editor-form" className="profile-editor-form" onChange={() => setChanged(true)}>
@@ -57,6 +58,6 @@ export function ProfileEditor({ navigate }) {
           <NavIcon name="next" size={17} />
         </button>
       </form>
-    </ProfileSheet>
+    </BottomSheet>
   );
 }

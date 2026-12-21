@@ -1,4 +1,6 @@
 import { useSheetDrag } from '../../shared/use-sheet-drag.js';
+import { ActionButton } from '../../shared/ActionButton.jsx';
+import { NavIcon } from '../../shared/NavIcon.jsx';
 import { SheetHeader } from '../../shared/SheetHeader.jsx';
 
 export function HintDialog() {
@@ -16,16 +18,12 @@ export function HintDialog() {
       const y = Math.max(0, Math.min(travel, offset + delta));
       panel.style.translate = `0 ${y}px`;
     },
-    finish({ panel, travel }, closing) {
+    finish({ panel }, closing) {
       // Commit the last tracked position before starting the release transition.
       void panel.getBoundingClientRect();
       panel.removeAttribute('data-dragging');
-      if (closing) {
-        panel.style.translate = `0 ${travel}px`;
-        panel.querySelector('#close-hint-button').click();
-      } else {
-        panel.style.removeProperty('translate');
-      }
+      panel.style.removeProperty('translate');
+      if (closing) panel.querySelector('#close-hint-button').click();
     },
   });
 
@@ -38,7 +36,7 @@ export function HintDialog() {
     >
       <div className="dialog-layout sheet-panel">
         <SheetHeader
-          title="Помощник"
+          title="Подсказка"
           titleId="hint-heading"
           titleTag="h1"
           status="Разговор на паузе"
@@ -47,26 +45,22 @@ export function HintDialog() {
           closeLabel="Закрыть подсказку"
           {...drag}
         />
-        <div className="hint-content" tabIndex="0" role="region" aria-label="История и подсказки">
-          <section className="conversation-review" aria-labelledby="history-heading">
-            <h2 id="history-heading">Ход разговора</h2>
-            <p className="history-empty" id="history-empty" hidden>
-              Разговор только начинается. Здесь появятся ваши реплики и отметки к ним.
-            </p>
-            <ol className="history-list" id="history-list"></ol>
-          </section>
-          <section className="hint-direction" aria-labelledby="direction-heading">
-            <h2 id="direction-heading"></h2>
-            <p className="hint-intro" id="hint-intro"></p>
-            <ul id="hint-directions"></ul>
-            <ul id="hint-replies" className="hint-replies" hidden />
-            <p className="hint-note" id="hint-note"></p>
+        <div className="hint-content" tabIndex="0" role="region" aria-label="Совет">
+          <p id="hint-advice"></p>
+          <section id="hint-replies" aria-labelledby="hint-starters-heading" hidden>
+            <h2 id="hint-starters-heading">Можно начать так</h2>
+            {[0, 1].map(index => (
+              <button className="hint-reply" type="button" key={index}>
+                <span></span>
+                <NavIcon name="next" size={16} />
+              </button>
+            ))}
           </section>
         </div>
         <footer className="dialog-footer">
-          <button className="primary-button" id="continue-button" type="button">
+          <ActionButton id="continue-button">
             Вернуться к разговору
-          </button>
+          </ActionButton>
         </footer>
       </div>
     </dialog>

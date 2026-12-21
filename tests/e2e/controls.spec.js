@@ -52,6 +52,27 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   });
 }
 
+test('practice and quiz answers share the same visual treatment', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?plain=1');
+  await openQuizOffer(page);
+  await page.locator('#quiz-start').click();
+  await page.mouse.move(0, 0);
+  const choice = await flatActionStyle(page.locator('#quiz-answers button').first());
+  await page.locator('.quiz-skip').click();
+  await page.locator('#mode-open').click();
+  const card = page.locator('.case-card[aria-hidden="false"]');
+  await card.locator('.case-hints').click();
+  await card.locator('.case-start').click();
+  await page.mouse.move(0, 0);
+  const reply = await flatActionStyle(page.locator('#practice-suggestions .case-phrase').first());
+  expect(reply.height).toBeGreaterThanOrEqual(choice.height);
+  expect(reply).toEqual({ ...choice, height: reply.height });
+  expect(await flatActionStyle(page.locator('#custom-reply'))).toEqual({
+    ...reply, fill: 'rgba(0, 0, 0, 0)',
+  });
+});
+
 test('only case actions use the compact primary size in practice', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?plain=1');

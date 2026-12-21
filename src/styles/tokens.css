@@ -1,0 +1,82 @@
+/* Shared roles for the app. Theme overrides are scoped to the lit scene. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --background: #000;
+  --text: #efeeec;
+  --secondary: #b6b4b8;
+  --quiet: #96949c;
+  --surface: #151518;
+  --scene-display: clamp(26px, 7.6vw, 32px);
+  --intro-display: clamp(22px, 6.4vw, 27px);
+  --interface-copy: clamp(11px, 3.05vw, 12px);
+  --action-fill: #eeece8;
+  --scene-gutter: clamp(20px, 6vw, 28px);
+  --scene-top: max(24px, calc(var(--safe-top) + 10px));
+  --inset: var(--scene-gutter);
+  --font: Liter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --heading-font: var(--font);
+  --speaker-font: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --space-heading: var(--heading-font);
+  --card-title-size: 21px;
+  --card-title-leading: 23px;
+  --card-copy-size: 12px;
+  --card-copy-leading: 18px;
+  --dialogue-ease: cubic-bezier(.22, .85, .25, 1);
+  --drop-flight-ease: cubic-bezier(.4, .04, .18, 1);
+
+  --tap-target: 44px;
+  --control-height: 48px;
+  --action-height: 53px;
+  --action-radius: 999px;
+  --choice-radius: 4px;
+  --sheet-radius: 38px;
+  --nav-padding: 17px;
+  --nav-gap: 8px;
+  --nav-edge: 4px;
+  --nav-inset: calc(var(--scene-gutter) - var(--nav-edge));
+  --nav-font: 400 12px/1.3 var(--speaker-font);
+  --action-font: 400 13px/1.4 var(--speaker-font);
+  --outline-width: .5px;
+  --outline-color: rgb(255 255 255 / 38%);
+  --outline-hover: rgb(255 255 255 / 65%);
+  --outline-pressed: rgb(255 255 255 / 80%);
+  --focus-ring: 2px solid currentColor;
+  --action-ink: var(--background);
+  --action-hover: #fff;
+  --action-pressed: #d6d4d1;
+  --surface-hover: rgb(255 255 255 / 15%);
+  --surface-pressed: rgb(255 255 255 / 21%);
+  --disabled-fill: #242424;
+  --disabled-ink: #777;
+  --selection-fill: #dedee0;
+  --selection-ink: #141414;
+  --reflection-ink: #143649;
+  --reflection-muted: #183854;
+  --control-press: scale 150ms var(--dialogue-ease);
+  --control-transition: var(--control-press), background-color 140ms ease,
+    color 140ms ease, border-color 140ms ease;
+}
+
+/* A full pixel needs less contrast on displays without subpixel borders. */
+@media (resolution < 2dppx) {
+  :root { --outline-width: 1px; --outline-color: rgb(255 255 255 / 25%); }
+}
+@media (max-width: 332px) {
+  :root { --nav-padding: 11px; }
+}
+@media (max-height: 680px) {
+  :root {
+    --card-title-size: 19px;
+    --card-title-leading: 21px;
+    --card-copy-size: 11px;
+    --card-copy-leading: 15px;
+  }
+}
+
+.onboarding[data-inside],
+.space-shell[data-reflection-lit] .reflection-screen {
+  --action-fill: var(--reflection-ink);
+  --action-ink: #fff;
+  --action-hover: #214d64;
+  --action-pressed: #0e2939;
+}

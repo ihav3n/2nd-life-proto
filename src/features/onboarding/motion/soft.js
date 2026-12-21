@@ -1,4 +1,4 @@
-import { size, conversation, speechOutlines } from './shapes.js';
+import { size, conversation } from './shapes.js';
 import { clamp, ease, mix } from './math.js';
 
 // Match the GPU's linearly filtered distance fields in the Canvas renderer.
@@ -24,7 +24,6 @@ function bubbleLight(x, y, t) {
 export function softRenderer(canvas, fields, maxResolution) {
   const c = canvas.getContext('2d');
   const s = Math.min(256, maxResolution);
-  const outlines = speechOutlines();
   const buffer = document.createElement('canvas');
   buffer.width = buffer.height = s;
   const ctx = buffer.getContext('2d');
@@ -52,6 +51,8 @@ export function softRenderer(canvas, fields, maxResolution) {
     const warp = 1 - speech;
     const focused = dialog * (1 - ease(3, 4, pos));
     const { left, right, light, merge, depth, scale } = state;
+    const feather = mix(.013 + .010 * start + .015 * shift + .001 * dialog, .013 + .017 * depth, reply);
+    const edgeWidth = max(mix(feather, .005, merge * focused), .75 / s);
     const colorMix = ease(0, .55, merge);
     const inside = ease(0.17, 0.9, depth);
     const contour = (x, y, offset) => {
@@ -105,12 +106,8 @@ export function softRenderer(canvas, fields, maxResolution) {
           dropY = mix(ly, ry, side);
         }
         d += .031 * shift * (1 - dialog);
-        const feather = mix(.013 + .010 * start + .015 * shift + .006 * dialog, .018 + .012 * depth, reply);
-        const soft = mix(feather, max(.028 * mix(.21, .171, reply), .75 / s), focused);
-        const edgeWidth = mix(soft, .55 / s, dialog * (1 - reply));
         const skin = ease(-edgeWidth, edgeWidth, d);
-        const fade = pos === 2 ? exp(-max(0, -d - .008) * 19)
-          : skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
+        const fade = skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
         const temp = .5 + .5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * .95 + cx * 5));
         let tint = folds, glint = temp, shimmer = 0, shine = 0;
@@ -129,13 +126,8 @@ export function softRenderer(canvas, fields, maxResolution) {
           glint = ease(.65, 1.08, lum);
           shimmer = temp;
           if (speech > 0) {
-            const offset = -.075 + .018 * sin(.65 * t + side * 2.4);
-            const inner = mix(sample(fields[2], cx + offset - ax, py + .052 - ay),
-              sample(fields[3], cx + offset - bx, py + .052 - by), side);
-            const ribbon = v + .64 * u + .22 * sin(2.4 * u + .67 * time) - .18 * sin(.71 * time);
-            const reflection = exp(-19 * ribbon * ribbon - 1.5 * (u + .12) ** 2);
-            shine = speech * (reflection * (.24 + .52 * tint)
-              + exp(-44 * Math.abs(inner)) * (.32 + .34 * grazing));
+            const ribbon = v + .55 * u + .16 * sin(2 * u + .67 * time) - .18 * sin(.71 * time);
+            shine = speech * exp(-8 * ribbon * ribbon - 1.25 * u * u) * (.16 + .32 * tint);
           }
         }
         for (let channel = 0; channel < 3; channel++) {
@@ -194,22 +186,6 @@ export function softRenderer(canvas, fields, maxResolution) {
       }
     }
     ctx.putImageData(frame, 0, 0);
-    if (pos === 2) {
-      // Only the light needs the low-resolution buffer. At rest clip the
-      // foreground with the source paths so the tails stay crisp on retina.
-      c.fillStyle = 'black';
-      c.fillRect(0, 0, canvas.width, canvas.height);
-      c.globalAlpha = .25;
-      c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
-      c.globalAlpha = 1;
-      const mask = new Path2D();
-      const scale = canvas.width / 400;
-      mask.addPath(outlines[0], { a: scale, d: scale, e: ax * canvas.width, f: ay * canvas.height });
-      mask.addPath(outlines[1], { a: scale, d: scale, e: bx * canvas.width, f: by * canvas.height });
-      c.save();
-      c.clip(mask);
-      c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
-      c.restore();
-    } else c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+    c.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   };
 }

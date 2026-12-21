@@ -24,15 +24,15 @@
     font: 400 13px/1.4 var(--speaker-font);
     letter-spacing: .05em;
   }
-  & button:not(.primary-button, .icon-button) {
+  & :is(.pin, .axis) {
     background: none;
     border: none;
     color: inherit;
     padding: 0;
-    min-height: 44px;
+    min-height: var(--tap-target);
     transition: opacity .18s, scale .14s;
   }
-  & button:not(.primary-button, .icon-button):active { scale: .96; }
+  & :is(.pin, .axis):active { scale: .96; }
   & footer { padding: 0 var(--gutter) var(--bottom); }
 
   .volume-scene {
@@ -52,7 +52,7 @@
     left: 0;
     translate: -50% -50%;
     pointer-events: auto;
-    min-width: 44px;
+    min-width: var(--tap-target);
   }
   .axis {
     display: flex;
@@ -68,8 +68,7 @@
   .axes[data-moving] button { pointer-events: none; }
   .axis span { color: var(--secondary); }
   .axis strong { font-size: 13px; font-weight: 400; letter-spacing: 0; }
-  .axis small { font-size: inherit; }
-  & .pin { display: grid; place-items: center; width: 48px; height: 48px; }
+  & .pin { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); }
   .pin i {
     width: 24px;
     height: 24px;
@@ -91,7 +90,6 @@
   .axis:focus-visible + .pin i { outline: 2px solid white; outline-offset: 4px; }
   @media (hover: hover) and (pointer: fine) {
     .axis:hover + .pin i, .pin:hover i { background-color: rgb(68 68 75 / 68%); scale: 1.06; }
-    .switch button:hover { opacity: .72; }
   }
   .axis:active + .pin i, .pin:active i { background-color: rgb(20 20 24 / 72%); scale: .94; }
   @media (prefers-reduced-transparency: reduce) {
@@ -118,8 +116,8 @@
 
   & .back {
     position: absolute;
-    top: max(var(--scene-gutter), var(--safe-top));
-    left: var(--scene-gutter);
+    top: var(--scene-top);
+    left: var(--nav-inset);
     z-index: 2;
   }
   &.detail .volume-scene { cursor: ew-resize; }
@@ -132,11 +130,11 @@
     opacity: 0;
     transition: opacity .46s ease;
   }
-  &.detail .volume-scene::after { opacity: 1; }
+  &.detail .volume-scene::after { opacity: var(--profile-chrome, 1); }
   .volume-detail {
-    --score-height: 48px;
+    --score-height: var(--control-height);
     position: absolute;
-    inset: auto 0 calc(var(--bottom) + 53px + clamp(30px, 7dvh, 70px));
+    inset: auto 0 calc(var(--bottom) + var(--action-height) + clamp(30px, 7dvh, 70px));
     padding: 0 var(--gutter);
     pointer-events: none;
     transition: visibility .28s;
@@ -168,7 +166,7 @@
   .switch {
     display: flex;
     position: absolute;
-    inset: 0 var(--gutter) auto;
+    inset: 0 var(--nav-inset) auto;
     height: var(--score-height);
     align-items: center;
     justify-content: space-between;
@@ -186,7 +184,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     & .back {
-      transition: display .24s allow-discrete, opacity .24s ease, scale .15s var(--dialogue-ease), border-color .14s ease;
+      transition: display .24s allow-discrete, opacity .24s ease, var(--control-transition);
     }
     & .back[hidden] { opacity: 0; }
     @starting-style { & .back:not([hidden]) { opacity: 0; } }
@@ -208,7 +206,7 @@
 }
 .profile-screen:not([data-no-portrait]) .profile-heading {
   --edge-inset: calc(-1 * var(--scene-top)) calc(4px - var(--scene-gutter)) -6px;
-  margin-inline: calc(var(--scene-gutter) - 4px);
+  margin-inline: calc(var(--scene-gutter) - var(--nav-edge));
 }
 .space-shell[data-view="profile"] .profile-screen:not([data-no-portrait]) ~ .space-tabs {
   --edge-inset: -16px 0 calc(-1 * var(--space-tab-bottom));
@@ -220,8 +218,7 @@
   height: auto;
 }
 #profile-chart .back {
-  top: -48px;
-  left: calc(var(--scene-gutter) - 4px);
+  top: calc(-1 * var(--control-height));
   z-index: 4;
 }
 #profile-chart .volume-detail { bottom: clamp(14px, 4dvh, 34px); }
@@ -235,4 +232,5 @@
   #profile-start-quiz, .volume-hint:not(.used), .volume-detail, .back) {
   opacity: var(--profile-chrome);
 }
-#profile-screen[data-forming] .axes { transition: none; }
+#profile-screen[data-forming] :is(.axes, .volume-hint, .back),
+#profile-screen[data-forming] .volume-scene::after { transition: none; }

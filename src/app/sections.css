@@ -21,23 +21,15 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: var(--scene-top) -4px 0;
+  margin: var(--scene-top) calc(-1 * var(--nav-edge)) 0;
 }
 .profile-screen:focus { outline: none; }
-.profile-login { width: 72px; margin-left: auto; }
-.profile-heading .nav-button { border-width: .5px; }
-@media (resolution < 2dppx) {
-  .profile-heading .nav-button { border-color: rgb(255 255 255 / 25%); }
-}
-.profile-settings { padding-inline: 17px; }
-/* In a detail view, reserve the leading 48px for the map's back button. */
-.profile-screen:has(#profile-chart.detail) .profile-settings:not(:only-child) { translate: 56px 0; }
-@media (max-width: 332px) {
-  .profile-settings { padding-inline: 11px; }
-  .profile-login { width: 58px; }
+.profile-login { margin-left: auto; }
+.profile-screen:has(#profile-chart.detail) .profile-settings:not(:only-child) {
+  translate: calc(var(--control-height) + var(--nav-gap)) 0;
 }
 .profile-screen[data-no-portrait] {
-  inset-block-end: calc(var(--space-tab-bottom) + 52px);
+  inset-block-end: calc(var(--space-tab-bottom) + var(--tap-target) + 8px);
   padding-bottom: 8px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

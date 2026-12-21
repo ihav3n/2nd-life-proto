@@ -36,7 +36,7 @@ test('the interactive portrait keeps all six scores without WebGL', async ({ pag
   const portrait = page.frameLocator('iframe').locator('#profile-chart');
   const chart = portrait.locator('.volume-scene canvas');
   await expect(chart).toBeVisible();
-  await expect(portrait.locator('.axis strong')).toHaveText(['58%', '67%', '84%', '30%', '37%', '60%']);
+  await expect(portrait.locator('.axis strong')).toHaveText(['58', '67', '84', '30', '37', '60']);
   await expect(portrait.locator('.pin')).toHaveCount(6);
   expect(await chart.evaluate(canvas =>
     canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3],
@@ -122,4 +122,22 @@ test('onboarding draws both sides of the conversation without WebGL', async ({ p
     return Math.min(violet, sky) / (width * height);
   })).toBeGreaterThan(.01);
   await expect(page.locator('.onboarding-gloss')).toHaveCount(0);
+});
+
+test('review colors respect reduced motion and stop when returning to cases without WebGL', async ({ page }) => {
+  await page.goto('/?desk=1&scene=review');
+  const phone = page.frameLocator('iframe');
+  const material = phone.locator('.mode-material');
+  await expect(material.locator('canvas')).toHaveCount(0);
+  const playback = () => material.evaluate(node =>
+    node.getAnimations().find(animation => animation.id === 'review-colors')?.playState ?? 'absent');
+  const color = () => material.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+  await expect.poll(playback).toBe('paused');
+  const initial = await color();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(playback).toBe('running');
+  await expect.poll(color).not.toBe(initial);
+  await phone.getByRole('button', { name: 'К другим кейсам' }).click();
+  await expect.poll(playback).toBe('absent');
+  await expect(phone.locator('#case-carousel')).toBeFocused();
 });

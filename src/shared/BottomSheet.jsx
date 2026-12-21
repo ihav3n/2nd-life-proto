@@ -1,5 +1,5 @@
-import { useSheetDrag } from '../../shared/use-sheet-drag.js';
-import { SheetHeader } from '../../shared/SheetHeader.jsx';
+import { useSheetDrag } from './use-sheet-drag.js';
+import { SheetHeader } from './SheetHeader.jsx';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const offscreen = 'translateY(calc(100% + var(--sheet-inset) + var(--sheet-lift)))';
@@ -75,7 +75,7 @@ function track(d, delta) {
   d.shell.style.setProperty('--sheet-depth', 1 - offset / d.travel);
 }
 
-export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action, keyboard, onClose }) {
+export function BottomSheet({ id, title, closeLabel, sheetRef, children, action, keyboard, onClose }) {
   const drag = useSheetDrag({
     start(header) {
       const dialog = header.closest('dialog');
@@ -94,7 +94,7 @@ export function ProfileSheet({ id, title, closeLabel, sheetRef, children, action
   });
 
   return (
-    <dialog id={id} ref={sheetRef} className="profile-sheet" aria-labelledby={id + '-title'}
+    <dialog id={id} ref={sheetRef} className="bottom-sheet" aria-labelledby={id + '-title'}
       onClose={onClose}
       onCancel={event => { event.preventDefault(); closeSheet(event.currentTarget); }}
       onClick={event => { if (event.target === event.currentTarget) closeSheet(event.currentTarget); }}>

@@ -9,7 +9,6 @@ const maxDpr = bufferDpr > 0 ? Math.min(1.25, bufferDpr) : 1.25;
 // The cloud is sampled with linear filtering and contains only soft details.
 const cloudResolution = Math.min(256, Math.max(1, Math.round(size * maxDpr)));
 const fallbackResolution = Math.min(160, cloudResolution);
-const bubbleDpr = bufferDpr > 0 ? Math.min(2, bufferDpr) : 2;
 let introFields;
 
 // The controller owns the canvas inside an empty React host. A canvas with a
@@ -27,11 +26,10 @@ export function createIntroRenderer(canvas, overrides) {
   let gpu;
   let render;
   let lastFrame;
-  let detailed = false;
 
   function resize() {
-    const dpr = Math.min(detailed ? bubbleDpr : maxDpr, window.devicePixelRatio || 1);
-    const side = Math.min(detailed ? 768 : 448, Math.max(1, Math.round(canvas.clientWidth * dpr)));
+    const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
+    const side = Math.min(448, Math.max(1, Math.round(canvas.clientWidth * dpr)));
     if (canvas.width !== side) canvas.width = side;
     if (canvas.height !== side) canvas.height = side;
   }
@@ -80,14 +78,6 @@ export function createIntroRenderer(canvas, overrides) {
     resize,
     setPalettes,
     draw(position, elapsed, time, questionTime, fullScale) {
-      // Spend the extra pixels on the silhouette only, keeping the expensive
-      // volume pass fixed. Hysteresis avoids reallocations during a reversal.
-      const distance = Math.abs(position - 2);
-      const sharp = distance < (detailed ? .7 : .5);
-      if (sharp !== detailed) {
-        detailed = sharp;
-        resize();
-      }
       const state = duet(position, elapsed, time, fullScale);
       state.palettes = palettes;
       lastFrame = [position, time, state, questionTime];

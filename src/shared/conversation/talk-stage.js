@@ -70,6 +70,7 @@ export function mountTalkStage(screen, transcript) {
       copy.removeAttribute('id');
       copy.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
       copy.setAttribute('aria-hidden', 'true');
+      copy.inert = true;
       copy.classList.add('talk-flight');
       copy.style.top = `${rect.top - scene.top}px`;
       copy.style.left = `${rect.left - scene.left}px`;
