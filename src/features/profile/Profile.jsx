@@ -14,7 +14,7 @@ export function Profile({ navigate }) {
       hidden
     >
       <AccountHeader navigate={navigate} />
-      <VolumePortrait id="profile-chart" showTitle={false} />
+      <VolumePortrait id="profile-chart" showTitle={false} withProgress />
       <section className="profile-empty" id="profile-empty" aria-labelledby="profile-empty-title" hidden>
         <div className="quiz-offer-stage">
           <ProfileInvitation id="profile-empty" />

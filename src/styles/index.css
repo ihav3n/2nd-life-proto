@@ -16,6 +16,7 @@
 @import '../features/onboarding/onboarding.css';
 @import '../features/profile/profile-quiz.css';
 @import '../features/profile/volume/volume.css';
+@import '../features/profile/volume/metric-progress.css';
 @import '../features/account/account.css';
 @import '../features/profile/profile-sheet.css';
 @import './controls.css';

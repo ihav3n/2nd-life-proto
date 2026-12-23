@@ -9,7 +9,7 @@ import { loadOnboardingProgress, saveOnboardingProgress } from '../features/onbo
 import { CASE_CATEGORIES, INTRO_CASE_ID } from '../features/practice/home-data.js';
 import { previewScene } from '../preview/preview-environment.js';
 import { getIdentity } from '../features/account/identity.js';
-import { loadPortrait, savePortrait, scoreProfile } from '../features/profile/profile-quiz-data.js';
+import { loadPortrait, savePortrait, saveQuizResult, scoreProfile } from '../features/profile/profile-quiz-data.js';
 import { mountProfileQuiz } from '../features/profile/profile-quiz.js';
 import { mountDemoReply } from '../shared/conversation/demo-reply.js';
 import { mountTalkStage } from '../shared/conversation/talk-stage.js';
@@ -489,8 +489,7 @@ export function mountApp(model) {
     onFinish(portrait, panel) {
       if (quizFromOnboarding) updateOnboardingProgress('complete');
       if (portrait) {
-        savePortrait(portrait);
-        spaces.setPortrait(portrait);
+        spaces.setPortrait(saveQuizResult(portrait));
       } else if (quizReturn === 'chooser') {
         // Skipping the introduction hides older scores. Cancelling a retake keeps them visible.
         const previous = loadPortrait();
@@ -508,8 +507,11 @@ export function mountApp(model) {
     },
   });
   const previewPortrait = preview === 'portrait' || standReplay === 'to-profile';
-  spaces.setPortrait(previewPortrait && (!savedPortrait || savedPortrait.skipped)
-    ? scoreProfile([2, 0, 2, 0, 2], savedPortrait?.pronouns ?? getIdentity().pronouns ?? '') : savedPortrait);
+  // Only the stand's sample portrait has a synthetic comparison.
+  spaces.setPortrait(previewPortrait && (!savedPortrait || savedPortrait.skipped) ? {
+    ...scoreProfile([2, 0, 2, 0, 2], savedPortrait?.pronouns ?? getIdentity().pronouns ?? ''),
+    previousMetrics: scoreProfile([0, 0, 2, 3, 2], '').metrics,
+  } : savedPortrait);
   spaces.setIntroProgress(onboardingProgress?.status);
   onboardingController = mountOnboarding({
     onComplete: () => startQuiz('chooser', true),

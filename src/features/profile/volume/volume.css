@@ -201,7 +201,8 @@
   margin-bottom: clamp(12px, 12dvh - 52px, 48px);
 }
 .profile-screen:not([data-no-portrait]) {
-  padding: 0 0 calc(var(--space-tab-bottom) + 62px);
+  --tab-room: calc(var(--space-tab-bottom) + 62px);
+  padding: 0 0 var(--tab-room);
   gap: 0;
 }
 .profile-screen:not([data-no-portrait]) .profile-heading {
@@ -221,7 +222,6 @@
   top: calc(-1 * var(--control-height));
   z-index: 4;
 }
-#profile-chart .volume-detail { bottom: clamp(14px, 4dvh, 34px); }
 #profile-chart .volume-hint { padding-bottom: 12px; }
 @media (max-height: 640px) {
   #profile-chart .volume-hint { padding-bottom: 3px; }

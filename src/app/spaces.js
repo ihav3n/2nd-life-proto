@@ -110,6 +110,12 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     });
   }
 
+  function syncTabs() {
+    tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(scene.current)
+      || (scene.current === 'profile' && profileChart.classList.contains('detail'));
+    tabs.inert = tabs.hidden;
+  }
+
   function render(destination, { focus = true, item, background, catalog, fromTab }) {
     const from = scene.current;
     if (['case', 'review'].includes(from) && !['case', 'review'].includes(destination)) closeCase();
@@ -119,8 +125,7 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     scene.show(destination, background);
     if (destination === 'review') review.show(item);
     resizeProfileEditor();
-    tabs.hidden = !['chooser', 'practice', 'profile', 'reflection'].includes(destination);
-    tabs.inert = tabs.hidden;
+    syncTabs();
     artwork.setDialogue(destination === 'case');
 
     if (destination === 'case') {
@@ -395,6 +400,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
     profileEditButton.focus({ preventScroll: true });
     show('profile-edit');
   });
+  // Native metric scrolling owns the trackpad while the mode tabs are hidden.
+  profile.addEventListener('wheel', event => {
+    if (tabs.hidden) event.stopImmediatePropagation();
+  }, { passive: true });
   editor.addEventListener('close', resizeProfileEditor);
   profileForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -647,7 +656,10 @@ export function mountSpaces({ model, casePanel, openCase, closeCase, onStartQuiz
       profileView = undefined;
       profilePronouns = saved?.pronouns;
       if (!portrait) return;
-      profileView = mountPortrait(profileChart, portrait.metrics);
+      profileView = mountPortrait(profileChart, portrait.metrics, {
+        previousMetrics: portrait.previousMetrics,
+        onDetailChange: syncTabs,
+      });
     },
     clearBackdrop: scene.clearBackdrop,
   };
