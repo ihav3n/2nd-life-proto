@@ -88,6 +88,12 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     await expect(detail.locator('h2')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.meaning')).toHaveCSS('font-family', /JetBrains Mono/);
     await expect(detail.locator('.score')).toHaveText(scores.at(-1));
+    if (prefix === 'profile') {
+      await expect(chart.locator('.metric-progress')).toContainText('Первый результат');
+      await expect(chart.locator('.metric-cue')).toBeInViewport({ ratio: 1 });
+    } else {
+      await expect(chart.locator('.metric-progress, .metric-cue')).toHaveCount(0);
+    }
     await chart.getByRole('button', { name: 'Предыдущее качество' }).click();
     await expect(detail.locator('.score')).toHaveText(scores[0]);
     await chart.locator('.back').click();
@@ -96,6 +102,44 @@ test('quiz and profile show the same six interactive scores without overlap at 3
     if (settingsBox) expect(await settings.boundingBox()).toEqual(settingsBox);
     if (prefix === 'quiz-result') await chart.locator('#quiz-done').click();
   }
+});
+
+test('profile compares completed quizzes across reloads and keeps progress open between qualities', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openPractice(page);
+  const profile = page.locator('[data-space="profile"]');
+  const chart = page.locator('#profile-chart');
+  const finishQuiz = async choices => {
+    for (const choice of choices) await page.locator('#quiz-answers button').nth(choice).click();
+    await page.locator('#quiz-done').click();
+    await expect(chart).toBeVisible();
+  };
+  await profile.click();
+  await page.locator('#profile-start-quiz').click();
+  await finishQuiz([0, 0, 0, 2, 3, 2]);
+  await page.locator('#profile-edit-button').click();
+  await page.locator('#profile-retake').click();
+  await finishQuiz([0, 2, 0, 2, 0, 2]);
+  await page.reload();
+  await profile.click();
+  await chart.locator('.axis').first().click();
+  await page.keyboard.press('PageDown');
+  await expect(chart.locator('.metric-previous')).toHaveText('Прошлый тест · 46');
+  await expect(chart.locator('.metric-current')).toHaveText('Сейчас · 58');
+  const guidance = chart.locator('.metric-guidance');
+  const exercises = new Set();
+  const arrows = chart.locator('.switch');
+  const position = await arrows.boundingBox();
+  for (const delta of ['+12 баллов', '+11 баллов', '+19 баллов', '−20 баллов', 'Без изменений', '+7 баллов']) {
+    await expect(chart.locator('.metric-change')).toHaveText(delta);
+    await expect(guidance).toBeInViewport({ ratio: 1 });
+    expect((await arrows.boundingBox()).y).toBeCloseTo(position.y, 0);
+    exercises.add(await guidance.innerText());
+    await page.keyboard.press('ArrowLeft');
+  }
+  expect(exercises.size).toBe(6);
+  await page.keyboard.press('Home');
+  await expect(chart.locator('.metric-cue')).toBeInViewport({ ratio: 1 });
 });
 
 test('an incomplete render target leaves usable fallback artwork', async ({ page }) => {
@@ -177,6 +221,7 @@ test('portrait detail follows the visible neighbors with arrows and swipe', asyn
   await page.mouse.move(x - 64, y, { steps: 4 });
   await page.mouse.up();
   await expect(detail.locator('h2')).toHaveText('Эмоциональный интеллект');
+  await expect(page.frameLocator('iframe').locator('#space-tabs')).toBeHidden();
 });
 
 test('the stand adjusts portrait guides live and restores the original layout after reset', async ({ page }) => {

@@ -92,13 +92,19 @@ export function scoreProfile(choices, pronouns) {
   return { metrics, pronouns, attachmentType, partnerType: partnerFor[attachmentType] };
 }
 
+function validMetrics(metrics) {
+  return PROFILE_METRICS.every((key) => {
+    const value = metrics?.[key];
+    return Number.isInteger(value) && value >= 10 && value <= 90;
+  });
+}
+
 export function loadPortrait() {
   try {
     const result = JSON.parse(getProgressItem(storageKey));
-    return PROFILE_METRICS.every((key) => {
-      const value = result?.metrics?.[key];
-      return Number.isInteger(value) && value >= 10 && value <= 90;
-    }) ? result : null;
+    if (!validMetrics(result?.metrics)) return null;
+    if (!validMetrics(result.previousMetrics)) delete result.previousMetrics;
+    return result;
   } catch {
     return null;
   }
@@ -107,4 +113,12 @@ export function loadPortrait() {
 export function savePortrait(portrait) {
   try { setProgressItem(storageKey, JSON.stringify(portrait)); }
   catch { /* The current session can show the result without storage. */ }
+}
+
+export function saveQuizResult(portrait) {
+  // Skipping the introduction only hides the last completed result.
+  const previous = loadPortrait();
+  const result = previous ? { ...portrait, previousMetrics: previous.metrics } : portrait;
+  savePortrait(result);
+  return result;
 }

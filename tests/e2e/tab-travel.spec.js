@@ -8,6 +8,7 @@ const fadeOpacity = locator => locator.evaluate(node => Number(getComputedStyle(
 async function openWithPortrait(page) {
   await page.addInitScript(() => localStorage.setItem('uptou-profile-portrait', JSON.stringify({
     metrics: { u: 83, eq: 79, sg: 69, tp: 58, sm: 71, au: 87 },
+    previousMetrics: { u: 76, eq: 77, sg: 68, tp: 55, sm: 69, au: 86 },
   })));
   await openPractice(page);
 }
@@ -46,36 +47,69 @@ test('a tab-bar drag separates the drop and portrait before revealing profile co
   await expect(page.locator('#mode-selection')).toHaveCSS('scale', 'none');
 });
 
-test('leaving a profile detail clears its shading and keeps the selection on return', async ({ page }) => {
+test('profile detail hides tabs until back restores the overview and tab navigation', async ({ page }) => {
   await openWithPortrait(page);
   const chart = page.locator('#profile-chart');
+  const tabs = page.locator('#space-tabs');
   const shading = () => chart.locator('.volume-scene').evaluate(node => getComputedStyle(node, '::after').opacity);
   const selection = chart.locator('.readout[aria-hidden="false"] h2');
   await page.locator('[data-space="profile"]').click();
-  await chart.getByRole('button', { name: /^Стратегия,/ }).click();
+  const strategy = chart.getByRole('button', { name: /^Стратегия,/ });
+  await strategy.click();
   await expect(selection).toHaveText('Стратегия');
+  await expect(tabs).toBeHidden();
   await expect.poll(shading).toBe('1');
 
-  const tabs = await page.locator('#space-tabs').boundingBox();
-  const y = tabs.y + tabs.height / 2;
-  await page.mouse.move(196, y);
-  await page.mouse.down();
-  // The first fifth pulls back from the peak before the canvas moves sideways.
-  const map = chart.locator('.volume-scene');
-  const start = await map.boundingBox();
-  await page.mouse.move(162, y, { steps: 3 });
-  expect(Number(await shading())).toBeLessThan(1);
-  expect(Number(await shading())).toBeGreaterThan(0);
-  expect((await map.boundingBox()).x).toBeCloseTo(start.x, 0);
-  await page.mouse.move(112, y, { steps: 5 });
+  await chart.locator('.back').click();
+  await expect(strategy).toBeFocused();
+  await expect(tabs).toBeVisible();
   await expect.poll(shading).toBe('0');
-  expect((await map.boundingBox()).width).toBeLessThan(start.width);
-  await page.mouse.up();
+  await page.locator('[data-space="practice"]').click();
+  await expect(page.locator('#space-shell')).toHaveAttribute('data-view', 'chooser');
   await expect(chart).toBeHidden();
   await page.locator('[data-space="profile"]').click();
-  await expect(selection).toBeVisible();
-  await expect(selection).toHaveText('Стратегия');
-  await expect.poll(shading).toBe('1');
+  await expect(strategy).toBeInViewport();
+  await expect(selection).toHaveCount(0);
+  await expect.poll(shading).toBe('0');
+});
+
+test('the progress cue scrolls to the selected metric and arrows update the comparison in place', async ({ page }) => {
+  await openWithPortrait(page);
+  await page.locator('[data-space="profile"]').click();
+  const chart = page.locator('#profile-chart');
+  const scroll = chart.locator('.metric-scroll');
+  const progress = chart.locator('.metric-progress');
+  const guidance = progress.locator('.metric-guidance');
+  const cue = chart.locator('.metric-cue');
+  await chart.locator('.axis').filter({ hasText: 'Уверенность' }).click();
+  await expect(cue).toBeInViewport({ ratio: 1 });
+  await expect(scroll).toHaveJSProperty('scrollTop', 0);
+  await cue.click();
+  await expect.poll(() => scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect(progress).toContainText('+7');
+  await expect(guidance).toBeInViewport({ ratio: 1 });
+  await expect(guidance).toHaveText(/\S/);
+  const advice = await guidance.innerText();
+
+  await chart.locator('.switch button').first().click();
+  await expect(chart.locator('.readout[aria-hidden="false"] h2')).toHaveText('Эмоциональный интеллект');
+  await expect(progress).toContainText('+2');
+  await expect(guidance).not.toHaveText(advice);
+  await expect(guidance).toHaveText(/\S/);
+  await expect(guidance).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#space-tabs')).toBeHidden();
+  await chart.locator('.back').click();
+  await expect(chart.locator('.axis').nth(1)).toBeFocused();
+  await chart.locator('.axis').nth(1).click();
+  await expect(scroll).toHaveJSProperty('scrollTop', 0);
+  await expect(cue).toBeInViewport({ ratio: 1 });
+
+  await scroll.hover();
+  await page.mouse.wheel(0, 700);
+  await expect(guidance).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, -700);
+  await expect(scroll).toHaveJSProperty('scrollTop', 0);
+  await expect(chart.locator('.readout[aria-hidden="false"] h2')).toHaveText('Эмоциональный интеллект');
 });
 
 test('a profile swipe reveals the portrait separately and can be reversed', async ({ page }) => {

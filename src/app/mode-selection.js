@@ -1,4 +1,4 @@
-import { mountPracticePager } from './practice-pager.js';
+import { mountVerticalPager } from '../shared/vertical-pager.js';
 import { modePalettes } from '../entity/mode-appearance.js';
 
 export const modes = [
@@ -101,7 +101,9 @@ export function mountModeSelection(onScroll) {
       caseCarousel.inert = entry < .16;
     }
   }
-  const settle = mountPracticePager(screen, scroll, () => layout.distance, update);
+  const settle = mountVerticalPager(screen, scroll, () => layout.distance, update, {
+    ignoreSelector: '.case-copy[data-scrollable]', allowPullDown: true,
+  });
   openTarget.addEventListener('click', () => toShelf());
   function toShelf(instant = false) {
     settle(1, instant);

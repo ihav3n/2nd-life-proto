@@ -2,7 +2,9 @@ import { catalogDuration, catalogEasing, motionTime } from '../preview/preview-t
 
 // Keep the two native scroll positions for focus, accessibility and tab travel.
 // Once the axis is known, one clock drives the shelf and the fixed artwork.
-export function mountPracticePager(screen, scroll, distance, paint) {
+export function mountVerticalPager(screen, scroll, distance, paint, {
+  signal, ignoreSelector, allowPullDown = false,
+} = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
   let destination;
@@ -59,15 +61,20 @@ export function mountPracticePager(screen, scroll, distance, paint) {
     frame = requestAnimationFrame(tick);
   }
 
+  signal?.addEventListener('abort', () => {
+    stopFrame();
+    endPaging();
+  }, { once: true });
+
   screen.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || screen.inert ||
-      event.target.closest('.case-copy[data-scrollable]')) return;
+      (ignoreSelector && event.target.closest(ignoreSelector))) return;
     // Grab the position already on screen before deciding the gesture axis.
     const resume = destination;
     stopFrame();
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
       from: scroll.scrollTop, resume };
-  });
+  }, { signal });
   screen.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
@@ -85,7 +92,7 @@ export function mountPracticePager(screen, scroll, distance, paint) {
       drag.active = true;
       screen.setAttribute('data-paging', '');
       // Accept a pull down on the landing screen as well as a forward scroll.
-      drag.sign = drag.from === 0 && dy < 0 ? -1 : 1;
+      drag.sign = allowPullDown && drag.from === 0 && dy < 0 ? -1 : 1;
       drag.delta = 0;
     }
     const delta = dy * drag.sign;
@@ -98,7 +105,7 @@ export function mountPracticePager(screen, scroll, distance, paint) {
         if (drag?.active) move(drag.from + drag.delta);
       });
     }
-  });
+  }, { signal });
   function release(event) {
     if (drag?.id !== event.pointerId) return;
     const gesture = drag;
@@ -117,14 +124,14 @@ export function mountPracticePager(screen, scroll, distance, paint) {
     const target = commit ? Number(delta > 0) : gesture.resume ?? Math.round(from / distance());
     settle(target, false, velocity);
   }
-  screen.addEventListener('pointerup', release);
-  screen.addEventListener('pointercancel', release);
+  screen.addEventListener('pointerup', release, { signal });
+  screen.addEventListener('pointercancel', release, { signal });
   screen.addEventListener('lostpointercapture', event => {
     if (event.target === screen) release(event);
-  });
+  }, { signal });
   screen.addEventListener('wheel', event => {
     if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
-      event.target.closest('.case-copy[data-scrollable]')) return;
+      (ignoreSelector && event.target.closest(ignoreSelector))) return;
     event.preventDefault();
     if (event.timeStamp - wheelTime > 140 || wheelDelta * event.deltaY < 0) {
       wheelDelta = 0;
@@ -136,12 +143,12 @@ export function mountPracticePager(screen, scroll, distance, paint) {
       wheelCommitted = true;
       settle(Number(wheelDelta > 0));
     }
-  }, { passive: false });
+  }, { passive: false, signal });
   scroll.addEventListener('keydown', event => {
     if (keys.has(event.key)) {
       event.preventDefault();
       settle(keys.get(event.key));
     }
-  });
+  }, { signal });
   return settle;
 }

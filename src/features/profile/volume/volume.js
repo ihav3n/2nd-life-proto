@@ -6,6 +6,7 @@ import { observeProfileSettings } from './observe-settings.js';
 import { profileAxes as axesData } from '../profile-axes.js';
 import { prepareWave, sweepDuration } from '../portrait-wave.js';
 import { createTerrain, axis, step } from './terrain.js';
+import { mountMetricProgress } from './metric-progress.js';
 
 const descriptions = [
   'Прямо говорить о том, что вам подходит, даже когда близкие ждут другого ответа.',
@@ -26,14 +27,13 @@ export async function presentPortrait(stage, question, portrait, metrics, origin
   return view;
 }
 
-export function mountPortrait(portrait, metrics, transition) {
+export function mountPortrait(portrait, metrics, { question, wave, previousMetrics, onDetailChange } = {}) {
   const $ = selector => portrait.querySelector(selector);
   const scene = $('.volume-scene'), canvas = $('canvas'), ctx = canvas.getContext('2d');
   const detail = $('.volume-detail'), back = $('.back'), axes = $('.axes');
   const profileAxes = axesData.map(([key,name]) => [key,name,metrics[key]]);
   const title = $('header'), hint = $('.volume-hint'), footer = $('footer');
-  const { question, wave } = transition ?? {};
-  let arriving = Boolean(transition), elapsed = 0;
+  let arriving = Boolean(question), elapsed = 0;
   let terrain;
   const events = new AbortController();
   const { signal } = events;
@@ -124,6 +124,26 @@ export function mountPortrait(portrait, metrics, transition) {
   let centerY;
   const focus = [spring(0),spring(0),spring(0)];
   const springs = [angle,pitch,zoom,...focus,relief,controls];
+  const scroll = $('.metric-scroll');
+  const liftPeak = spring(0);
+  const retreat = spring(0);
+  const progress = scroll && mountMetricProgress(scroll, {
+    signal, previousMetrics,
+    onScroll(offset, fraction, peakSpace) {
+      liftPeak.goal = offset / 2;
+      retreat.goal = lowMotion.matches ? 0 : fraction;
+      if (active !== null) {
+        // Track the finger directly. On Back, hand both offsets to the zoom springs.
+        liftPeak.value = liftPeak.goal;
+        retreat.value = retreat.goal;
+        liftPeak.velocity = retreat.velocity = 0;
+        scene.style.setProperty('--peak-space', peakSpace + 'px');
+      }
+      drawTime = -Infinity;
+      schedule();
+    },
+  });
+  if (progress) springs.push(liftPeak, retreat);
   let travelTime = 1;
   function turnTo(target) {
     const turn = 2 * Math.PI;
@@ -227,10 +247,10 @@ export function mountPortrait(portrait, metrics, transition) {
     const elevation = mix(mix(1.12, pitch.value, formation), 1.46, near);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const tilt = Math.sin(elevation), lift = Math.cos(elevation);
-    const scale = radius*(1+z*1.14) * (.8*Math.hypot(w,h)/radius)**near;
+    const scale = radius*(1+z*(1.14 - retreat.value * .46)) * (.8*Math.hypot(w,h)/radius)**near;
     const fx=focus[0].value, fy=focus[1].value, fz=focus[2].value;
     const cx = w/2 - z*(fx*c-fy*s)*scale;
-    const cy = mix(mix(midY,centerY,z),h/2,near) - z*((fx*s+fy*c)*tilt-fz*lift)*scale;
+    const cy = mix(mix(midY,centerY - liftPeak.value,z),h/2,near) - z*((fx*s+fy*c)*tilt-fz*lift)*scale;
     const { project, corner, glow } = drawRelief(ctx, terrain, {
       c, s, tilt, lift, cx, cy, scale, w, h, zoom: z, near,
     }, phase, grid);
@@ -389,6 +409,8 @@ export function mountPortrait(portrait, metrics, transition) {
     detail.inert=false;
     back.hidden=false;
     portrait.classList.add('detail');
+    progress?.show(axesData[active][0], profileAxes[active][2]);
+    if (entering) onDetailChange?.();
     axes.inert=true;
     if(entering) back.focus({preventScroll:true});
     turnTo((3-active)*step);
@@ -414,6 +436,8 @@ export function mountPortrait(portrait, metrics, transition) {
     detail.inert=back.hidden=true;
     readouts[previous].setAttribute('aria-hidden','true');
     portrait.classList.remove('detail');
+    progress?.close();
+    onDetailChange?.();
     axes.inert=false;
     buttons[previous].button.focus({preventScroll:true});
     schedule();
@@ -426,8 +450,13 @@ export function mountPortrait(portrait, metrics, transition) {
   listen($('.switch button:first-child'), 'click', () => browse(-1));
   listen($('.switch button:last-child'), 'click', () => browse(1));
   listen(portrait, 'keydown', e=>{
-    if (arriving) return;
+    if (arriving || e.defaultPrevented) return;
     if(e.key==='Escape') return overview();
+    if (progress && active !== null && ['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      progress.moveTo(['ArrowDown','PageDown','End'].includes(e.key));
+      return;
+    }
     const dir = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
     if (!dir) return;
     e.preventDefault();
@@ -440,22 +469,27 @@ export function mountPortrait(portrait, metrics, transition) {
     buttons[mod(i===-1 ? 0 : i+dir)].button.focus({preventScroll:true});
   });
 
-  listen(scene, 'pointerdown',e=>{
+  listen(portrait, 'pointerdown',e=>{
     if (!e.isPrimary || e.button!==0) return;
+    if (!scene.contains(e.target) && !(scroll?.contains(e.target) && !e.target.closest('button'))) return;
     blockClick=false;
     const control = e.target.closest('button');
     drag={id:e.pointerId,control,x:e.clientX,y:e.clientY,start:angle.value,destination:angle.goal,pitch:pitch.value,
       previous:e.clientX,time:e.timeStamp,speed:0,moved:false};
-    (control ?? scene).setPointerCapture(e.pointerId);
+    (control ?? (active !== null && scroll ? scroll : scene)).setPointerCapture(e.pointerId);
     if (active===null) {
       angle.goal=angle.value;
       angle.velocity=0;
     }
   });
-  listen(scene, 'pointermove',e=>{
+  listen(portrait, 'pointermove',e=>{
     if (!drag || e.pointerId!==drag.id) return;
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<8) return;
+    if (progress && active !== null && !drag.moved && Math.abs(dy) > Math.abs(dx)) {
+      drag = null;
+      return;
+    }
     if (!drag.moved) {
       // A previous swipe can still be settling while the finger rests on the map.
       drag.start = angle.value;
@@ -511,7 +545,7 @@ export function mountPortrait(portrait, metrics, transition) {
     pitch.goal=clamp(pitch.value,.57,1);
     schedule();
   }
-  for (const type of ['pointerup','pointercancel','lostpointercapture']) listen(scene, type,release);
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) listen(portrait, type,release);
   listen(scene, 'click', e=>{if(blockClick && e.detail) e.stopPropagation();},true);
   const observer = new ResizeObserver(measure);
   observer.observe(scene);
@@ -544,6 +578,7 @@ export function mountPortrait(portrait, metrics, transition) {
     axes.replaceChildren();
     $('.readouts').replaceChildren();
     portrait.classList.remove('detail');
+    onDetailChange?.();
     hint.classList.remove('used');
     axes.inert = false;
     detail.inert = back.hidden = true;
