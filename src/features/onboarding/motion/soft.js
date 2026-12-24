@@ -49,10 +49,13 @@ export function softRenderer(canvas, fields, maxResolution) {
     const blend = mix(.085, .04, reply);
     const speech = dialog * (1 - reply);
     const warp = 1 - speech;
-    const focused = dialog * (1 - ease(3, 4, pos));
     const { left, right, light, merge, depth, scale } = state;
+    const softDrop = min(1, start + reply);
+    const reflection = ease(3, 4, pos) * (1 - ease(4, 5, pos));
+    const sunrise = ease(4, 5, pos);
     const feather = mix(.013 + .010 * start + .015 * shift + .001 * dialog, .013 + .017 * depth, reply);
-    const edgeWidth = max(mix(feather, .005, merge * focused), .75 / s);
+    const originalFeather = mix(.023 + .075 * start + .023 * shift, .029 + .014 * reflection + .009 * sunrise, reply);
+    const edgeWidth = max(mix(feather, originalFeather, softDrop), .75 / s);
     const colorMix = ease(0, .55, merge);
     const inside = ease(0.17, 0.9, depth);
     const contour = (x, y, offset) => {
@@ -107,7 +110,8 @@ export function softRenderer(canvas, fields, maxResolution) {
         }
         d += .031 * shift * (1 - dialog);
         const skin = ease(-edgeWidth, edgeWidth, d);
-        const fade = skin + (1 - skin) * exp(-max(0, -d) * 19) * .16;
+        const halo = (1 - skin) * exp(-max(0, -d) * 19) * .16;
+        const fade = skin + mix(halo, exp(-Math.abs(d) * 30) * .14, softDrop);
         const folds = .5 + .5 * sin(10 * cx + 3 * cos(cy * 7 + .81 * t) - t * .63);
         const temp = .5 + .5 * cos(cy * 11 - 8 * cx + 1.2 * sin(t * .95 + cx * 5));
         let tint = folds, glint = temp, shimmer = 0, shine = 0;
