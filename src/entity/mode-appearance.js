@@ -36,7 +36,7 @@ const focusedPractice = {
   },
 };
 
-const practiceMenuAppearance = focusedPractice;
+const practiceMenuAppearance = originalPractice;
 
 const reviewAppearance = {
   ...practiceMenuAppearance,
