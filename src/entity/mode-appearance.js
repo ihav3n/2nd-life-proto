@@ -8,7 +8,7 @@ export const modePalettes = {
 };
 
 // The volume and lens settings from before the contour was added.
-const originalDrop = {
+const originalVolume = {
   settings: {
     blobScale: 3.5,
     duration: 7,
@@ -18,12 +18,16 @@ const originalDrop = {
     softness: .34,
     surfaceFocus: 0,
     opal: 0,
-    chroma: .07,
     refraction: .85,
     glow: .8,
   },
   lighting: { intensity: .9, size: .35 },
   rotation: { speed: 18 },
+};
+
+const originalDrop = {
+  ...originalVolume,
+  settings: { ...originalVolume.settings, chroma: .07 },
 };
 
 const reviewAppearance = {
@@ -33,5 +37,7 @@ const reviewAppearance = {
 
 export function modeAppearance(mode) {
   if (mode === 'review') return reviewAppearance;
-  if (mode === 'practice' || mode === 'dialogue' || mode === 'reflection' || mode === 'profile') return originalDrop;
+  // Reflection and sign-up keep the base palette's color gain.
+  if (mode === 'reflection') return originalVolume;
+  if (mode === 'practice' || mode === 'dialogue' || mode === 'profile') return originalDrop;
 }
