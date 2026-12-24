@@ -25,7 +25,7 @@ const originalPractice = {
   rotation: { speed: 18 },
 };
 
-export const practiceMenuAppearance = {
+const focusedPractice = {
   ...originalPractice,
   settings: {
     ...originalPractice.settings,
@@ -36,14 +36,16 @@ export const practiceMenuAppearance = {
   },
 };
 
+const practiceMenuAppearance = focusedPractice;
+
 const reviewAppearance = {
   ...practiceMenuAppearance,
   settings: { ...practiceMenuAppearance.settings, chroma: .1 },
 };
 
 const reflectionAppearance = {
-  ...practiceMenuAppearance,
-  settings: { ...practiceMenuAppearance.settings, paletteTint: 1 },
+  ...focusedPractice,
+  settings: { ...focusedPractice.settings, paletteTint: 1 },
 };
 
 export function modeAppearance(mode, original = false) {
