@@ -61,7 +61,7 @@ export function mountStandTuning(panel, frame, { onScene, onReplay }) {
   const noOverrides = { settings: {}, lighting: {}, rotation: {} };
   const dropAppearance = () => comparing() || !target.material ? noOverrides : settings.drop.appearances[target.id];
   const dropDefault = (group, key, fallback) =>
-    modeAppearance(target.material, comparing())?.[group]?.[key] ?? fallback;
+    modeAppearance(target.material)?.[group]?.[key] ?? fallback;
   function showPalette(next) {
     target = next;
     refreshers.forEach(refresh => refresh());

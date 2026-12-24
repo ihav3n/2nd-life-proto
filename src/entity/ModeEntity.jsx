@@ -10,8 +10,6 @@ import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
 import { modeAppearance, modePalettes } from './mode-appearance.js';
 import { dropPalettes, paletteFor, rgbChannels, shaderPalette } from './drop-palettes.js';
 
-// Approximate the opening card's light when WebGL is unavailable.
-const opalFallback = [[135, 164, 222], [199, 183, 251], [255, 242, 240], [142, 175, 229]];
 const dropShape = [ -16, 1.07, .96, 53, 47, 44, 56, 41, 37, 63, 59 ];
 const silhouettes = {
   profile: [ -32, .90, .82, 49, 51, 66, 34, 61, 64, 36, 39 ],
@@ -128,7 +126,7 @@ export function createModeArtwork(layer, model) {
       const original = key === 'practice' && tuning?.originalPractice;
       const custom = original ? undefined : tuning?.palettes[key];
       const palette = custom ?? mode.colors;
-      const defaults = modeAppearance(mode === reviewArtwork ? 'review' : mode.id, original);
+      const defaults = modeAppearance(mode === reviewArtwork ? 'review' : mode.id);
       const edited = original ? undefined : tuning?.appearances[key];
       const settings = {
         surfaceFocus: 0, opal: 0, paletteTint: 0, customPalette: custom ? 1 : 0, haloDensity: 100, haloBlur: 100, highlightBrightness: 100,
@@ -137,9 +135,11 @@ export function createModeArtwork(layer, model) {
       const colors = palette.map(rgbChannels);
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: mode.id === 'practice' && !custom ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
+        colors: colors.flat(),
         silhouette: silhouettes[mode.id],
-        fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
+        fallback: mode.id === 'practice'
+          ? [settings.chroma, 1.26]
+          : [settings.chroma / (defaults?.settings.chroma ?? preset.settings.chroma), 1],
         appearance: {
           settings,
           lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },
