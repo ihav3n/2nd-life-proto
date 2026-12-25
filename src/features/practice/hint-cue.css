@@ -1,0 +1,69 @@
+.hint-button {
+  justify-self: end;
+  position: relative;
+  isolation: isolate;
+}
+/* Use the title slot so the tip fits above even the shortest keyboard viewport. */
+#hint-cue {
+  position: absolute;
+  right: calc(var(--control-height) - var(--nav-edge) + 16px);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 400 clamp(13px, 4.25vw, 16px)/1.25 var(--font);
+  text-align: right;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+#hint-cue::after {
+  content: '';
+  width: clamp(12px, 20vw - 38px, 40px);
+  height: 1px;
+  background: var(--secondary);
+}
+.call-header[data-hint-cue="intro"] #hint-cue { opacity: 1; visibility: visible; pointer-events: auto; }
+.call-header[data-hint-cue="intro"] .talk-identity { opacity: 0; pointer-events: none; }
+
+.hint-button::before, .hint-button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.hint-button::before {
+  content: '';
+  background: var(--action-fill);
+  box-shadow: 0 0 20px var(--outline-color);
+}
+[data-hint-cue] .hint-button::before { opacity: 1; }
+[data-hint-cue] .hint-button svg { color: var(--action-ink); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .call-header .talk-identity { transition: opacity 150ms var(--dialogue-ease) 100ms; }
+  .call-header[data-hint-cue="intro"] .talk-identity { transition-delay: 0ms; }
+  #hint-cue {
+    transform: translateX(6px);
+    transition: opacity 160ms var(--dialogue-ease), transform 180ms var(--dialogue-ease), visibility 160ms;
+  }
+  .call-header[data-hint-cue="intro"] #hint-cue {
+    transform: none;
+    transition-delay: 100ms;
+  }
+  .hint-button::before { transition: opacity 220ms var(--dialogue-ease); }
+  .hint-button svg { transition: color 220ms var(--dialogue-ease); }
+  [data-hint-cue] .hint-button::after {
+    content: '';
+    border: var(--outline-width) solid var(--text);
+    animation: hint-ring 1400ms var(--dialogue-ease) 2;
+  }
+  @keyframes hint-ring {
+    from { transform: scale(1); opacity: .7; }
+    to { transform: scale(1.52); opacity: 0; }
+  }
+}

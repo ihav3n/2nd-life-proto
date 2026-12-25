@@ -1,4 +1,5 @@
 @import './hint-motion.css';
+@import './hint-cue.css';
 
 .hint-dialog .dialog-layout { container: hint-panel / size; }
 .hint-content {
