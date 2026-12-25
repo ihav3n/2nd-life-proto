@@ -29,6 +29,7 @@ export function Dialogue() {
           aria-describedby="hint-cue" aria-haspopup="dialog" />
         <label id="hint-cue" htmlFor="hint-button">Здесь подскажем,<br />как начать ответ</label>
       </header>
+      <div className="hint-backdrop" aria-hidden="true" />
       <div id="presence" className="presence" aria-hidden="true"></div>
       <div
         className="conversation talk-scroll"

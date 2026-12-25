@@ -28,6 +28,50 @@
 .call-header[data-hint-cue="intro"] #hint-cue { opacity: 1; visibility: visible; pointer-events: auto; }
 .call-header[data-hint-cue="intro"] .talk-identity { opacity: 0; pointer-events: none; }
 
+/* Keep the filters behind the dialogue, even when the keyboard brings the
+   partner's line right up to the header. Centre both masks on the bulb. */
+.hint-backdrop {
+  grid-area: 1 / 1;
+  place-self: start end;
+  position: relative;
+  z-index: -1;
+  pointer-events: none;
+  margin: var(--scene-top) calc(-1 * var(--nav-edge)) 0 0;
+  width: var(--control-height);
+  height: var(--control-height);
+}
+[data-talk-keyboard] .hint-backdrop { margin-top: 0; }
+.hint-backdrop::before, .hint-backdrop::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(126vw, 520px);
+  aspect-ratio: 1;
+  opacity: 0;
+  visibility: hidden;
+  background: color-mix(in srgb, var(--secondary) 14%, transparent);
+  mask-image: radial-gradient(closest-side, black 12%, rgb(0 0 0 / 48%) 50%, rgb(0 0 0 / 10%) 78%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.hint-backdrop::after {
+  width: min(78vw, 320px);
+  background: color-mix(in srgb, var(--action-fill) 20%, transparent);
+  mask-image: radial-gradient(closest-side, black 10%, rgb(0 0 0 / 36%) 48%, rgb(0 0 0 / 8%) 74%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.call-header[data-hint-cue] + .hint-backdrop::before,
+.call-header[data-hint-cue] + .hint-backdrop::after {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hint-backdrop { display: none; }
+}
+
 .hint-button::before, .hint-button::after {
   position: absolute;
   inset: 0;
@@ -55,8 +99,12 @@
     transform: none;
     transition-delay: 100ms;
   }
-  .hint-button::before { transition: opacity 220ms var(--dialogue-ease); }
-  .hint-button svg { transition: color 220ms var(--dialogue-ease); }
+  .hint-backdrop::before, .hint-backdrop::after {
+    transition: opacity 760ms ease-in-out, visibility 760ms;
+  }
+  .hint-backdrop::after { transition-duration: 560ms; }
+  .hint-button::before { transition: opacity 360ms var(--dialogue-ease); }
+  .hint-button svg { transition: color 360ms var(--dialogue-ease); }
   [data-hint-cue] .hint-button::after {
     content: '';
     border: var(--outline-width) solid var(--text);
