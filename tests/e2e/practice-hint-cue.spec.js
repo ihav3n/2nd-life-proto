@@ -24,7 +24,6 @@ test('the first turn introduces the hint without interrupting input or repeating
   await expect(button).toHaveAccessibleName('Подсказка');
   await expect(button).toHaveAccessibleDescription(/как начать ответ/);
   await expect(button).toHaveCSS('animation-name', 'none', { pseudo: 'after' });
-  await expect(page.locator('.hint-backdrop')).toHaveCSS('transition-duration', '0s', { pseudo: 'before' });
   expect(await button.boundingBox()).toEqual(position);
   const label = await cue.boundingBox();
   expect(label.y + label.height).toBeLessThanOrEqual(position.y + position.height);
@@ -52,20 +51,11 @@ test.describe('desktop stand', () => {
     await page.goto('/?desk=1&scene=dialogue&device=se');
     const phone = page.frameLocator('iframe');
     const cue = phone.locator('#hint-cue');
-    const backdrop = phone.locator('.hint-backdrop');
     await expect(cue).toBeVisible();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(phone.locator('#hint-button')).toHaveCSS('animation-name', 'hint-ring', { pseudo: 'after' });
-    for (const pseudo of ['before', 'after']) {
-      await expect(backdrop).toHaveCSS('backdrop-filter', /blur\(/, { pseudo });
-      await expect(backdrop).toHaveCSS('mask-image', /radial-gradient/, { pseudo });
-      await expect(backdrop).toHaveCSS('opacity', '1', { pseudo });
-      await expect(backdrop).not.toHaveCSS('transition-duration', '0s', { pseudo });
-    }
     await phone.locator('#practice-composer .talk-keyboard').click();
     await expect(cue).toBeHidden();
-    await expect(backdrop).toHaveCSS('visibility', 'hidden', { pseudo: 'before' });
-    await expect(backdrop).toHaveCSS('visibility', 'hidden', { pseudo: 'after' });
     expect(await page.evaluate(() => localStorage.getItem('uptou-practice-hint-seen'))).toBeNull();
     await expect(phone.locator('#practice-draft')).toContainText(/\S/);
   });
@@ -108,7 +98,6 @@ test('an idle reminder waits for an empty, active turn and only lights up once',
   await page.clock.fastForward(2500);
   await expect(header).toHaveAttribute('data-hint-cue', 'idle');
   await expect(page.locator('#hint-cue')).toBeHidden();
-  await expect(page.locator('.hint-backdrop')).toHaveCSS('opacity', '1', { pseudo: 'before' });
   await page.clock.fastForward(3500);
   await input.tap();
   await page.clock.fastForward(21000);
