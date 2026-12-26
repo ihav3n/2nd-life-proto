@@ -24,12 +24,21 @@ test('the first turn introduces the hint without interrupting input or repeating
   await expect(button).toHaveAccessibleName('Подсказка');
   await expect(button).toHaveAccessibleDescription(/как начать ответ/);
   await expect(button).toHaveCSS('animation-name', 'none', { pseudo: 'after' });
+  const call = page.locator('#call');
+  await expect(call).toHaveCSS('pointer-events', 'none', { pseudo: 'before' });
+  await expect(call).toHaveCSS('transition-duration', '0s', { pseudo: 'before' });
+  for (const layer of [call, button]) {
+    const opacity = await layer.evaluate(el => Number(getComputedStyle(el, '::before').opacity));
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+  }
   expect(await button.boundingBox()).toEqual(position);
   const label = await cue.boundingBox();
   expect(label.y + label.height).toBeLessThanOrEqual(position.y + position.height);
   expect(label.x + label.width).toBeLessThan(position.x);
   await input.fill('Хочу сказать');
   await expect(cue).toBeHidden();
+  await expect(call).toHaveCSS('opacity', '0', { pseudo: 'before' });
   await expect(header).not.toHaveAttribute('data-hint-cue');
   await expect(input).toBeFocused();
   await page.clock.install();
@@ -54,8 +63,10 @@ test.describe('desktop stand', () => {
     await expect(cue).toBeVisible();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(phone.locator('#hint-button')).toHaveCSS('animation-name', 'hint-ring', { pseudo: 'after' });
+    await expect(phone.locator('#call')).not.toHaveCSS('transition-duration', '0s', { pseudo: 'before' });
     await phone.locator('#practice-composer .talk-keyboard').click();
     await expect(cue).toBeHidden();
+    await expect(phone.locator('#call')).toHaveCSS('opacity', '0', { pseudo: 'before' });
     expect(await page.evaluate(() => localStorage.getItem('uptou-practice-hint-seen'))).toBeNull();
     await expect(phone.locator('#practice-draft')).toContainText(/\S/);
   });

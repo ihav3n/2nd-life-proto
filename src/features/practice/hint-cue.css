@@ -1,3 +1,15 @@
+/* Below the header, above the conversation. The first tap still goes through. */
+#call::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--background);
+  opacity: 0;
+}
+#call:has(> .call-header[data-hint-cue])::before { opacity: .16; }
+
 .hint-button {
   justify-self: end;
   position: relative;
@@ -41,10 +53,11 @@
   background: var(--action-fill);
   box-shadow: 0 0 20px var(--outline-color);
 }
-[data-hint-cue] .hint-button::before { opacity: 1; }
+[data-hint-cue] .hint-button::before { opacity: .76; }
 [data-hint-cue] .hint-button svg { color: var(--action-ink); }
 
 @media (prefers-reduced-motion: no-preference) {
+  #call::before { transition: opacity 600ms ease-in-out; }
   .call-header .talk-identity { transition: opacity 150ms var(--dialogue-ease) 100ms; }
   .call-header[data-hint-cue="intro"] .talk-identity { transition-delay: 0ms; }
   #hint-cue {
@@ -55,15 +68,15 @@
     transform: none;
     transition-delay: 100ms;
   }
-  .hint-button::before { transition: opacity 220ms var(--dialogue-ease); }
-  .hint-button svg { transition: color 220ms var(--dialogue-ease); }
+  .hint-button::before { transition: opacity 320ms var(--dialogue-ease); }
+  .hint-button svg { transition: color 320ms var(--dialogue-ease); }
   [data-hint-cue] .hint-button::after {
     content: '';
     border: var(--outline-width) solid var(--text);
     animation: hint-ring 1400ms var(--dialogue-ease) 2;
   }
   @keyframes hint-ring {
-    from { transform: scale(1); opacity: .7; }
+    from { transform: scale(1); opacity: .45; }
     to { transform: scale(1.52); opacity: 0; }
   }
 }
