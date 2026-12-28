@@ -138,7 +138,6 @@ export function mountApp(model) {
     elements.reviewButton.hidden = phase !== 'complete';
     elements.hintButton.hidden = phase === 'complete';
     elements.status.textContent = phase === 'user' ? 'Ваш ход' : phase === 'responding' ? 'Ответ отправлен' : phase === 'complete' ? 'Разговор завершён' : 'Говорит';
-    elements.hintButton.classList.toggle('is-relevant', dialogue === scenario && index >= 4 && index <= 5 && phase === 'user');
     requestAnimationFrame(layoutConversation);
     publishState();
   }
