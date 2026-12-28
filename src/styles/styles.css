@@ -45,18 +45,6 @@ h1, h2 { font-family: var(--heading-font); font-weight: 400; }
 h1, h2, p { margin: 0; }
 ::selection { background: #e5e5e5; color: #000; }
 
-.hint-button { justify-self: end; position: relative; }
-.hint-button.is-relevant::before {
-  content: "";
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  top: 20px;
-  left: -10px;
-  background: #fff;
-  border-radius: 50%;
-}
-
 .stream-character { visibility: hidden; }
 .stream-character.is-visible { visibility: visible; }
 dialog { padding: 0; color: var(--text); background: #000; border: 0; font-family: var(--font); }
