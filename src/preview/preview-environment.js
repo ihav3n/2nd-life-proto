@@ -1,4 +1,8 @@
-const testPrefix = 'uptou-preview:';
+import { studyPath } from '../shared/study-routes.js';
+
+// Preserve the keys used by the separately published A/B builds.
+export const storagePrefix = studyPath ? `emsi:${studyPath}:` : '';
+const testPrefix = storagePrefix + 'uptou-preview:';
 
 export function isTestFrame() {
   return typeof window !== 'undefined' && window.parent !== window &&
@@ -14,11 +18,11 @@ function progressStorage() {
 }
 
 export function getProgressItem(key) {
-  return progressStorage().getItem(isTestFrame() ? testPrefix + key : key);
+  return progressStorage().getItem((isTestFrame() ? testPrefix : storagePrefix) + key);
 }
 
 export function setProgressItem(key, value) {
-  progressStorage().setItem(isTestFrame() ? testPrefix + key : key, value);
+  progressStorage().setItem((isTestFrame() ? testPrefix : storagePrefix) + key, value);
 }
 
 export function clearTestProgress() {

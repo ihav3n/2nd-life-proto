@@ -2,6 +2,7 @@ import { opalLightGLSL } from '../../../entity/opal-light.js';
 import { reflectionInteriorGLSL } from '../../../entity/reflection-interior.js';
 import { plasmaVolumeGLSL } from '../../../entity/plasma-volume.js';
 import { size, conversation } from './shapes.js';
+import { softContour } from '../../../shared/study-routes.js';
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -67,6 +68,7 @@ uniform vec4 leftDrop,rightDrop;
 uniform vec2 voiceLight;
 uniform vec2 camera;
 uniform float merge;
+const bool softContour = ${softContour};
 float dist(vec2 p,float k){
  return texture(atlas,vec3(p,k)).r;
 }
@@ -164,11 +166,12 @@ void main(){
  field+=.031*morph*(1.-dialog);
  float westFace=exp(-abs(p.x-.29)*9.)*face;
  field+=.005*westFace*sin(29.*p.y+1.8*t);
- // Use the same soft boundary as the first two scenes. Keep the two
- // voices diffuse until they meet, then restore the merged drop's edge.
+ // Only the drop changes. Keep the face and speech bubble edges intact.
+ float softDrop=softContour?clamp(intro+reply,0.,1.):0.;
  float feather=mix(.013+.010*intro+.015*morph+.001*dialog,
    .013+.017*reflection+.012*sunrise,reply);
- feather=mix(feather,.005,merge*focused);
+ float originalFeather=mix(.023+.075*intro+.023*morph,.029+.014*reflection+.009*sunrise,reply);
+ feather=softContour?mix(feather,originalFeather,softDrop):mix(feather,.005,merge*focused);
  feather=max(feather,.75*fwidth(field));
  float skin=smoothstep(-feather,feather,field);
  float halo=exp(-max(0.,-field)*mix(25.,15.,intro));
@@ -212,15 +215,16 @@ void main(){
    bloom=mix(base,bubbleColor(0,side),dialog);
  }
  body=mix(body,mix(vec3(.18,.5,.98),peach,mist),sunrise*.65);
- vec3 rim=shine*mix(.048+.10*fold,.068,dialog)*mix(pearl,bloom,.48);
- vec3 col=body*skin+rim*(1.-focused)+bloom*halo*.21*(1.-skin);
+ float rim=mix(mix(.048+.10*fold,.068,dialog)*(1.-focused),
+   mix(.09+.18*fold,.085,dialog),softDrop);
+ vec3 col=body*skin+shine*rim*mix(pearl,bloom,.48)+bloom*halo*.21*(1.-skin);
  if(camera.x>0.){
    float dive=smoothstep(.17,.9,camera.x)*smoothstep(-.072,.081,field);
    col=mix(col,reflectionInterior((pt-.5)*camera.y*(1.92-.92*camera.x),time),dive);
  }
  vec3 opal=opalLight(p,t,ink,base,fold,mist,skin);
  vec3 opalHalo=mix(ink,base,.26)*halo*(1.-skin)*.24;
- col=mix(col,opal*skin+opalHalo,intro*.80);
+ col=mix(col,softContour?opal*(.2+.8*skin):opal*skin+opalHalo,intro*.80);
  col=mix(col,col*(.82+.23*fold),face*.82);
  float grain=hash(gl_FragCoord.xy)-.5;
  col+=grain*mix(.026,.009,camera.x)*smoothstep(.02,.2,length(col));
