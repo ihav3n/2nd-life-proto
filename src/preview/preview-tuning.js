@@ -1,12 +1,12 @@
 import { dropPalettes } from '../entity/drop-palettes.js';
 import { dropScenes } from './drop-scenes.js';
 import { cubicBezier } from '../shared/cubic-bezier.js';
-import { isTestFrame } from './preview-environment.js';
+import { isTestFrame, storagePrefix } from './preview-environment.js';
 import preset from '../entity/presets/color-drop-2.json';
 import { emotionCatalog } from '../entity/emotion-map.js';
 import { lightEffectPresets, lightingControls } from '../entity/light-effects.js';
 
-const storageKey = 'emsi-stand-tuning';
+const storageKey = storagePrefix + 'emsi-stand-tuning';
 const changeEvent = 'emsi:stand-tuning';
 const preview = isTestFrame();
 

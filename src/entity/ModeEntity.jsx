@@ -7,6 +7,7 @@ import Orb, { rgbToOklab } from './Orb.tsx';
 import preset from './presets/color-drop-2.json';
 import { createPortraitField } from './portrait-field.js';
 import { inspectDrop, motionTime } from '../preview/preview-tuning.js';
+import { softContour } from '../shared/study-routes.js';
 import { modeAppearance, modePalettes } from './mode-appearance.js';
 import { dropPalettes, paletteFor, rgbChannels, shaderPalette } from './drop-palettes.js';
 
@@ -135,11 +136,16 @@ export function createModeArtwork(layer, model) {
         ...preset.settings, ...defaults?.settings, ...edited?.settings,
       };
       const colors = palette.map(rgbChannels);
+      const practice = mode.id === 'practice';
+      const baseChroma = defaults?.settings.chroma ?? preset.settings.chroma;
+      const fallback = softContour
+        ? (practice ? [settings.chroma, 1.26] : [settings.chroma / baseChroma, 1])
+        : (settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1]);
       poses.set(mode, {
         palette: colors.flatMap(rgbToOklab),
-        colors: mode.id === 'practice' && !custom ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
+        colors: !softContour && practice && !custom ? mix(opalFallback.flat(), colors.flat(), .08) : colors.flat(),
         silhouette: silhouettes[mode.id],
-        fallback: settings.opal ? [Math.min(1.6, settings.chroma / .07), 1.04] : [settings.chroma / preset.settings.chroma, 1],
+        fallback,
         appearance: {
           settings,
           lighting: { ...preset.lighting, ...defaults?.lighting, ...edited?.lighting },

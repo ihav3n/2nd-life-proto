@@ -1,3 +1,5 @@
+import { softContour } from '../shared/study-routes.js';
+
 const practicePalette = ['#466cdd', '#a059f8', '#ffdb32', '#305a88'];
 
 export const modePalettes = {
@@ -7,7 +9,8 @@ export const modePalettes = {
   dialogue: practicePalette,
 };
 
-const originalPractice = {
+// The volume and lens settings from before the contour was added.
+const originalVolume = {
   settings: {
     blobScale: 3.5,
     duration: 7,
@@ -16,8 +19,7 @@ const originalPractice = {
     wobble: 2.7,
     softness: .34,
     surfaceFocus: 0,
-    opal: 1,
-    chroma: .07,
+    opal: 0,
     refraction: .85,
     glow: .8,
   },
@@ -25,7 +27,12 @@ const originalPractice = {
   rotation: { speed: 18 },
 };
 
-export const practiceMenuAppearance = {
+const originalPractice = {
+  ...originalVolume,
+  settings: { ...originalVolume.settings, opal: softContour ? 0 : 1, chroma: .07 },
+};
+
+export const practiceMenuAppearance = softContour ? originalPractice : {
   ...originalPractice,
   settings: {
     ...originalPractice.settings,
@@ -41,15 +48,16 @@ const reviewAppearance = {
   settings: { ...practiceMenuAppearance.settings, chroma: .1 },
 };
 
-const reflectionAppearance = {
+// The soft reflection and sign-up keep the base palette's color gain.
+const reflectionAppearance = softContour ? originalVolume : {
   ...practiceMenuAppearance,
   settings: { ...practiceMenuAppearance.settings, paletteTint: 1 },
 };
 
 export function modeAppearance(mode, original = false) {
   if (mode === 'review') return reviewAppearance;
-  if (mode === 'dialogue') return practiceMenuAppearance;
   if (mode === 'reflection') return reflectionAppearance;
-  if (mode !== 'practice') return undefined;
-  return original ? originalPractice : practiceMenuAppearance;
+  if (mode === 'profile' && softContour) return originalPractice;
+  if (mode === 'dialogue') return practiceMenuAppearance;
+  if (mode === 'practice') return original ? originalPractice : practiceMenuAppearance;
 }
