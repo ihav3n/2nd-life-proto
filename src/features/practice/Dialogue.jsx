@@ -1,10 +1,12 @@
 import { ActionButton } from '../../shared/ActionButton.jsx';
 import { NavButton } from '../../shared/NavButton.jsx';
 import { DemoReply } from '../../shared/conversation/DemoReply.jsx';
+import { mountHintCue } from './hint-cue.js';
 
 export function Dialogue() {
   return (
     <section
+      ref={mountHintCue}
       className="call talk-screen space-view"
       id="call"
       data-scene-panel="case"
@@ -23,7 +25,9 @@ export function Dialogue() {
           </p>
           <button type="button" className="text-button compact" id="show-phrases" hidden>К подсказкам</button>
         </div>
-        <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка" aria-haspopup="dialog" />
+        <NavButton icon="hint" className="hint-button" id="hint-button" aria-label="Подсказка"
+          aria-describedby="hint-cue" aria-haspopup="dialog" />
+        <label id="hint-cue" htmlFor="hint-button">Здесь подскажем,<br />как начать ответ</label>
       </header>
       <div id="presence" className="presence" aria-hidden="true"></div>
       <div
