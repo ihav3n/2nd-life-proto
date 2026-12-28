@@ -27,11 +27,10 @@ test('the first turn introduces the hint without interrupting input or repeating
   const call = page.locator('#call');
   await expect(call).toHaveCSS('pointer-events', 'none', { pseudo: 'before' });
   await expect(call).toHaveCSS('transition-duration', '0s', { pseudo: 'before' });
-  for (const layer of [call, button]) {
-    const opacity = await layer.evaluate(el => Number(getComputedStyle(el, '::before').opacity));
-    expect(opacity).toBeGreaterThan(0);
-    expect(opacity).toBeLessThan(1);
-  }
+  await expect(button).toHaveCSS('opacity', '1', { pseudo: 'before' });
+  const dim = await call.evaluate(el => Number(getComputedStyle(el, '::before').opacity));
+  expect(dim).toBeGreaterThan(0);
+  expect(dim).toBeLessThan(1);
   expect(await button.boundingBox()).toEqual(position);
   const label = await cue.boundingBox();
   expect(label.y + label.height).toBeLessThanOrEqual(position.y + position.height);
@@ -109,6 +108,7 @@ test('an idle reminder waits for an empty, active turn and only lights up once',
   await page.clock.fastForward(2500);
   await expect(header).toHaveAttribute('data-hint-cue', 'idle');
   await expect(page.locator('#hint-cue')).toBeHidden();
+  await expect(page.locator('#hint-button')).toHaveCSS('opacity', '1', { pseudo: 'before' });
   await page.clock.fastForward(3500);
   await input.tap();
   await page.clock.fastForward(21000);

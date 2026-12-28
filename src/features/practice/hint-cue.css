@@ -53,7 +53,7 @@
   background: var(--action-fill);
   box-shadow: 0 0 20px var(--outline-color);
 }
-[data-hint-cue] .hint-button::before { opacity: .76; }
+[data-hint-cue] .hint-button::before { opacity: 1; }
 [data-hint-cue] .hint-button svg { color: var(--action-ink); }
 
 @media (prefers-reduced-motion: no-preference) {
